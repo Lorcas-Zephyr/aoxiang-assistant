@@ -207,6 +207,8 @@ public final class ScheduleModels {
         public int weekCount;
         public int sectionCount;
         public List<SectionTime> sectionTimes;
+        public boolean customDates;
+        public String dataSemester = "";
 
         public Semester(String id, String name, String startDate, String endDate, int weekCount, int sectionCount, List<SectionTime> sectionTimes) {
             this.id = id;
@@ -227,6 +229,8 @@ public final class ScheduleModels {
                 o.put("endDate", endDate);
                 o.put("weekCount", weekCount);
                 o.put("sectionCount", sectionCount);
+                o.put("customDates", customDates);
+                o.put("dataSemester", dataSemester);
                 JSONArray times = new JSONArray();
                 for (SectionTime time : sectionTimes) {
                     times.put(time.json());
@@ -251,7 +255,7 @@ public final class ScheduleModels {
             if (sectionTimes.isEmpty()) {
                 sectionTimes = buildDefaultSectionTimes(sectionCount);
             }
-            return new Semester(
+            Semester semester = new Semester(
                     o.optString("id", "semester-default"),
                     o.optString("name", "学期"),
                     o.optString("startDate", LocalDate.now().toString()),
@@ -260,6 +264,9 @@ public final class ScheduleModels {
                     sectionCount,
                     sectionTimes
             );
+            semester.customDates = o.optBoolean("customDates");
+            semester.dataSemester = o.optString("dataSemester", "");
+            return semester;
         }
     }
 
@@ -274,6 +281,7 @@ public final class ScheduleModels {
         public String teacher;
         public AssessmentMethod assessmentMethod;
         public String notes;
+        public String source = "";
         public String color;
 
         public Course(String id, String name, String semesterId, List<TimeSlot> timeSlots) {
@@ -300,6 +308,7 @@ public final class ScheduleModels {
                 o.put("teacher", teacher == null ? JSONObject.NULL : teacher);
                 o.put("assessmentMethod", assessmentMethod == null ? JSONObject.NULL : assessmentMethod.label);
                 o.put("notes", notes == null ? JSONObject.NULL : notes);
+                o.put("source", source);
                 o.put("color", color == null ? JSONObject.NULL : color);
             } catch (Exception ignored) {}
             return o;
@@ -334,6 +343,7 @@ public final class ScheduleModels {
                 if (slot.teacher == null) slot.teacher = course.teacher;
             }
             course.assessmentMethod = o.isNull("assessmentMethod") ? null : AssessmentMethod.fromLabel(o.optString("assessmentMethod", ""));
+            course.source = o.optString("source", "");
             course.notes = o.isNull("notes") ? null : o.optString("notes", null);
             course.color = o.isNull("color") ? null : o.optString("color", null);
             return course;

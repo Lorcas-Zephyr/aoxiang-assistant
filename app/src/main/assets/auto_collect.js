@@ -491,7 +491,9 @@
     const passFail = /^(P|NP|通过|不通过|优秀|良好|中等|及格|不及格)$/i.test(row[3] || "");
     if (row.length >= 4 && row[0] && Number.isFinite(credit) &&
         (Number.isFinite(point) || Number.isFinite(score) || passFail)) {
-      gradeRows.push(row);
+      const dateIndex = table.headers.findIndex((header) => /(成绩|公布|发布|录入|出分).*(时间|日期)|(时间|日期).*(成绩|公布|发布|录入|出分)/.test(header));
+      const publishedAt = dateIndex >= 0 ? row[dateIndex] || "" : "";
+      gradeRows.push([row[0], row[1], row[2], row[3], row[4] || "", row[5] || "", publishedAt]);
     }
   }));
 
@@ -810,7 +812,7 @@
       if (onlinePattern.test([course.name, course.location || ""].join(" "))) return;
       uniquePush(courses, seenCourses, course);
     });
-    return { semesters, courses };
+    return { semesters, courses, profileName: table && table.name, studentId: table && table.id };
   };
 
   const schedulePrintDataUrls = () => {

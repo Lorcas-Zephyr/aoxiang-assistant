@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 final class GradeRecord {
     String course;
@@ -18,6 +19,53 @@ final class GradeRecord {
     Double score;
     /** 教务系统内部课程 ID，用于匹配教学班排名；旧数据与页面采集为空。 */
     String courseId = "";
+    String publishedAt = "";
+    String semesterStart = "";
+    String gradeId = "";
+    long firstSeenAt;
+
+    // `published` is a visibility flag. Creation, audit and semester dates
+    // also have separate meanings and must never become publication times.
+    private static final String[] PUBLICATION_KEYS = {
+            "publishedAt", "publishTime", "publishDate", "publishedTime", "publishedDate",
+            "publishDateTime", "publishedDateTime", "gradePublishTime", "gradePublishDate",
+            "releaseTime", "releasedAt", "announcementTime", "announceTime", "成绩发布时间",
+            "公布时间", "发布时间", "出分时间", "gradeDate", "resultTime", "scoreTime", "scoreDate"
+    };
+    private static final Pattern DATE_VALUE = Pattern.compile(
+            "(?:\\d{10}|\\d{13}|\\d{4}[-./年]\\d{1,2}[-./月]\\d{1,2}日?(?:[T ]\\d{1,2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?)");
+
+    static String publication(JSONObject object) {
+        for (String key : PUBLICATION_KEYS) {
+            String date = cleanDate(object.opt(key));
+            if (!date.isEmpty()) return date;
+        }
+        return "";
+    }
+
+    private static String cleanDate(Object raw) {
+        if (!(raw instanceof String || raw instanceof Number)) return "";
+        String value = raw.toString().trim();
+        return DATE_VALUE.matcher(value).matches() ? value : "";
+    }
+
+    static void mergeChronology(List<GradeRecord> previous, List<GradeRecord> next, long now) {
+        Map<String, GradeRecord> saved = new LinkedHashMap<>();
+        for (GradeRecord old : keepHighest(previous)) saved.put(old.diffKey(), old);
+        for (GradeRecord row : next) {
+            GradeRecord old = saved.get(row.diffKey());
+            if (old == null || (!old.gradeId.isEmpty() && !row.gradeId.isEmpty()
+                    && !row.gradeId.equals(old.gradeId))) {
+                // First import is a historical baseline, not a batch of new results.
+                if (!saved.isEmpty()) row.firstSeenAt = now;
+                continue;
+            }
+            row.firstSeenAt = old.firstSeenAt;
+            if (row.publishedAt.isEmpty()) row.publishedAt = old.publishedAt;
+            if (row.semesterStart.isEmpty()) row.semesterStart = old.semesterStart;
+            if (row.gradeId.isEmpty()) row.gradeId = old.gradeId;
+        }
+    }
 
     GradeRecord(String course, double credits, Double point, Double score, String category, String detail) {
         this.course = course;
@@ -42,9 +90,10 @@ final class GradeRecord {
     }
 
     String diffSignature() {
+        // Component-score markup can be reformatted or reordered by the portal on every
+        // fetch. Only stable final grade fields participate in update notifications.
         return diffKey() + "|" + numberSignature(credits) + "|"
-                + numberSignature(point) + "|" + numberSignature(score) + "|"
-                + cleanDetail(detail);
+                + numberSignature(point) + "|" + numberSignature(score);
     }
 
     JSONObject json() {
@@ -56,7 +105,11 @@ final class GradeRecord {
                     .put("score", score == null ? JSONObject.NULL : score)
                     .put("category", category)
                     .put("detail", detail)
-                    .put("courseId", courseId);
+                    .put("courseId", courseId)
+                    .put("publishedAt", publishedAt)
+                    .put("firstSeenAt", firstSeenAt)
+                    .put("semesterStart", semesterStart)
+                    .put("gradeId", gradeId);
         } catch (Exception ignored) {}
         return object;
     }
@@ -71,6 +124,10 @@ final class GradeRecord {
                 cleanDetail(object.optString("detail", ""))
         );
         record.courseId = object.optString("courseId", "");
+        record.publishedAt = publication(object);
+        record.firstSeenAt = object.optLong("firstSeenAt", 0L);
+        record.semesterStart = object.optString("semesterStart", "");
+        record.gradeId = object.optString("gradeId", "");
         return record;
     }
 
@@ -84,6 +141,9 @@ final class GradeRecord {
                 "课程", cleanDetail(cells.optString(4)));
         // 第 6 格为课程 ID；页面采集的旧行没有该格。
         record.courseId = cells.optString(5);
+        record.publishedAt = cleanDate(cells.opt(6));
+        record.semesterStart = cells.optString(7, "");
+        record.gradeId = cells.optString(8, "");
         return record;
     }
 

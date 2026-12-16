@@ -176,7 +176,11 @@ public class BackgroundSyncService extends Service {
                         store.edit().putBoolean(NetworkFeeSync.KEY_READY, false).apply();
                     }
                     // Failed network requests must not starve the other update targets.
-                    store.edit().putLong("auto_last_" + target, System.currentTimeMillis()).apply();
+                    long attemptedAt = System.currentTimeMillis();
+                    SharedPreferences.Editor timeEditor = store.edit()
+                            .putLong("auto_last_" + target, attemptedAt);
+                    if (result.success()) timeEditor.putLong("last_success_" + target, attemptedAt);
+                    timeEditor.apply();
                     finishAttempt(result.success());
                 });
             }, "AoxiangNetworkFeeSync").start();
@@ -202,7 +206,7 @@ public class BackgroundSyncService extends Service {
                     if (!running) return;
                     if (result.success()) {
                         // 长会话直连只覆盖课表，考试数据由 WebView 采集链路补充。
-                        saveSchedule(result.payload, null, "");
+                        saveSchedule(result.payload, null, "", false);
                     } else {
                         Log.w(TAG, "Background long session schedule failed, falling back: "
                                 + result.error);
@@ -219,7 +223,10 @@ public class BackgroundSyncService extends Service {
     private void beginWebViewCollection() {
         unifiedAuthTracker.reset();
         String[] credentials = readCredentials();
-        if (credentials[0].isEmpty() || credentials[1].isEmpty()) {
+        if (!PortalSessionPolicy.isAvailable(
+                store.getBoolean("credentials_verified", true),
+                store.getBoolean("web_session_verified", false),
+                !credentials[0].isEmpty() && !credentials[1].isEmpty())) {
             finishAttempt(false);
             return;
         }
@@ -241,13 +248,13 @@ public class BackgroundSyncService extends Service {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 unifiedAuthTracker.record(url);
-                injectBusIdentity(view, url, credentials[0]);
+                injectBusIdentity(view, url, BusStorage.resolveIdentity(store, credentials[0]));
                 super.onPageStarted(view, url, favicon);
             }
 
             @Override public void onPageFinished(WebView view, String url) {
                 unifiedAuthTracker.record(url);
-                injectBusIdentity(view, url, credentials[0]);
+                injectBusIdentity(view, url, BusStorage.resolveIdentity(store, credentials[0]));
                 layoutHeadlessWebView();
                 super.onPageFinished(view, url);
             }
@@ -342,7 +349,7 @@ public class BackgroundSyncService extends Service {
                         .replace("__USERNAME__", JSONObject.quote(credentials[0]))
                         .replace("__PASSWORD__", JSONObject.quote(credentials[1]))
                         .replace("__SMS_CODE__", JSONObject.quote(""))
-                        .replace("__AXXT_TOKEN__", JSONObject.quote(AxxtSession.readToken(BackgroundSyncService.this, store)))
+                        .replace("__AXXT_TOKEN__", JSONObject.quote(AxxtSession.readUsableToken(BackgroundSyncService.this, store)))
                         .replace("__CAN_AUTOFILL__", Boolean.toString(!credentialsSubmitted[0]))
                         .replace("__CAN_FILL_SMS__", "false")
                         .replace("__HEADLESS__", "true");
@@ -387,9 +394,12 @@ public class BackgroundSyncService extends Service {
                                 finishAttempt(false);
                                 return;
                             }
-                            JSONArray rows = PortalApiParsers.gradeRows(payload.optJSONArray("gradeResponses"));
+                            JSONArray gradeResponses = payload.optJSONArray("gradeResponses");
+                            JSONArray rows = PortalApiParsers.gradeRows(gradeResponses);
+                            if (rows.length() > 0) BusStorage.rememberIdentity(store, payload.opt("studentId"));
                             double gpa = PortalApiParsers.gpa(payload.optJSONObject("gpaResponse"));
                             if (rows.length() > 0) {
+                                StudentProfile.fillFromGrades(store, payload);
                                 if (!Double.isNaN(gpa)) {
                                     saveGrades(rows, gpa, payload.opt("rankResponse"));
                                 } else {
@@ -409,7 +419,7 @@ public class BackgroundSyncService extends Service {
                             saveSchedule(PortalApiParsers.schedulePayload(
                                     semester, payload.optJSONObject("printData")),
                                     payload.optJSONArray("examRows"),
-                                    semester == null ? "" : semester.optString("id"));
+                                    semester == null ? "" : semester.optString("id"), false);
                             return;
                         } else if ("electricity_api_raw".equals(phase) && "electricity".equals(target)) {
                             double balance = PortalApiParsers.electricityBalance(payload.optJSONObject("response"));
@@ -426,6 +436,10 @@ public class BackgroundSyncService extends Service {
                                     && collectedGradeRows[0] == null) {
                                 JSONArray rows = payload.optJSONArray("rows");
                                 if (rows != null && rows.length() > 0) {
+                                    if (!GradeNotificationGate.coversSavedCourses(store.getString("grades", "[]"), rows)) {
+                                        finishAttempt(false);
+                                        return;
+                                    }
                                     collectedGradeRows[0] = rows;
                                     navigationCooldownUntil[0] = System.currentTimeMillis() + 2000L;
                                     portraitStartedAt[0] = System.currentTimeMillis();
@@ -441,7 +455,7 @@ public class BackgroundSyncService extends Service {
                             }
                         } else if ("schedule_data".equals(phase) && "schedule".equals(target)) {
                             // 页面回退采集不包含考试数据，保留已有考试安排。
-                            saveSchedule(payload.optJSONObject("payload"), null, "");
+                            saveSchedule(payload.optJSONObject("payload"), null, "", true);
                             return;
                         } else if ("electricity_data".equals(phase) && "electricity".equals(target)) {
                             saveElectricity(payload.optDouble("balance", Double.NaN));
@@ -452,8 +466,10 @@ public class BackgroundSyncService extends Service {
                 };
                 if (!apiScript.isEmpty()) {
                     String apiSource = apiScript.replace("__MODE__", target)
-                            .replace("__BUS_NO__", JSONObject.quote(credentials[0]))
-                            .replace("__AXXT_TOKEN__", JSONObject.quote(AxxtSession.readToken(BackgroundSyncService.this, store)))
+                            .replace("__NEEDS_PROFILE__", Boolean.toString(StudentProfile.missing(store)))
+                            .replace("__BUS_NO__", JSONObject.quote(
+                                    BusStorage.resolveIdentity(store, credentials[0])))
+                            .replace("__AXXT_TOKEN__", JSONObject.quote(AxxtSession.readUsableToken(BackgroundSyncService.this, store)))
                             .replace("__ALLOW_NAV__", Boolean.toString(
                                     System.currentTimeMillis() >= navigationCooldownUntil[0]));
                     web.evaluateJavascript(apiSource, apiResult -> {
@@ -462,8 +478,7 @@ public class BackgroundSyncService extends Service {
                             String apiRaw = new JSONArray("[" + apiResult + "]").getString(0);
                             JSONObject apiPayload = new JSONObject(apiRaw);
                             String apiPhase = apiPayload.optString("phase");
-                            if (!"target_error".equals(apiPhase)
-                                    && !"api_unavailable".equals(apiPhase)) {
+                            if (PortalApiParsers.useApiResult(target, apiPhase)) {
                                 resultHandler.onReceiveValue(apiResult);
                                 return;
                             }
@@ -492,28 +507,34 @@ public class BackgroundSyncService extends Service {
         records = GradeRecord.keepHighest(records);
         JSONObject rankMap = PortalApiParsers.classRanks(rankResponse);
         if (rankMap != null) GradeRankStorage.save(store, rankMap);
-        JSONArray updated = new JSONArray();
-        for (GradeRecord record : records) updated.put(record.json());
-        if (updated.length() == 0) {
+        if (records.isEmpty()) {
             finishAttempt(false);
             return;
         }
         String previous = store.getString("grades", "");
-        List<String> changedCourses = UpdateDiff.changedNames(
-                gradeDiffItems(previous), gradeDiffItems(updated.toString()));
+        List<GradeRecord> before = new ArrayList<>();
+        try {
+            JSONArray saved = new JSONArray(previous);
+            for (int i = 0; i < saved.length(); i++) before.add(GradeRecord.from(saved.getJSONObject(i)));
+        } catch (Exception malformed) { before.clear(); }
+        GradeRecord.mergeChronology(before, records, System.currentTimeMillis());
+        JSONArray updated = new JSONArray();
+        for (GradeRecord record : records) updated.put(record.json());
+        List<String> changedCourses = GradeNotificationGate.changes(before, records);
         SharedPreferences.Editor editor = store.edit().putString("grades", updated.toString());
         if (!Double.isNaN(gpa)) editor.putString(PORTRAIT_GPA, Double.toString(gpa));
         editor.apply();
         ScheduleWidgetUpdater.updateAll(this);
         DataUpdateSignal.publish(this, DataUpdateSignal.TARGET_GRADES);
         markCredentialsVerified();
-        if (!changedCourses.isEmpty() && store.getBoolean("grade_update_notification_enabled", true)) {
+        if (GradeNotificationGate.claim(store, records) && !changedCourses.isEmpty()
+                && store.getBoolean("grade_update_notification_enabled", true)) {
             sendChangeNotification(true, changedCourses);
         }
         finishAttempt(true);
     }
 
-    private void saveSchedule(JSONObject payload, JSONArray examRows, String examSemesterId) {
+    private void saveSchedule(JSONObject payload, JSONArray examRows, String examSemesterId, boolean pageOnly) {
         if (payload == null) {
             finishAttempt(false);
             return;
@@ -534,18 +555,12 @@ public class BackgroundSyncService extends Service {
             ScheduleModels.Semester semester;
             if (index >= 0) {
                 semester = semesters.get(index);
-                ScheduleModels.Semester replacement = ScheduleImport.createImportedSemester(rawSemester, imported);
-                semester.name = replacement.name;
-                semester.weekCount = replacement.weekCount;
-                semester.sectionCount = replacement.sectionCount;
-                semester.sectionTimes = replacement.sectionTimes;
-                semester.startDate = replacement.startDate;
-                semester.endDate = replacement.endDate;
+                ScheduleImport.updateTerm(semester, rawSemester, imported);
             } else {
                 semester = ScheduleImport.createImportedSemester(rawSemester, imported);
                 semesters.add(semester);
             }
-            replaceCourses(courses, semester.id, imported);
+            ScheduleImport.mergeCourses(courses, semester.id, imported, pageOnly);
             if (firstImportedId.isEmpty()) firstImportedId = semester.id;
             importedCount += imported.size();
         }
@@ -559,29 +574,23 @@ public class BackgroundSyncService extends Service {
                 importedCount = imported.size();
             }
         }
-        if (parsed.courses.isEmpty() && !parsed.semesters.isEmpty()) {
+        if (!pageOnly && parsed.courses.isEmpty() && !parsed.semesters.isEmpty()) {
             ScheduleImport.RawSemester rawSemester = parsed.semesters.get(0);
             int index = findSemesterIndex(semesters, rawSemester.name);
             ScheduleModels.Semester semester;
             if (index >= 0) {
                 semester = semesters.get(index);
-                ScheduleModels.Semester replacement = ScheduleImport.createImportedSemester(
-                        rawSemester, new ArrayList<>());
-                semester.name = replacement.name;
-                semester.weekCount = replacement.weekCount;
-                semester.sectionCount = replacement.sectionCount;
-                semester.sectionTimes = replacement.sectionTimes;
-                semester.startDate = replacement.startDate;
-                semester.endDate = replacement.endDate;
+                ScheduleImport.updateTerm(semester, rawSemester, new ArrayList<>());
             } else {
                 semester = ScheduleImport.createImportedSemester(rawSemester, new ArrayList<>());
                 semesters.add(semester);
             }
-            replaceCourses(courses, semester.id, new ArrayList<>());
             firstImportedId = semester.id;
             importedEmptySchedule = true;
         }
         if (importedCount > 0 || importedEmptySchedule) {
+            StudentProfile.updateFromSchedule(store, payload);
+            BusStorage.rememberIdentity(store, payload.opt("studentId"));
             List<String> changedCourses = UpdateDiff.changedNames(
                     previousItems, UpdateDiff.scheduleItems(courses));
             ScheduleStorage.saveSemesters(store, semesters);
@@ -661,7 +670,9 @@ public class BackgroundSyncService extends Service {
     private void finishAttempt(boolean success) {
         if (!running) return;
         if (success) {
-            store.edit().putLong("auto_last_" + target, System.currentTimeMillis()).apply();
+            long now = System.currentTimeMillis();
+            store.edit().putLong("auto_last_" + target, now)
+                    .putLong("last_success_" + target, now).apply();
             BackgroundSyncScheduler.schedule(this);
         } else {
             BackgroundSyncScheduler.schedule(this, RETRY_DELAY_MS);
@@ -782,39 +793,11 @@ public class BackgroundSyncService extends Service {
         unifiedAuthTracker.reset();
     }
 
-    private void replaceCourses(List<ScheduleModels.Course> courses, String semesterId,
-                                List<ScheduleModels.Course> imported) {
-        List<ScheduleModels.Course> kept = new ArrayList<>();
-        for (ScheduleModels.Course course : courses) {
-            if (!course.semesterId.equals(semesterId)) kept.add(course);
-        }
-        for (ScheduleModels.Course course : imported) {
-            course.semesterId = semesterId;
-            kept.add(course);
-        }
-        courses.clear();
-        courses.addAll(kept);
-    }
-
     private int findSemesterIndex(List<ScheduleModels.Semester> semesters, String name) {
         for (int i = 0; i < semesters.size(); i++) {
             if (semesters.get(i).name.equals(name)) return i;
         }
         return -1;
-    }
-
-    private List<UpdateDiff.Item> gradeDiffItems(String raw) {
-        List<UpdateDiff.Item> items = new ArrayList<>();
-        try {
-            JSONArray grades = new JSONArray(raw);
-            for (int i = 0; i < grades.length(); i++) {
-                JSONObject grade = grades.optJSONObject(i);
-                if (grade == null) continue;
-                GradeRecord record = GradeRecord.from(grade);
-                items.add(new UpdateDiff.Item(record.diffKey(), record.course, record.diffSignature()));
-            }
-        } catch (Exception ignored) {}
-        return items;
     }
 
     private void sendChangeNotification(boolean grades, List<String> changedCourses) {

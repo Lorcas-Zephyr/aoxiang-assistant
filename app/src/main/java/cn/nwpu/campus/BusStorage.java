@@ -19,6 +19,25 @@ public final class BusStorage {
     /** 从 hq-bus 带到页面上的身份参数；首次采集后缓存下来。 */
     public static final String KEY_LAST_SYNC = "bus_last_sync";
 
+    static String cleanIdentity(Object value) {
+        if (!(value instanceof String) && !(value instanceof Number)) return "";
+        String identity = String.valueOf(value).trim();
+        return identity.matches("[A-Za-z0-9_-]{3,40}") ? identity : "";
+    }
+
+    static String resolveIdentity(SharedPreferences store, String fallback) {
+        String saved = cleanIdentity(store.getString(KEY_NO, ""));
+        return saved.isEmpty() ? cleanIdentity(fallback) : saved;
+    }
+
+    static void rememberIdentity(SharedPreferences store, Object value) {
+        String identity = cleanIdentity(value);
+        if (identity.isEmpty()) return;
+        if (!identity.equals(store.getString(KEY_NO, ""))) {
+            store.edit().putString(KEY_NO, identity).apply();
+        }
+    }
+
     public static BusModels.Snapshot load(SharedPreferences store) {
         BusModels.Snapshot snapshot = new BusModels.Snapshot();
         try {

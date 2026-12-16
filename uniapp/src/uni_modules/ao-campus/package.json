@@ -1,0 +1,8 @@
+{
+  "id": "ao-campus",
+  "displayName": "翱翔助手系统服务",
+  "version": "1.0.0",
+  "description": "HarmonyOS 文件、通知与日程提醒",
+  "dcloudext": { "type": "uts" },
+  "uni_modules": { "dependencies": [], "encrypt": [] }
+}

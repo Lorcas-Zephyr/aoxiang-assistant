@@ -10,6 +10,17 @@ import static org.junit.Assert.assertEquals;
 
 public class ScheduleTimeLayoutTest {
     @Test
+    public void updateRetainsCustomSectionTimesAcrossSemesterReload() {
+        ScheduleModels.Semester saved = new ScheduleModels.Semester("s", "学期", "2026-08-31", "2026-12-27", 17, 2,
+                Arrays.asList(new ScheduleModels.SectionTime("08:17", "09:02"),
+                        new ScheduleModels.SectionTime("09:12", "09:57")));
+        saved.customDates = true;
+        ScheduleModels.Semester restored = ScheduleModels.Semester.from(saved.json());
+        assertEquals("08:17", restored.sectionTimes.get(0).start);
+        assertEquals("09:12", restored.sectionTimes.get(1).start);
+    }
+
+    @Test
     public void mapsMidSectionTimesProportionally() {
         ScheduleModels.Semester semester = new ScheduleModels.Semester(
                 "s", "测试学期", "2026-08-31", "2026-12-31", 17, 2,

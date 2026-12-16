@@ -164,6 +164,7 @@ public class MainActivity extends Activity {
     private final DateTimeFormatter monthDayFormatter = DateTimeFormatter.ofPattern("M/d", Locale.CHINA);
 
     private SharedPreferences store;
+    private CampusShell campusShell;
     private FrameLayout root;
     private FrameLayout content;
     private FrameLayout automationHost;
@@ -190,6 +191,7 @@ public class MainActivity extends Activity {
     private boolean electricityAlertEnabled;
     private boolean gradeUpdateNotificationEnabled;
     private boolean scheduleUpdateNotificationEnabled;
+    private boolean mattersEnabled;
     private boolean bootAutoStart;
     private boolean showElectricityCollectionWeb;
     private boolean showGradeCollectionWeb;
@@ -301,34 +303,7 @@ public class MainActivity extends Activity {
             ScheduleStorage.saveSemesters(store, semesters);
         }
         selectedSemesterId = ScheduleStorage.loadSelectedSemester(store);
-        autoGradeEnabled = store.getBoolean("auto_grade_enabled", true);
-        autoScheduleEnabled = store.getBoolean("auto_schedule_enabled", true);
-        autoElectricityEnabled = store.getBoolean("auto_electricity_enabled", true);
-        electricityAlertEnabled = store.getBoolean("electricity_alert_enabled", true);
-        gradeUpdateNotificationEnabled = store.getBoolean("grade_update_notification_enabled", true);
-        scheduleUpdateNotificationEnabled = store.getBoolean("schedule_update_notification_enabled", true);
-        bootAutoStart = store.getBoolean("boot_auto_start", true);
-        boolean debugBuild = (getApplicationInfo().flags
-                & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-        showElectricityCollectionWeb = store.getBoolean("show_electricity_collection_web", debugBuild);
-        showGradeCollectionWeb = store.getBoolean("show_grade_collection_web", debugBuild);
-        showScheduleCollectionWeb = store.getBoolean("show_schedule_collection_web", debugBuild);
-        int legacyGradeSeconds = Math.max(60, store.getInt("grade_interval_seconds", 600));
-        gradeIntervalValue = Math.max(1, store.getInt("grade_interval_value", (legacyGradeSeconds + 59) / 60));
-        scheduleIntervalValue = Math.max(1, store.getInt("schedule_interval_value", 60));
-        electricityIntervalValue = Math.max(1, store.getInt("electricity_interval_value", 10));
-        gradeIntervalUnit = loadIntervalUnit("grade_interval_unit", UNIT_MINUTES);
-        scheduleIntervalUnit = loadIntervalUnit("schedule_interval_unit", UNIT_MINUTES);
-        electricityIntervalUnit = loadIntervalUnit("electricity_interval_unit", UNIT_MINUTES);
-        electricityBalance = ELECTRICITY_HOME.equals(store.getString("electricity_balance_source", ""))
-                ? parseStoredDouble("electricity_balance", Double.NaN) : Double.NaN;
-        electricityAlertThreshold = parseStoredDouble("electricity_alert_threshold", 20.0);
-        autoBusEnabled = store.getBoolean("auto_bus_enabled", false);
-        busDepartureReminderEnabled = store.getBoolean("bus_departure_reminder_enabled", true);
-        busStatusReminderEnabled = store.getBoolean("bus_status_reminder_enabled", true);
-        showBusCollectionWeb = store.getBoolean("show_bus_collection_web", debugBuild);
-        busIntervalValue = Math.max(1, store.getInt("bus_interval_value", 60));
-        busIntervalUnit = loadIntervalUnit("bus_interval_unit", UNIT_MINUTES);
+        readSyncSettings();
         busSnapshot = BusStorage.load(store);
         if (!store.contains(NetworkFeeSync.KEY_READY)
                 && !store.getString(NetworkFeeSync.KEY_BALANCE, "").isEmpty()) {
@@ -343,7 +318,11 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(backgroundColor());
         setContentView(root);
         applySystemBarInsets();
-        buildShell();
+        campusShell = new CampusShell(this, store, this::handleCampusAction);
+        automationHost = new FrameLayout(this);
+        automationHost.setVisibility(View.GONE);
+        root.addView(campusShell.view(), new FrameLayout.LayoutParams(-1, -1));
+        root.addView(automationHost, new FrameLayout.LayoutParams(-1, -1));
         createNotificationChannel();
         showTab(startTabFromIntent(getIntent()));
         if (autoGradeEnabled || autoScheduleEnabled || autoElectricityEnabled || autoBusEnabled
@@ -357,8 +336,6 @@ public class MainActivity extends Activity {
         if (silentBoot) {
             root.postDelayed(() -> moveTaskToBack(true), 300);
         } else {
-            root.postDelayed(this::showUserGroupPrompt, 500L);
-            root.postDelayed(this::showDonationPrompt, 1100L);
             root.postDelayed(this::checkForUpdates, 900L);
         }
     }
@@ -378,6 +355,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (campusShell != null) campusShell.scheduleRefresh();
         if (!silentBoot && root != null) root.postDelayed(this::openRequiredInteractiveLogin, 250L);
         refreshAutomaticUpdatePanelIfVisible();
         refreshCustomData();
@@ -400,7 +378,8 @@ public class MainActivity extends Activity {
         cancelScheduledUpdates();
         // Let the alarm/service take over when the app leaves the foreground.
         // This also prevents a foreground collection notification becoming stale.
-        if (automaticRun) cancelAutomation();
+        if (initialSyncInProgress) cancelInitialSync();
+        if (automaticRun || automationWeb != null) cancelAutomation();
         syncBackgroundService();
         super.onStop();
     }
@@ -430,16 +409,16 @@ public class MainActivity extends Activity {
         setIntent(intent);
         refreshChangedPersistedData();
         if (intent.hasExtra(EXTRA_START_TAB)) {
+            cancelInitialSync();
             cancelAutomation();
             showTab(validTab(intent.getIntExtra(EXTRA_START_TAB, TAB_HOME)));
             return;
         }
         if (Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
             silentBoot = false;
+            cancelInitialSync();
             cancelAutomation();
             showTab(startupTab());
-            root.postDelayed(this::showUserGroupPrompt, 350L);
-            root.postDelayed(this::showDonationPrompt, 950L);
             root.postDelayed(this::checkForUpdates, 700L);
             root.postDelayed(this::openRequiredInteractiveLogin, 250L);
         }
@@ -452,6 +431,7 @@ public class MainActivity extends Activity {
         cancelAutomation();
         if (informationDialog != null) informationDialog.dismiss();
         activityVisible = false;
+        if (campusShell != null) campusShell.destroy();
         super.onDestroy();
     }
 
@@ -578,6 +558,10 @@ public class MainActivity extends Activity {
             showTab(currentTab);
             return;
         }
+        if (campusShell != null && currentTab != TAB_HOME) {
+            showTab(TAB_HOME);
+            return;
+        }
         if (currentTab == TAB_SETTINGS && !settingsPanel.isEmpty()) {
             settingsPanel = "";
             if (currentPage != null) currentPage.scrollTo(0, 0);
@@ -598,7 +582,7 @@ public class MainActivity extends Activity {
         }
         if (requestCode == REQUEST_SCAN_QR) {
             if (resultCode == RESULT_OK && data != null) {
-                applyBackupText(data.getStringExtra("qr_text"));
+                campusShell.dispatch("import", data.getStringExtra("qr_text"));
             }
             return;
         }
@@ -623,7 +607,123 @@ public class MainActivity extends Activity {
     }
 
     private int validTab(int tab) {
-        return tab >= TAB_HOME && tab < TAB_COUNT ? tab : TAB_HOME;
+        if (tab < TAB_HOME || tab >= TAB_COUNT) return TAB_HOME;
+        return tab == TAB_MATTERS && !mattersEnabled ? TAB_HOME : tab;
+    }
+
+    private void readSyncSettings() {
+        autoGradeEnabled = store.getBoolean("auto_grade_enabled", true);
+        autoScheduleEnabled = store.getBoolean("auto_schedule_enabled", true);
+        autoElectricityEnabled = store.getBoolean("auto_electricity_enabled", true);
+        electricityAlertEnabled = store.getBoolean("electricity_alert_enabled", true);
+        gradeUpdateNotificationEnabled = store.getBoolean("grade_update_notification_enabled", true);
+        scheduleUpdateNotificationEnabled = store.getBoolean("schedule_update_notification_enabled", true);
+        mattersEnabled = store.getBoolean("matters_enabled", true);
+        bootAutoStart = store.getBoolean("boot_auto_start", true);
+        showElectricityCollectionWeb = store.getBoolean("show_electricity_collection_web", false);
+        showGradeCollectionWeb = store.getBoolean("show_grade_collection_web", false);
+        showScheduleCollectionWeb = store.getBoolean("show_schedule_collection_web", false);
+        int legacyGradeSeconds = Math.max(60, store.getInt("grade_interval_seconds", 600));
+        gradeIntervalValue = Math.max(1, store.getInt("grade_interval_value", (legacyGradeSeconds + 59) / 60));
+        scheduleIntervalValue = Math.max(1, store.getInt("schedule_interval_value", 60));
+        electricityIntervalValue = Math.max(1, store.getInt("electricity_interval_value", 10));
+        gradeIntervalUnit = loadIntervalUnit("grade_interval_unit", UNIT_MINUTES);
+        scheduleIntervalUnit = loadIntervalUnit("schedule_interval_unit", UNIT_MINUTES);
+        electricityIntervalUnit = loadIntervalUnit("electricity_interval_unit", UNIT_MINUTES);
+        electricityBalance = ELECTRICITY_HOME.equals(store.getString("electricity_balance_source", ""))
+                ? parseStoredDouble("electricity_balance", Double.NaN) : Double.NaN;
+        electricityAlertThreshold = parseStoredDouble("electricity_alert_threshold", 20.0);
+        autoBusEnabled = store.getBoolean("auto_bus_enabled", false);
+        busDepartureReminderEnabled = store.getBoolean("bus_departure_reminder_enabled", true);
+        busStatusReminderEnabled = store.getBoolean("bus_status_reminder_enabled", true);
+        showBusCollectionWeb = store.getBoolean("show_bus_collection_web", false);
+        busIntervalValue = Math.max(1, store.getInt("bus_interval_value", 60));
+        busIntervalUnit = loadIntervalUnit("bus_interval_unit", UNIT_MINUTES);
+    }
+
+    private void handleCampusAction(String action, String value) {
+        try {
+            switch (action) {
+                case "tab": currentTab = "6".equals(value) ? TAB_COUNT : validTab(Integer.parseInt(value)); break;
+                case "save": saveCampusChanges(new JSONObject(value)); break;
+                case "login": beginInteractiveLogin("validate", false); break;
+                case "logout": signOut(); break;
+                case "switch": switchAccount(); break;
+                case "session": beginAxxtSessionLogin(new TextView(this), new Button(this)); break;
+                case "sync":
+                    if ("networkFee".equals(value)) { openNetworkFee(); break; }
+                    if (initialSyncInProgress || automationWeb != null) {
+                        Toast.makeText(this, "正在同步", Toast.LENGTH_SHORT).show();
+                    } else if ("all".equals(value)) {
+                        if (hasCredentials()) {
+                            handleCredentialsValidated();
+                            refreshNetworkFeeFromSession();
+                        } else beginInteractiveLogin("validate", false);
+                    } else if (Arrays.asList("grades", "schedule", "electricity", "bus").contains(value)) {
+                        openPortal(value, false);
+                    }
+                    break;
+                case "cancel": cancelInitialSync(); cancelAutomation(); scheduleAllAutomaticUpdates(30000L); break;
+                case "scan": startQrImport(); break;
+                case "import": requestImportBackup(); break;
+                case "export":
+                    pendingExportJson = value;
+                    Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/json").putExtra(Intent.EXTRA_TITLE, "翱翔助手-" + LocalDate.now() + ".json");
+                    startActivityForResult(save, REQUEST_EXPORT_JSON);
+                    break;
+                case "updates": checkForUpdates(true); break;
+                case "github": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Lorcas-Zephyr/aoxiang-assistant"))); break;
+                case "repository": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://gitcode.com/lorcas/aoxiang-assistant"))); break;
+                case "notifications":
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) requestNotificationPermission();
+                    else startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    break;
+                case "alarm": requestExactAlarmPermission(); break;
+                case "battery": requestBatteryOptimizationPermission(); break;
+                case "startup": requestAutostartSettings(); break;
+                case "power": requestBackgroundPowerSettings(); break;
+            }
+        } catch (Exception error) {
+            campusShell.scheduleRefresh();
+            Toast.makeText(this, "操作失败", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void saveCampusChanges(JSONObject delta) throws Exception {
+        CampusSnapshot.apply(store, delta);
+        readSyncSettings();
+        if (delta.has("schedule_theme_color") || delta.has("schedule_dark_mode")) {
+            themeColor = ScheduleStorage.loadThemeColor(store);
+            darkMode = ScheduleStorage.loadDarkMode(store);
+            applyWindowTheme();
+        }
+        if (delta.has("grades") || delta.has("portrait_gpa")) reloadPersistedData("grades");
+        if (delta.has("bus_snapshot")) {
+            busSnapshot = BusStorage.load(store);
+            BusStorage.saveStatuses(store, busSnapshot.reservations);
+        }
+        if (delta.has("schedule_semesters") || delta.has("schedule_courses") || delta.has("schedule_selected_semester")) {
+            semesters = ScheduleStorage.loadSemesters(store);
+            courses = ScheduleStorage.loadCourses(store);
+            selectedSemesterId = ScheduleStorage.loadSelectedSemester(store);
+            ensureSelectedSemester();
+        }
+        if (delta.has("manual_events_v1")) manualEvents = ManualEventStore.load(store);
+        if (delta.has("checklists_v1") || delta.has("matters_enabled")) {
+            for (Checklist old : checklists) ChecklistReminderScheduler.cancel(this, old.id);
+            checklists = ChecklistStore.load(store);
+            ChecklistReminderScheduler.rescheduleAll(this);
+            ChecklistReminderScheduler.deliverPending(this);
+        }
+        if (delta.has("electricity_alert_threshold") || delta.has("electricity_alert_enabled")) {
+            if (!electricityAlertEnabled) store.edit().putBoolean("electricity_alert_active", false).apply();
+            else if (!Double.isNaN(electricityBalance)) updateElectricityAlert(electricityBalance);
+        }
+        ScheduleWidgetUpdater.updateAll(this);
+        if (automationWeb == null) scheduleAllAutomaticUpdates(1500L);
+        syncBackgroundService();
     }
 
     private void buildShell() {
@@ -649,6 +749,7 @@ public class MainActivity extends Activity {
                 R.drawable.ic_nav_matters, R.drawable.ic_nav_manage, R.drawable.ic_nav_settings};
         for (int i = 0; i < labels.length; i++) {
             final int tab = NAV_TABS[i];
+            if (tab == TAB_MATTERS && !mattersEnabled) continue;
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
@@ -701,6 +802,12 @@ public class MainActivity extends Activity {
     }
 
     private void showTab(int tab, boolean forceShellRebuild) {
+        tab = validTab(tab);
+        if (campusShell != null) {
+            currentTab = tab;
+            campusShell.select(tab);
+            return;
+        }
         int previousTab = currentTab;
         if (currentPage != null && currentTab >= TAB_HOME && currentTab < TAB_COUNT) {
             tabScrollPositions[currentTab] = currentPage.getScrollY();
@@ -1154,8 +1261,11 @@ public class MainActivity extends Activity {
                 } else if (result.loginRequired) {
                     store.edit().putBoolean(NetworkFeeSync.KEY_READY, false).apply();
                 }
-                store.edit().putLong("auto_last_" + NetworkFeeSync.TARGET,
-                        System.currentTimeMillis()).apply();
+                long attemptedAt = System.currentTimeMillis();
+                SharedPreferences.Editor timeEditor = store.edit()
+                        .putLong("auto_last_" + NetworkFeeSync.TARGET, attemptedAt);
+                if (result.success()) timeEditor.putLong("last_success_" + NetworkFeeSync.TARGET, attemptedAt);
+                timeEditor.apply();
                 if (activityVisible) scheduleAllAutomaticUpdates(0L);
                 syncBackgroundService();
             });
@@ -1519,6 +1629,14 @@ public class MainActivity extends Activity {
                 electricityAlertEnabled ? "低于 " + scoreDf.format(electricityAlertThreshold) + " 度时提醒" : "已关闭",
                 "electricity", true);
         addSettingNavigation(preferences, "外观", darkMode ? "深色模式" : "浅色模式", "appearance", false);
+        preferences.addView(settingDivider());
+        Switch mattersSwitch = settingSwitch("显示事项页面", mattersEnabled);
+        mattersSwitch.setOnCheckedChangeListener((button, checked) -> {
+            mattersEnabled = checked;
+            store.edit().putBoolean("matters_enabled", checked).apply();
+            showTab(checked ? currentTab : validTab(currentTab), true);
+        });
+        preferences.addView(mattersSwitch, new LinearLayout.LayoutParams(-1, dp(48)));
         parent.addView(preferences);
 
         parent.addView(section("其他"));
@@ -1533,7 +1651,10 @@ public class MainActivity extends Activity {
         String[] credentials = readCredentials();
         boolean verified = store.getBoolean("credentials_verified", true);
         LinearLayout account = card(panelColor());
-        String accountText = credentials[0].isEmpty() ? "尚未登录" : maskAccount(credentials[0]);
+        boolean webSessionVerified = store.getBoolean("web_session_verified", false)
+                && store.getBoolean("credentials_verified", true);
+        String accountText = credentials[0].isEmpty()
+                ? (webSessionVerified ? "统一认证已登录" : "尚未登录") : maskAccount(credentials[0]);
         TextView accountTitle = label(accountText, 15, textColor());
         accountTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         account.addView(accountTitle);
@@ -1542,15 +1663,15 @@ public class MainActivity extends Activity {
         }
         addGap(account, 10);
         LinearLayout actions = new LinearLayout(this);
-        String signInText = credentials[0].isEmpty() ? "登录" : verified ? "更换账号" : "重新登录";
+        String signInText = credentials[0].isEmpty()
+                ? (webSessionVerified ? "更换账号" : "登录") : verified ? "更换账号" : "重新登录";
         Button signIn = action(signInText, true);
         signIn.setOnClickListener(v -> {
-            if (credentials[0].isEmpty()) showCredentialsDialog(false, "validate", false, false);
-            else if (!verified) showCredentialsDialog(true, "validate", false, false);
+            if (credentials[0].isEmpty() || !verified) beginInteractiveLogin("validate", false);
             else switchAccount();
         });
         Button signOut = action("退出登录", false);
-        signOut.setEnabled(!credentials[0].isEmpty());
+        signOut.setEnabled(!credentials[0].isEmpty() || webSessionVerified);
         signOut.setOnClickListener(v -> signOut());
         actions.addView(signIn, new LinearLayout.LayoutParams(0, dp(42), 1));
         addHorizontalGap(actions, 8);
@@ -1559,16 +1680,20 @@ public class MainActivity extends Activity {
         LinearLayout sessionRow = new LinearLayout(this);
         sessionRow.setGravity(Gravity.CENTER_VERTICAL);
         addGap(account, 10);
-        String sessionSummary = AxxtSession.hasUsableToken(this, store)
-                ? "长期会话有效，各项更新可复用统一登录" : "建立后可在 30 天内复用统一会话";
+        boolean longSessionReady = AxxtSession.hasUsableToken(this, store);
+        String sessionSummary = longSessionReady
+                ? "长期会话有效，各项更新可复用统一登录"
+                : webSessionVerified ? "统一认证已连接" : "建立后可在 30 天内复用统一会话";
         TextView sessionText = label(sessionSummary, 12, mutedColor());
         sessionRow.addView(sessionText, new LinearLayout.LayoutParams(0, dp(42), 1));
         Button sessionButton = action(
-                AxxtSession.hasUsableToken(this, store) ? "刷新会话" : "建立长期会话", true);
-        // Keep this action reachable while signed out so the user gets the
-        // explicit sign-in guidance from beginAxxtSessionLogin().
-        sessionButton.setEnabled(!axxtLoginRunning);
+                longSessionReady ? "刷新会话" : "建立长期会话", true);
+        boolean canCreateLongSession = hasSavedCredentials();
+        sessionButton.setEnabled(!axxtLoginRunning && (canCreateLongSession || longSessionReady));
         sessionButton.setOnClickListener(v -> beginAxxtSessionLogin(sessionText, sessionButton));
+        if (!canCreateLongSession && !longSessionReady && webSessionVerified) {
+            sessionButton.setText("统一认证有效");
+        }
         sessionRow.addView(sessionButton, new LinearLayout.LayoutParams(dp(118), dp(42)));
         account.addView(sessionRow);
         parent.addView(account);
@@ -1806,12 +1931,19 @@ public class MainActivity extends Activity {
         startupRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView startupTitle = label("打开 App 时进入", 14, textColor());
         startupRow.addView(startupTitle, new LinearLayout.LayoutParams(0, dp(52), 1));
-        String[] startupLabels = {"首页", "课表", "成绩", "事项", "管理", "设置"};
-        Spinner startupPicker = new Spinner(this);
-        ArrayAdapter<String> startupAdapter = themedSpinnerAdapter(startupLabels);
-        startupPicker.setAdapter(startupAdapter);
+        List<Integer> availableTabs = new ArrayList<>();
+        List<String> availableLabels = new ArrayList<>();
+        String[] allStartupLabels = {"首页", "课表", "成绩", "事项", "管理", "设置"};
         for (int index = 0; index < NAV_TABS.length; index++) {
-            if (NAV_TABS[index] == startupTab()) startupPicker.setSelection(index);
+            if (NAV_TABS[index] == TAB_MATTERS && !mattersEnabled) continue;
+            availableTabs.add(NAV_TABS[index]);
+            availableLabels.add(allStartupLabels[index]);
+        }
+        Spinner startupPicker = new Spinner(this);
+        ArrayAdapter<String> startupAdapter = themedSpinnerAdapter(availableLabels.toArray(new String[0]));
+        startupPicker.setAdapter(startupAdapter);
+        for (int index = 0; index < availableTabs.size(); index++) {
+            if (availableTabs.get(index) == startupTab()) startupPicker.setSelection(index);
         }
         final boolean[] startupInitialized = {false};
         startupPicker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
@@ -1821,7 +1953,9 @@ public class MainActivity extends Activity {
                     startupInitialized[0] = true;
                     return;
                 }
-                store.edit().putInt(STARTUP_TAB, NAV_TABS[position]).apply();
+                if (position >= 0 && position < availableTabs.size()) {
+                    store.edit().putInt(STARTUP_TAB, availableTabs.get(position)).apply();
+                }
             }
 
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
@@ -2968,9 +3102,7 @@ public class MainActivity extends Activity {
         loginDialog = new Dialog(this);
         Dialog dialog = loginDialog;
         String heading = afterInteractiveLogin ? "保存账号密码" : "登录翱翔门户";
-        String subtitle = afterInteractiveLogin
-                ? "统一认证已通过，请保存账号和翱翔门户密码"
-                : invalid ? "账号或翱翔门户密码错误，请重新输入" : "保存前会先验证账号和密码";
+        String subtitle = invalid ? "账号或密码错误" : "";
         showLoginActionPanel(dialog, "账号", heading, subtitle,
                 form, afterInteractiveLogin ? "保存并继续" : "登录", () -> {
                 String account = username.getText().toString().trim();
@@ -3051,17 +3183,13 @@ public class MainActivity extends Activity {
     }
 
     private void handleInteractiveLoginPassed() {
-        store.edit().putInt(CREDENTIAL_FAILURE_COUNT, 0).apply();
         String resumeTarget = interactiveResumeTarget;
         boolean resumeAutomatic = interactiveResumeAutomatic || initialSyncInProgress;
         cancelAutomation();
         CookieManager.getInstance().flush();
-        if (!"validate".equals(resumeTarget) && hasSavedCredentials()) {
-            markCredentialsVerified();
-            openPortal(resumeTarget, resumeAutomatic);
-            return;
-        }
-        showCredentialsDialog(false, resumeTarget, resumeAutomatic, true);
+        markCredentialsVerified();
+        if ("validate".equals(resumeTarget)) handleCredentialsValidated();
+        else openPortal(resumeTarget, resumeAutomatic);
     }
 
     private void showSmsDialog(boolean invalid, Runnable submittedAction) {
@@ -3161,7 +3289,7 @@ public class MainActivity extends Activity {
         }
         if (initialSyncInProgress) {
             initialElectricityDeferred = true;
-            store.edit().remove("auto_last_electricity").apply();
+            store.edit().putLong("auto_last_electricity", System.currentTimeMillis()).apply();
             root.post(this::openNextInitialSyncTarget);
         } else if (automatic) {
             scheduleAllAutomaticUpdates(0L);
@@ -3176,14 +3304,17 @@ public class MainActivity extends Activity {
 
     @SuppressLint("SetJavaScriptEnabled")
     private void openPortal(String target, boolean automatic, boolean allowTokenSchedule) {
-        if (!"bootstrap".equals(target) && !hasSavedCredentials()) {
-            if (!automatic) showCredentialsDialog(false, validAutomationTarget(target), false, false);
+        if (!"bootstrap".equals(target) && !hasCredentials()) {
+            if (!automatic) beginInteractiveLogin(validAutomationTarget(target), false);
             return;
         }
         if (deferElectricitySyncIfSettling(target, automatic)) return;
         cancelScheduledUpdates();
         cancelAutomation();
         automationTarget = target;
+        if (!automatic || activityVisible || initialSyncInProgress) {
+            campusShell.dispatch("status", "正在更新" + automationLabel(target));
+        }
         automaticRun = automatic;
         if (automatic) showAutomaticUpdateNotification("正在更新" + automationLabel(target));
         unifiedAuthTracker.reset();
@@ -3232,29 +3363,6 @@ public class MainActivity extends Activity {
         ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         shell.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
 
-        if (!showBrowser) {
-            LinearLayout center = new LinearLayout(this);
-            center.setOrientation(LinearLayout.VERTICAL);
-            center.setGravity(Gravity.CENTER);
-            center.setPadding(dp(20), dp(20), dp(20), dp(20));
-
-            ProgressBar spinner = new ProgressBar(this);
-            center.addView(spinner, new LinearLayout.LayoutParams(dp(42), dp(42)));
-
-            LinearLayout card = card(surfaceColor());
-            card.setPadding(dp(18), dp(18), dp(18), dp(18));
-            addGap(center, 16);
-            center.addView(card, new LinearLayout.LayoutParams(-1, -2));
-
-            TextView cardTitle = label("正在通过统一认证" + actionLabel + targetLabel, 16, textColor());
-            cardTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            card.addView(cardTitle);
-            addGap(card, 8);
-            card.addView(status);
-
-            shell.addView(center, new LinearLayout.LayoutParams(-1, 0, 1));
-        }
-
         WebView web = new WebView(this);
         automationWeb = web;
         WebSettings settings = web.getSettings();
@@ -3288,34 +3396,28 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (!showBrowser) {
-            if (!automatic) {
-                web.setAlpha(0f);
-                overlay.addView(shell, new FrameLayout.LayoutParams(-1, -1));
-                FrameLayout.LayoutParams hiddenWebParams = new FrameLayout.LayoutParams(dp(1), dp(1), Gravity.BOTTOM | Gravity.END);
-                overlay.addView(web, hiddenWebParams);
-            }
-        } else {
+        if (showBrowser) {
             shell.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
             overlay.addView(shell, new FrameLayout.LayoutParams(-1, -1));
         }
 
         automationHost.removeAllViews();
         automationHost.setVisibility(View.VISIBLE);
-        FrameLayout.LayoutParams hostParams;
-        if (automatic) {
-            hostParams = new FrameLayout.LayoutParams(dp(1), dp(1), Gravity.BOTTOM | Gravity.END);
-            automationHost.setLayoutParams(hostParams);
-            automationHost.setBackgroundColor(Color.TRANSPARENT);
-            automationHost.addView(web, new FrameLayout.LayoutParams(dp(1), dp(1)));
-        } else {
-            hostParams = new FrameLayout.LayoutParams(-1, -1);
-            automationHost.setLayoutParams(hostParams);
-            automationHost.setBackgroundColor(backgroundColor());
-            automationHost.setClickable(true);
-            automationHost.setFocusable(true);
+        automationHost.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+        automationHost.setBackgroundColor(Color.TRANSPARENT);
+        automationHost.setClickable(showBrowser);
+        automationHost.setFocusable(showBrowser);
+        if (showBrowser) {
             automationHost.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
             automationHost.bringToFront();
+        } else {
+            // An alpha-zero WebView can still consume swipes and taps. Keep it
+            // full-sized for layout, behind the app until collection finishes.
+            web.setAlpha(0f);
+            web.setFocusable(false);
+            web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            automationHost.addView(web, new FrameLayout.LayoutParams(-1, -1));
+            campusShell.view().bringToFront();
         }
         startAutomation(web, status);
         String serviceUrl = "bus".equals(target) ? BUS_SSO
@@ -3337,7 +3439,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (generation != automationGeneration) return;
                 if (result.success()) {
-                    handleCollectedSchedule(result.payload);
+                    handleCollectedSchedule(result.payload, false);
                     return;
                 }
                 Log.w(TAG, "Long session schedule failed, falling back: " + result.error);
@@ -3454,7 +3556,7 @@ public class MainActivity extends Activity {
                 script = script.replace("__USERNAME__", JSONObject.quote(credentials[0]))
                         .replace("__PASSWORD__", JSONObject.quote(credentials[1]))
                         .replace("__SMS_CODE__", JSONObject.quote(pendingSmsCode))
-                        .replace("__AXXT_TOKEN__", JSONObject.quote(AxxtSession.readToken(MainActivity.this, store)))
+                        .replace("__AXXT_TOKEN__", JSONObject.quote(AxxtSession.readUsableToken(MainActivity.this, store)))
                         .replace("__CAN_AUTOFILL__", Boolean.toString(!"bootstrap".equals(target)
                                 && !credentialsSubmitted[0] && !credentials[0].isEmpty() && !credentials[1].isEmpty()))
                         .replace("__CAN_FILL_SMS__", Boolean.toString(!smsSubmitted[0] && !pendingSmsCode.isEmpty()))
@@ -3605,9 +3707,12 @@ public class MainActivity extends Activity {
                                 }
                                 return;
                             }
-                            JSONArray rows = PortalApiParsers.gradeRows(payload.optJSONArray("gradeResponses"));
+                            JSONArray gradeResponses = payload.optJSONArray("gradeResponses");
+                            JSONArray rows = PortalApiParsers.gradeRows(gradeResponses);
+                            if (rows.length() > 0) BusStorage.rememberIdentity(store, payload.opt("studentId"));
                             double apiGpa = PortalApiParsers.gpa(payload.optJSONObject("gpaResponse"));
                             if (rows.length() > 0) {
+                                StudentProfile.fillFromGrades(store, payload);
                                 if (!Double.isNaN(apiGpa)) {
                                     handleCollectedGrades(rows, apiGpa, true, payload.opt("rankResponse"));
                                 } else {
@@ -3632,7 +3737,7 @@ public class MainActivity extends Activity {
                             applyExamUpdate(payload.optJSONArray("examRows"),
                                     payload.optJSONObject("semester") == null ? ""
                                             : payload.optJSONObject("semester").optString("id"));
-                            handleCollectedSchedule(schedulePayload);
+                            handleCollectedSchedule(schedulePayload, false);
                             return;
                         } else if ("electricity_api_raw".equals(phase) && "electricity".equals(target)) {
                             double balance = PortalApiParsers.electricityBalance(payload.optJSONObject("response"));
@@ -3666,6 +3771,15 @@ public class MainActivity extends Activity {
                                 if (System.currentTimeMillis() < gradeReadyAt[0]) {
                                     status.setText("正在读取数据…");
                                 } else if (rows.length() > 0) {
+                                    if (!GradeNotificationGate.coversSavedCourses(store.getString("grades", "[]"), rows)) {
+                                        boolean initial = initialSyncInProgress;
+                                        boolean auto = automaticRun;
+                                        cancelAutomation();
+                                        if (initial) finishInitialSyncStep("grades", false);
+                                        else if (auto) recordAutomaticAttempt("grades", true);
+                                        else Toast.makeText(MainActivity.this, "成绩数据暂不完整", Toast.LENGTH_SHORT).show();
+                                        return;
+                                    }
                                     collectedGradeRows[0] = rows;
                                     navigationCooldownUntil[0] = System.currentTimeMillis() + 2000L;
                                     portraitStartedAt[0] = System.currentTimeMillis();
@@ -3686,7 +3800,7 @@ public class MainActivity extends Activity {
                         } else if ("schedule_data".equals(phase) && "schedule".equals(target)) {
                             JSONObject schedulePayload = payload.optJSONObject("payload");
                             if (schedulePayload != null) {
-                                handleCollectedSchedule(schedulePayload);
+                                handleCollectedSchedule(schedulePayload, true);
                                 return;
                             }
                         } else if ("electricity_data".equals(phase) && "electricity".equals(target)) {
@@ -3704,8 +3818,9 @@ public class MainActivity extends Activity {
                 if (isCollectionTarget(target) && !apiCollectScript.isEmpty()) {
                     String apiSource = apiCollectScript
                             .replace("__MODE__", target)
+                            .replace("__NEEDS_PROFILE__", Boolean.toString(StudentProfile.missing(store)))
                             .replace("__BUS_NO__", JSONObject.quote(busIdentity()))
-                        .replace("__AXXT_TOKEN__", JSONObject.quote(AxxtSession.readToken(MainActivity.this, store)))
+                        .replace("__AXXT_TOKEN__", JSONObject.quote(AxxtSession.readUsableToken(MainActivity.this, store)))
                             .replace("__ALLOW_NAV__", Boolean.toString(
                                     System.currentTimeMillis() >= navigationCooldownUntil[0]));
                     web.evaluateJavascript(apiSource, apiResult -> {
@@ -3714,8 +3829,7 @@ public class MainActivity extends Activity {
                             String apiRaw = new JSONArray("[" + apiResult + "]").getString(0);
                             JSONObject apiPayload = new JSONObject(apiRaw);
                             String apiPhase = apiPayload.optString("phase");
-                            if (!"api_unavailable".equals(apiPhase)
-                                    && !"target_error".equals(apiPhase)) {
+                            if (PortalApiParsers.useApiResult(target, apiPhase)) {
                                 resultHandler.onReceiveValue(apiResult);
                                 return;
                             }
@@ -3744,13 +3858,15 @@ public class MainActivity extends Activity {
         if (out.isEmpty()) return;
         JSONObject rankMap = PortalApiParsers.classRanks(rankResponse);
         if (rankMap != null) GradeRankStorage.save(store, rankMap);
-        List<String> changedCourses = UpdateDiff.changedNames(
-                gradeDiffItems(grades), gradeDiffItems(out));
+        List<GradeRecord> previous = loadGrades();
+        GradeRecord.mergeChronology(previous, out, System.currentTimeMillis());
+        List<String> changedCourses = GradeNotificationGate.changes(previous, out);
         boolean wasAutomatic = automaticRun;
         markCredentialsVerified();
         grades = out;
-        portraitGpa = gpa;
+        if (!Double.isNaN(gpa)) portraitGpa = gpa;
         saveGrades();
+        boolean newSnapshot = GradeNotificationGate.claim(store, out);
         refreshDataPage("grades");
         cancelAutomation();
         if (initialSyncInProgress) {
@@ -3758,7 +3874,8 @@ public class MainActivity extends Activity {
             return;
         }
         if (wasAutomatic) {
-            if (gradeUpdateNotificationEnabled && !changedCourses.isEmpty()) {
+            if (gradeUpdateNotificationEnabled && !changedCourses.isEmpty()
+                    && newSnapshot) {
                 sendGradeNotification(changedCourses);
             }
         } else {
@@ -3766,10 +3883,10 @@ public class MainActivity extends Activity {
             if (!gpaUpdated) message += "，GPA 读取失败，已保留原数据";
             Toast.makeText(this, message, gpaUpdated ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
         }
-        recordAutomaticAttempt("grades", wasAutomatic);
+        recordSuccessfulSync("grades", wasAutomatic);
     }
 
-    private void handleCollectedSchedule(JSONObject payload) {
+    private void handleCollectedSchedule(JSONObject payload, boolean pageOnly) {
         if (payload == null) return;
         boolean wasAutomatic = automaticRun;
         markCredentialsVerified();
@@ -3789,18 +3906,12 @@ public class MainActivity extends Activity {
             ScheduleModels.Semester semester;
             if (semesterIndex >= 0) {
                 semester = updatedSemesters.get(semesterIndex);
-                ScheduleModels.Semester imported = ScheduleImport.createImportedSemester(rawSemester, semesterCourses);
-                semester.name = imported.name;
-                semester.weekCount = imported.weekCount;
-                semester.sectionCount = imported.sectionCount;
-                semester.sectionTimes = imported.sectionTimes;
-                semester.startDate = imported.startDate;
-                semester.endDate = imported.endDate;
+                ScheduleImport.updateTerm(semester, rawSemester, semesterCourses);
             } else {
                 semester = ScheduleImport.createImportedSemester(rawSemester, semesterCourses);
                 updatedSemesters.add(semester);
             }
-            replaceCoursesForSemester(updatedCourses, semester.id, semesterCourses);
+            ScheduleImport.mergeCourses(updatedCourses, semester.id, semesterCourses, pageOnly);
             if (firstImportedId.isEmpty()) firstImportedId = semester.id;
             importedCount += semesterCourses.size();
         }
@@ -3816,24 +3927,17 @@ public class MainActivity extends Activity {
             }
         }
 
-        if (parsed.courses.isEmpty() && !parsed.semesters.isEmpty()) {
+        if (!pageOnly && parsed.courses.isEmpty() && !parsed.semesters.isEmpty()) {
             ScheduleImport.RawSemester rawSemester = parsed.semesters.get(0);
             int semesterIndex = findSemesterIndexByName(updatedSemesters, rawSemester.name);
             ScheduleModels.Semester semester;
             if (semesterIndex >= 0) {
                 semester = updatedSemesters.get(semesterIndex);
-                ScheduleModels.Semester imported = ScheduleImport.createImportedSemester(rawSemester, new ArrayList<>());
-                semester.name = imported.name;
-                semester.weekCount = imported.weekCount;
-                semester.sectionCount = imported.sectionCount;
-                semester.sectionTimes = imported.sectionTimes;
-                semester.startDate = imported.startDate;
-                semester.endDate = imported.endDate;
+                ScheduleImport.updateTerm(semester, rawSemester, new ArrayList<>());
             } else {
                 semester = ScheduleImport.createImportedSemester(rawSemester, new ArrayList<>());
                 updatedSemesters.add(semester);
             }
-            replaceCoursesForSemester(updatedCourses, semester.id, Collections.emptyList());
             firstImportedId = semester.id;
             importedEmptySchedule = true;
         }
@@ -3852,6 +3956,8 @@ public class MainActivity extends Activity {
             return;
         }
 
+        StudentProfile.updateFromSchedule(store, payload);
+        BusStorage.rememberIdentity(store, payload.opt("studentId"));
         semesters = updatedSemesters;
         courses = updatedCourses;
         List<String> changedCourses = UpdateDiff.changedNames(
@@ -3876,7 +3982,7 @@ public class MainActivity extends Activity {
                     : "已导入 " + importedCount + " 门课程";
             Toast.makeText(this, message, Toast.LENGTH_LONG).show();
         }
-        recordAutomaticAttempt("schedule", wasAutomatic);
+        recordSuccessfulSync("schedule", wasAutomatic);
     }
 
     private void handleCollectedElectricity(double balance) {
@@ -3897,15 +4003,13 @@ public class MainActivity extends Activity {
             return;
         }
         if (!wasAutomatic) Toast.makeText(this, "剩余电费 " + scoreDf.format(balance) + " 度", Toast.LENGTH_LONG).show();
-        recordAutomaticAttempt("electricity", wasAutomatic);
+        recordSuccessfulSync("electricity", wasAutomatic);
     }
 
     /** 校车身份参数：优先用采集时确认过的值，否则回退到已保存的账号。 */
     private String busIdentity() {
-        String stored = store.getString(BusStorage.KEY_NO, "");
-        if (stored != null && !stored.trim().isEmpty()) return stored.trim();
         String[] credentials = readCredentials();
-        return credentials[0] == null ? "" : credentials[0].trim();
+        return BusStorage.resolveIdentity(store, credentials[0]);
     }
 
     /**
@@ -3921,8 +4025,7 @@ public class MainActivity extends Activity {
 
         boolean wasAutomatic = automaticRun;
         markCredentialsVerified();
-        String no = payload.optString("no", "").trim();
-        if (!no.isEmpty()) store.edit().putString(BusStorage.KEY_NO, no).apply();
+        BusStorage.rememberIdentity(store, payload.opt("no"));
         notifyBusChanges(next);
         BusStorage.save(store, next);
         if (result.reservationsComplete) BusStorage.saveStatuses(store, next.reservations);
@@ -3940,7 +4043,7 @@ public class MainActivity extends Activity {
                     ? busSummaryText() : "校车系统：" + reservationError;
             Toast.makeText(this, message, Toast.LENGTH_LONG).show();
         }
-        recordAutomaticAttempt("bus", wasAutomatic);
+        recordSuccessfulSync("bus", wasAutomatic);
         return true;
     }
 
@@ -4309,8 +4412,10 @@ public class MainActivity extends Activity {
         initialElectricityDeferred = false;
         initialSyncTargets.clear();
         initialSyncFailures.clear();
-        initialSyncTargets.add("grades");
-        initialSyncTargets.add("schedule");
+        // On first login the timetable supplies the verified name without an extra request.
+        boolean needsProfile = StudentProfile.missing(store);
+        initialSyncTargets.add(needsProfile ? "schedule" : "grades");
+        initialSyncTargets.add(needsProfile ? "grades" : "schedule");
         initialSyncTargets.add("electricity");
         initialSyncTargets.add("bus");
         Toast.makeText(this, "登录验证成功，正在后台同步全部信息", Toast.LENGTH_SHORT).show();
@@ -4321,8 +4426,10 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().flush();
         boolean changed = !store.getBoolean("credentials_verified", true)
                 || store.getInt(CREDENTIAL_FAILURE_COUNT, 0) != 0
-                || store.getBoolean(INTERACTIVE_AUTH_REQUIRED, false);
+                || store.getBoolean(INTERACTIVE_AUTH_REQUIRED, false)
+                || !store.getBoolean("web_session_verified", false);
         store.edit().putBoolean("credentials_verified", true)
+                .putBoolean("web_session_verified", true)
                 .putInt(CREDENTIAL_FAILURE_COUNT, 0)
                 .remove(INTERACTIVE_AUTH_REQUIRED)
                 .remove(INTERACTIVE_AUTH_TARGET)
@@ -4356,9 +4463,12 @@ public class MainActivity extends Activity {
     private void finishInitialSyncStep(String target, boolean success) {
         if (!initialSyncInProgress) return;
         SharedPreferences.Editor editor = store.edit();
-        if (success) editor.putLong("auto_last_" + target, System.currentTimeMillis());
-        else {
-            editor.remove("auto_last_" + target);
+        long now = System.currentTimeMillis();
+        if (success) {
+            editor.putLong("auto_last_" + target, now)
+                    .putLong("last_success_" + target, now);
+        } else {
+            editor.putLong("auto_last_" + target, now);
             initialSyncFailures.add(automationLabel(target));
         }
         editor.apply();
@@ -4416,6 +4526,7 @@ public class MainActivity extends Activity {
         automationHost.removeAllViews();
         automationHost.setVisibility(View.GONE);
         automationHost.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+        if (campusShell != null) campusShell.dispatch("status", "");
         automationTarget = "";
         automaticRun = false;
         unifiedAuthTracker.reset();
@@ -4478,7 +4589,15 @@ public class MainActivity extends Activity {
     }
 
     private void recordAutomaticAttempt(String target, boolean wasAutomatic) {
-        if (wasAutomatic) store.edit().putLong("auto_last_" + target, System.currentTimeMillis()).apply();
+        store.edit().putLong("auto_last_" + target, System.currentTimeMillis()).apply();
+        scheduleAllAutomaticUpdates(0L);
+        syncBackgroundService();
+    }
+
+    private void recordSuccessfulSync(String target, boolean wasAutomatic) {
+        long now = System.currentTimeMillis();
+        store.edit().putLong("last_success_" + target, now)
+                .putLong("auto_last_" + target, now).apply();
         scheduleAllAutomaticUpdates(0L);
         syncBackgroundService();
     }
@@ -4496,6 +4615,21 @@ public class MainActivity extends Activity {
             JSONArray courseArray = new JSONArray();
             for (ScheduleModels.Course course : courses) courseArray.put(course.json());
             backup.put("courses", courseArray);
+            JSONArray gradesArray = new JSONArray(store.getString("grades", "[]"));
+            backup.put("grades", gradesArray);
+            JSONArray examsArray = new JSONArray();
+            for (ScheduleModels.Exam exam : ExamStorage.load(store)) examsArray.put(exam.json());
+            backup.put("exams", examsArray);
+            JSONArray eventsArray = new JSONArray();
+            for (ManualEvent event : ManualEventStore.load(store)) eventsArray.put(event.json());
+            backup.put("events", eventsArray);
+            JSONArray checklistsArray = new JSONArray();
+            for (Checklist checklist : ChecklistStore.load(store)) checklistsArray.put(checklist.json());
+            backup.put("checklists", checklistsArray);
+            JSONObject profile = new JSONObject();
+            String savedGpa = store.getString(PORTRAIT_GPA, "");
+            if (!savedGpa.isEmpty()) profile.put("gpa", Double.parseDouble(savedGpa));
+            backup.put("profile", profile);
             JSONObject settings = new JSONObject();
             JSONArray semestersArray = new JSONArray();
             for (ScheduleModels.Semester semester : semesters) semestersArray.put(semester.json());
@@ -4538,7 +4672,7 @@ public class MainActivity extends Activity {
             StringBuilder builder = new StringBuilder();
             String line;
             while ((line = reader.readLine()) != null) builder.append(line).append('\n');
-            applyBackupJson(new JSONObject(builder.toString()));
+            campusShell.dispatch("import", builder.toString());
         } catch (Exception e) {
             Toast.makeText(this, "导入失败", Toast.LENGTH_LONG).show();
         }
@@ -4628,7 +4762,7 @@ public class MainActivity extends Activity {
         boolean changed = false;
         for (ScheduleModels.Semester semester : semesters) {
             List<ScheduleModels.SectionTime> expected = ScheduleModels.buildDefaultSectionTimes(semester.sectionCount);
-            if (!sameSectionTimes(semester.sectionTimes, expected)) {
+            if (semester.sectionTimes == null || semester.sectionTimes.isEmpty()) {
                 semester.sectionTimes = expected;
                 changed = true;
             }
@@ -4740,7 +4874,10 @@ public class MainActivity extends Activity {
         store.edit()
                 .remove("login_credentials")
                 .remove("credentials_verified")
+                .remove("web_session_verified")
+                .remove(StudentProfile.KEY)
                 .remove("grades")
+                .remove(GradeNotificationGate.PREF_KEY)
                 .remove(PORTRAIT_GPA)
                 .remove(CREDENTIAL_FAILURE_COUNT)
                 .remove(INTERACTIVE_AUTH_REQUIRED)
@@ -4761,6 +4898,11 @@ public class MainActivity extends Activity {
                 .remove("auto_last_schedule")
                 .remove("auto_last_electricity")
                 .remove("auto_last_bus")
+                .remove("last_success_grades")
+                .remove("last_success_schedule")
+                .remove("last_success_electricity")
+                .remove("last_success_bus")
+                .remove("last_success_" + NetworkFeeSync.TARGET)
                 .remove(BusStorage.KEY_SNAPSHOT)
                 .remove(BusStorage.KEY_STATUSES)
                 .remove(BusStorage.KEY_REMINDED)
@@ -4863,7 +5005,7 @@ public class MainActivity extends Activity {
 
     private void switchAccount() {
         signOut();
-        root.postDelayed(() -> showCredentialsDialog(false, "validate", false, false), 250L);
+        root.postDelayed(() -> beginInteractiveLogin("validate", false), 250L);
     }
 
     private SecretKey credentialKey() throws Exception {
@@ -5519,7 +5661,6 @@ public class MainActivity extends Activity {
     private void showUserGroupPrompt() {
         if (silentBoot || isFinishing() || store.getBoolean("user_group_prompt_disabled", false)) return;
         if (loginPromptVisible || automationWeb != null || informationDialog != null && informationDialog.isShowing()) {
-            root.postDelayed(this::showUserGroupPrompt, 500L);
             return;
         }
         showDecisionDialog("交流与反馈", "加入翱翔助手用户群",
@@ -5532,7 +5673,6 @@ public class MainActivity extends Activity {
     private void showDonationPrompt() {
         if (silentBoot || isFinishing() || store.getBoolean(DONATION_PROMPT_SHOWN, false)) return;
         if (loginPromptVisible || automationWeb != null || informationDialog != null && informationDialog.isShowing()) {
-            root.postDelayed(this::showDonationPrompt, 500L);
             return;
         }
         store.edit().putBoolean(DONATION_PROMPT_SHOWN, true).apply();
@@ -6680,19 +6820,6 @@ public class MainActivity extends Activity {
         courses = updated;
     }
 
-    private void replaceCoursesForSemester(List<ScheduleModels.Course> targetCourses, String semesterId, List<ScheduleModels.Course> imported) {
-        List<ScheduleModels.Course> kept = new ArrayList<>();
-        for (ScheduleModels.Course course : targetCourses) {
-            if (!course.semesterId.equals(semesterId)) kept.add(course);
-        }
-        for (ScheduleModels.Course course : imported) {
-            course.semesterId = semesterId;
-            kept.add(course);
-        }
-        targetCourses.clear();
-        targetCourses.addAll(kept);
-    }
-
     private int findSemesterIndexByName(List<ScheduleModels.Semester> values, String name) {
         for (int i = 0; i < values.size(); i++) {
             if (values.get(i).name.equals(name)) return i;
@@ -7066,8 +7193,9 @@ public class MainActivity extends Activity {
 
     private boolean hasCredentials() {
         String[] credentials = readCredentials();
-        return !credentials[0].isEmpty() && !credentials[1].isEmpty()
-                && store.getBoolean("credentials_verified", true);
+        return PortalSessionPolicy.isAvailable(store.getBoolean("credentials_verified", true),
+                store.getBoolean("web_session_verified", false),
+                !credentials[0].isEmpty() && !credentials[1].isEmpty());
     }
 
     private boolean hasSavedCredentials() {

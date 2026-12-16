@@ -11,3 +11,5 @@
 *.apk
 !release-assets/*.apk
 *.iml
+/uniapp/node_modules/
+/uniapp/dist/

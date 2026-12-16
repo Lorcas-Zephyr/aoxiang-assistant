@@ -71,7 +71,10 @@ public final class ExamStorage {
         String targetSemester = semesterId == null ? "" : semesterId.trim();
         if (existing != null) {
             for (ScheduleModels.Exam exam : existing) {
-                if (exam != null && !targetSemester.equals(exam.semesterId)) exams.add(exam);
+                // Legacy unscoped rows cannot be assigned to another term. A successful
+                // exam-page response is the authoritative replacement for those stale rows.
+                if (exam != null && !exam.semesterId.isEmpty()
+                        && !targetSemester.equals(exam.semesterId)) exams.add(exam);
             }
         }
         Set<String> seen = new HashSet<>();

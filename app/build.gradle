@@ -7,7 +7,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android { namespace "cn.nwpu.campus"; compileSdk 35
-    defaultConfig { applicationId "cn.nwpu.campus"; minSdk 26; targetSdk 35; versionCode 25; versionName "2.6.0" }
+    defaultConfig { applicationId "cn.nwpu.campus"; minSdk 26; targetSdk 35; versionCode 301; versionName "3.0.1" }
 
     signingConfigs {
         release {
@@ -33,3 +33,25 @@ dependencies {
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.json:json:20240303"
 }
+
+// Package the same uni-app components as HarmonyOS. No remote UI is loaded by the APK.
+def frontend = rootProject.file('uniapp')
+def npmCommand = System.getProperty('os.name').startsWith('Windows') ? 'npm.cmd' : 'npm'
+def installUi = tasks.register('installCampusUi', Exec) {
+    workingDir frontend
+    inputs.files(new File(frontend, 'package.json'), new File(frontend, 'package-lock.json'))
+    outputs.file(new File(frontend, 'node_modules/.package-lock.json'))
+    commandLine npmCommand, 'ci', '--no-audit', '--no-fund'
+    onlyIf { !new File(frontend, 'node_modules/.bin/uni').exists() ||
+        new File(frontend, 'package-lock.json').lastModified() > new File(frontend, 'node_modules/.package-lock.json').lastModified() }
+}
+def buildUi = tasks.register('buildCampusUi', Exec) {
+    dependsOn installUi
+    workingDir frontend
+    inputs.files(fileTree(frontend) { include 'src/**', 'public/**', 'index.html', 'package*.json', 'vite.config.js' })
+    outputs.dir(layout.buildDirectory.dir('generated/campusAssets/campus'))
+    environment 'UNI_OUTPUT_DIR', layout.buildDirectory.dir('generated/campusAssets/campus').get().asFile.absolutePath
+    commandLine npmCommand, 'run', 'build'
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/campusAssets'))
+tasks.named('preBuild').configure { dependsOn buildUi }

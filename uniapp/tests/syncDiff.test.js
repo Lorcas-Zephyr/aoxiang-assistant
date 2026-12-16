@@ -1,0 +1,100 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { gradeSnapshotSignature, shouldNotifyChange, gradePublishedAt, applySchedule } from '../src/services/syncDiff.js'
+
+test('grade signature ignores API ordering and object-key ordering', () => {
+  const first = [{ course: 'A', score: 92, credits: 3, detail: { final: 90, mid: 94 } }, { course: 'B', score: 80 }]
+  const next = [{ course: 'B', score: 80 }, { course: 'A', score: 92, credits: 3, detail: { mid: 94, final: 90 } }]
+  assert.equal(gradeSnapshotSignature(first), gradeSnapshotSignature(next))
+})
+
+test('grade changes produce one stable notification decision', () => {
+  const before = gradeSnapshotSignature([{ course: 'A', score: 80 }])
+  const after = gradeSnapshotSignature([{ course: 'A', score: 90 }])
+  assert.equal(shouldNotifyChange(before, after, true), true)
+  assert.equal(shouldNotifyChange(after, after, true), false)
+  assert.equal(shouldNotifyChange(before, after, false), false)
+})
+
+import { applyTranscript } from '../src/services/syncDiff.js'
+import { collectorSource } from '../src/services/collectorSource.js'
+import { readFileSync } from 'node:fs'
+
+test('all portal script modes compile, including quoted mode and literal template keys', () => {
+  for (const name of ['api', 'auto']) {
+    const template = readFileSync(new URL(`../src/assets/${name}_collect.js`, import.meta.url), 'utf8')
+    assert.equal(template, readFileSync(new URL(`../../app/src/main/assets/${name}_collect.js`, import.meta.url), 'utf8'))
+    for (const target of ['grades', 'schedule', 'bus', 'electricity']) {
+      const script = collectorSource(template, target, true, '"$&__MODE__', true)
+      assert.ok(script.trim().endsWith(`})("${target}");`))
+      assert.ok(!script.includes('__NEEDS_PROFILE__'))
+      assert.doesNotThrow(() => new Function(script))
+    }
+  }
+})
+
+test('only changed final grades alert, even after reordering, retakes, failed reads and repeat sync', () => {
+  const state = { preferences: {gradeNotices: true}, grades: [], profile: {}, sync: {}, gradeRanks: {id:'2/22'} }
+  const rows = [{course:'数学',score:89,point:3.9,credits:2},{course:'English  A',score:'95.00'}]
+  const sync = (grades, extra) => applyTranscript(state, { grades, ...extra })
+  assert.deepEqual(sync(rows), [])
+  assert.deepEqual(sync([{course:'english a',score:95}, {...rows[0], detail:'变更',courseId:'new'}, {course:'数学',score:70}]), [])
+  assert.deepEqual(sync([rows[0]], {pageOnly:true}), [])
+  assert.deepEqual(sync([rows[0]], {complete:false}), [])
+  assert.equal(state.grades.length, 2)
+  assert.deepEqual(sync([{...rows[0],score:93}, rows[1]]), ['数学'])
+  assert.deepEqual(sync(state.grades), [])
+  state.preferences.gradeNotices = false
+  assert.deepEqual(sync(rows), [])
+  state.preferences.gradeNotices = true
+  assert.deepEqual(sync(rows), [])
+  assert.equal(state.gradeRanks.id, '2/22')
+})
+
+
+test('transcript sync initializes an absent profile before applying name and GPA', () => {
+  const state = { preferences: { gradeNotices: false }, grades: [], sync: {} }
+  assert.doesNotThrow(() => applyTranscript(state, {
+    grades: [{ course: '数学', score: 90 }],
+    profileName: '测试学生',
+    gpa: 3.8,
+  }))
+  assert.deepEqual(state.profile, { name: '测试学生', gpa: 3.8 })
+})
+
+test('published grade timestamps parse without relying on collection order',()=>{
+  assert.ok(gradePublishedAt({publishedAt:'2026-06-18 10:30:00'}) > gradePublishedAt({publishDate:'2026-06-17'}))
+  assert.equal(gradePublishedAt({publishedAt:''}),null)
+})
+
+test('schedule synchronization carries only the verified student display name',()=>{
+  const state = { semesters:[],courses:[],exams:[],preferences:{scheduleNotices:true},sync:{},profile:{name:''} }
+  applySchedule(state,{semesters:[{id:'s1',name:'秋'}],courses:[],exams:[],profileName:'测试同学'})
+  assert.equal(state.profile.name,'测试同学')
+})
+
+test('successful grade and schedule syncs persist the student identity for bus requests',()=>{
+  const state = { preferences:{gradeNotices:false,scheduleNotices:false},grades:[],sync:{},profile:{studentId:''},gradeRanks:{},semesters:[],courses:[],exams:[] }
+  applyTranscript(state,{grades:[{course:'数学',score:90}],studentId:'student_2026'})
+  assert.equal(state.profile.studentId,'student_2026')
+  applySchedule(state,{semesters:[{id:'s1',name:'秋'}],courses:[],exams:[],studentId:'student-2027'})
+  assert.equal(state.profile.studentId,'student-2027')
+})
+
+
+test('full exam refresh removes ambiguous legacy rows without a semester',()=>{
+  const state = {
+    semesters:[{id:'fall',name:'秋季',startDate:'2026-08-31',endDate:'2027-01-17',weekCount:20}],
+    courses:[],
+    exams:[
+      {name:'工程制图',date:'2026-12-17',startTime:'09:30',endTime:'11:00',location:'西楼 105',semesterId:''},
+      {name:'其他学期考试',date:'2026-04-05',semesterId:'spring'},
+    ],
+    preferences:{scheduleNotices:false},sync:{},profile:{name:''},grades:[],
+  }
+  applySchedule(state,{
+    semesters:[{id:'fall',name:'秋季',startDate:'2026-08-31',endDate:'2027-01-17',weekCount:20}],
+    courses:[],exams:[{name:'新考试',date:'2026-12-20'}],
+  })
+  assert.deepEqual(state.exams.map(e=>e.name),['其他学期考试','新考试'])
+})

@@ -115,6 +115,7 @@ final class NetworkFeeSync {
         NetworkFeeSession.save(store);
         long now = System.currentTimeMillis();
         store.edit().putString(KEY_BALANCE, balance).putLong(KEY_UPDATED, now)
+                .putLong("last_success_" + TARGET, now)
                 .putBoolean(KEY_READY, true).putLong("auto_last_" + TARGET, now).apply();
         CookieManager.getInstance().flush();
         DataUpdateSignal.publish(context, TARGET);

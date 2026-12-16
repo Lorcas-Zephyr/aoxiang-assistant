@@ -1,0 +1,8 @@
+{
+  "module": {
+    "requestPermissions": [
+      { "name": "ohos.permission.INTERNET" },
+      { "name": "ohos.permission.PUBLISH_AGENT_REMINDER" }
+    ]
+  }
+}

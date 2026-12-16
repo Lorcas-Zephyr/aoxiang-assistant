@@ -35,8 +35,9 @@ public final class ChecklistReminderScheduler {
 
     /** 开机或更新后，重新登记还没到点的提醒。 */
     public static void rescheduleAll(Context context) {
-        List<Checklist> values = ChecklistStore.load(
-                context.getSharedPreferences("campus_private", Context.MODE_PRIVATE));
+        SharedPreferences store = context.getSharedPreferences("campus_private", Context.MODE_PRIVATE);
+        if (!store.getBoolean("matters_enabled", true)) return;
+        List<Checklist> values = ChecklistStore.load(store);
         for (Checklist checklist : values) {
             if (!checklist.allDone() && checklist.reminderMinutes >= 0) schedule(context, checklist);
         }
@@ -46,6 +47,7 @@ public final class ChecklistReminderScheduler {
     public static void deliverPending(Context context) {
         if (context == null) return;
         SharedPreferences store = context.getSharedPreferences("campus_private", Context.MODE_PRIVATE);
+        if (!store.getBoolean("matters_enabled", true)) return;
         for (Checklist checklist : ChecklistStore.pendingReminders(store, System.currentTimeMillis())) {
             Intent intent = new Intent(context, ChecklistReminderReceiver.class)
                     .setAction(ACTION_REMIND)
@@ -59,7 +61,7 @@ public final class ChecklistReminderScheduler {
     public static void schedule(Context context, Checklist checklist) {
         if (context == null || checklist == null) return;
         cancel(context, checklist.id);
-        if (checklist.allDone() || checklist.reminderMinutes < 0) return;
+        if (checklist.allDone() || checklist.deadline.isEmpty() || checklist.reminderMinutes < 0) return;
         long triggerAt = checklist.reminderAtMillis();
         if (triggerAt <= System.currentTimeMillis() + 1000L) return;
         AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);

@@ -131,6 +131,7 @@ public final class ScheduleImport {
                 continue;
             }
             ScheduleModels.Course course = new ScheduleModels.Course(UUID.randomUUID().toString(), raw.name.trim(), semesterId, timeSlots);
+            course.source = "portal";
             course.code = emptyToNull(raw.code);
             course.credits = raw.credits;
             course.teacher = teacher;
@@ -141,6 +142,57 @@ public final class ScheduleImport {
             colorIndex++;
         }
         return new ArrayList<>(grouped.values());
+    }
+
+    static void updateTerm(ScheduleModels.Semester saved, RawSemester raw, List<ScheduleModels.Course> courses) {
+        saved.dataSemester = raw.dataSemester;
+        if (saved.customDates || raw.startDate == null || raw.startDate.isEmpty()) return;
+        ScheduleModels.Semester term = createImportedSemester(raw, courses);
+        saved.weekCount = term.weekCount;
+        saved.startDate = term.startDate;
+        saved.endDate = term.endDate;
+    }
+
+    private static String identity(ScheduleModels.Course course) {
+        String code = course.code == null ? "" : course.code.trim();
+        return (code + "|" + course.name.trim()).toLowerCase(Locale.ROOT);
+    }
+
+    // A page scan can see just one table. Only a complete, non-empty response
+    // can remove a previously synchronized course, never a user's own edits.
+    static void mergeCourses(List<ScheduleModels.Course> courses, String semesterId,
+                             List<ScheduleModels.Course> imported, boolean pageOnly) {
+        if (imported.isEmpty()) return;
+        Map<String, ScheduleModels.Course> next = new LinkedHashMap<>();
+        for (ScheduleModels.Course course : imported) {
+            course.semesterId = semesterId;
+            course.source = "portal";
+            next.put(identity(course), course);
+        }
+        List<ScheduleModels.Course> kept = new ArrayList<>();
+        for (ScheduleModels.Course old : courses) {
+            if (!semesterId.equals(old.semesterId)) {
+                kept.add(old);
+                continue;
+            }
+            String key = identity(old);
+            ScheduleModels.Course replacement = next.get(key);
+            boolean manual = "manual".equals(old.source) || (old.source.isEmpty() && old.id.startsWith("course-"));
+            if (manual || (pageOnly && (replacement == null || replacement.timeSlots.size() < old.timeSlots.size()))) {
+                kept.add(old);
+                next.remove(key);
+            } else if (replacement != null) {
+                replacement.id = old.id;
+                replacement.notes = old.notes;
+                if (old.color != null) replacement.color = old.color;
+                if (replacement.assessmentMethod == null) replacement.assessmentMethod = old.assessmentMethod;
+            } else if (!"portal".equals(old.source)) {
+                kept.add(old);
+            }
+        }
+        courses.clear();
+        courses.addAll(kept);
+        courses.addAll(next.values());
     }
 
     public static ScheduleModels.Semester createImportedSemester(RawSemester raw, List<ScheduleModels.Course> courses) {
@@ -181,7 +233,7 @@ public final class ScheduleImport {
         LocalDate minimumEnd = start.plusWeeks(2).minusDays(1);
         if (end.isBefore(minimumEnd)) end = minimumEnd;
         int weekCount = ScheduleUtils.weekCountForRange(start, end);
-        return new ScheduleModels.Semester(
+        ScheduleModels.Semester semester = new ScheduleModels.Semester(
                 "semester-" + UUID.randomUUID(),
                 raw.name == null || raw.name.trim().isEmpty() ? "导入学期" : raw.name.trim(),
                 start.toString(),
@@ -190,6 +242,8 @@ public final class ScheduleImport {
                 13,
                 ScheduleModels.buildDefaultSectionTimes(13)
         );
+        semester.dataSemester = raw.dataSemester;
+        return semester;
     }
 
     public static List<ScheduleModels.TimeSlot> parseScheduleText(String value) {

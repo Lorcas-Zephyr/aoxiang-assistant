@@ -1,0 +1,29 @@
+{
+  "name": "翱翔 · NPU",
+  "appid": "__UNI__XXXXXX",
+  "description": "西北工业大学学生校园生活助手（非官方）",
+  "versionName": "3.0.1",
+  "versionCode": "301",
+  "transformPx": false,
+  "uniStatistics": { "enable": false },
+  "vueVersion": "3",
+  "app-plus": {
+    "usingComponents": true,
+    "nvueStyleCompiler": "uni-app",
+    "compilerVersion": 3,
+    "safearea": {
+      "bottom": { "offset": "auto" }
+    },
+    "distribute": {
+      "android": {
+        "packagename": "cn.nwpu.campus",
+        "minSdkVersion": 26,
+        "targetSdkVersion": 35,
+        "abiFilters": ["arm64-v8a", "armeabi-v7a"]
+      }
+    }
+  },
+  "app-harmony": {
+    "bundleName": "cn.nwpu.campus"
+  }
+}

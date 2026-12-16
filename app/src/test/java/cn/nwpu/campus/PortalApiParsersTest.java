@@ -42,6 +42,32 @@ public class PortalApiParsersTest {
         assertEquals("期末成绩:95 平时成绩:95", record.detail);
     }
 
+    @Test public void findsNameOnlyInsideStudentProfileAndNeverUsesTeacherOrCourseName() throws Exception {
+        JSONObject profile = new JSONObject().put("student", new JSONObject().put("name", "测试学生"));
+        assertEquals("测试学生", PortalApiParsers.studentProfileName(profile));
+        JSONObject wrappedProfile = new JSONObject().put("data", new JSONObject()
+                .put("student", new JSONObject().put("name", "包装学生")));
+        assertEquals("包装学生", PortalApiParsers.studentProfileName(wrappedProfile));
+
+        JSONObject unrelated = new JSONObject().put("course", new JSONObject().put("name", "课程名称"))
+                .put("teacher", new JSONObject().put("name", "教师名称"));
+        assertEquals("", PortalApiParsers.studentName(unrelated));
+    }
+
+    @Test public void takesDisplayNameOnlyFromTheStudentTableOwner() throws Exception {
+        JSONObject printData = new JSONObject().put("studentTableVm", new JSONObject()
+                .put("id", "student-1").put("name", "测试同学")
+                .put("activities", new JSONArray().put(new JSONObject()
+                        .put("courseName", "分析课程")
+                        .put("teachers", new JSONArray().put(new JSONObject().put("name", "教师姓名"))))));
+        JSONObject parsed = PortalApiParsers.schedulePayload(
+                new JSONObject().put("id", "s1").put("nameZh", "2026秋"), printData);
+        assertEquals("测试同学", parsed.getString("profileName"));
+        assertEquals("student-1", parsed.getString("studentId"));
+        assertEquals("", PortalApiParsers.cleanStudentName("已登录"));
+        assertEquals("", PortalApiParsers.cleanStudentName("20260001"));
+    }
+
     @Test public void mapsScheduleMeetingLocationTeachersAndDisjointWeeks() throws Exception {
         JSONObject activity = new JSONObject()
                 .put("courseName", "大学英语")

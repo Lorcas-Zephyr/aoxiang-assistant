@@ -143,13 +143,25 @@
     check();
   });
 
-  const fetchStudentId = async () => {
-    const studentInfo = await fetchJson("/student/for-std/student-portrait/getStdInfo");
-    return String(studentInfo && studentInfo.student && studentInfo.student.id || "");
+  const fetchStudentInfo = () => fetchJson("/student/for-std/student-portrait/getStdInfo");
+  const studentIdOf = (info) => String(info && info.student && info.student.id || "");
+
+  const fetchTimetable = async (semesterId, studentId) => {
+    const data = await fetchJson("/student/for-std/course-table/semester/" +
+      encodeURIComponent(semesterId) + "/print-data/" + encodeURIComponent(studentId));
+    const table = data && data.studentTableVm;
+    if (table && table.id != null && String(table.id) !== studentId) {
+      throw new Error("Student timetable mismatch");
+    }
+    return data;
   };
 
   const dateValue = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))
     ? String(value) : "";
+  const localDateString = (date) => {
+    const value = date || new Date();
+    return value.getFullYear() + "-" + String(value.getMonth()+1).padStart(2,"0") + "-" + String(value.getDate()).padStart(2,"0");
+  };
 
   const lastActivityDate = (semester, printData) => {
     const startDate = dateValue(semester && semester.startDate);
@@ -187,9 +199,29 @@
     return { sorted, index: nextIndex >= 0 ? nextIndex : sorted.length - 1 };
   };
 
+  // Only a grades-only first sync needs an extra lookup. The timetable header
+  // identifies the student even when getStdInfo is unavailable for this account.
+  const gradeProfile = async (semesters, studentId) => {
+    const today = localDateString();
+    const term = semesters.find(s => s && s.id && s.startDate <= today && today <= s.endDate)
+      || semesters.find(s => s && s.id);
+    if (!term) return null;
+    try {
+      const data = await fetchTimetable(term.id, studentId);
+      const table = data && data.studentTableVm;
+      return table && String(table.id) === studentId && typeof table.name === "string"
+        ? { student: { name: table.name } } : null;
+    } catch (error) {
+      if (error && error.accountLocked) throw error;
+      return null;
+    }
+  };
+
   const collectGrades = async () => {
     const sheetHtml = await fetchText("/student/for-std/grade/sheet/");
-    const studentId = extractStudentId(sheetHtml) || await fetchStudentId();
+    const sheetId = extractStudentId(sheetHtml);
+    const studentInfo = sheetId ? null : await fetchStudentInfo();
+    const studentId = sheetId || studentIdOf(studentInfo);
     if (!studentId) throw new Error("Student id unavailable");
     const semesters = extractSemesters(sheetHtml);
     // A small batch avoids overwhelming the portal. Track failures so a partial
@@ -201,9 +233,15 @@
         semester && semester.id);
       const responses = await Promise.all(batch.map(async (semester) => {
         try {
-          return await fetchJson(
+          const response = await fetchJson(
             "/student/for-std/grade/sheet/info/" + encodeURIComponent(studentId) +
             "?semester=" + encodeURIComponent(semester.id));
+          const block = response && response.semesterId2studentGrades;
+          if (!block || typeof block !== "object" || !Object.values(block).every(Array.isArray)) {
+            failedSemesters++;
+            return null;
+          }
+          return response;
         } catch (ignored) {
           failedSemesters++;
           return null;
@@ -214,22 +252,18 @@
       });
     }
     if (!gradeResponses.length) throw new Error("No grade response");
-    let gpaResponse = null;
-    try {
-      gpaResponse = await fetchJson(
-        "/student/for-std/student-portrait/getMyGpa?studentAssoc=" + encodeURIComponent(studentId));
-    } catch (ignored) {}
-    // 教学班排名来自"按培养方案聚合成绩"接口的 courseItemMap；失败只影响
-    // 排名显示，不影响成绩更新。
-    let rankResponse = null;
-    try {
-      rankResponse = await fetchJson(
-        "/student/for-std/student-portrait/getMyGradesByProgram?studentAssoc=" +
-        encodeURIComponent(studentId));
-    } catch (ignored) {}
+    const portrait = "/student/for-std/student-portrait/";
+    const query = "?studentAssoc=" + encodeURIComponent(studentId);
+    const [gpaResponse, rankResponse, studentProfile] = await Promise.all([
+      fetchJson(portrait + "getMyGpa" + query).catch(() => null),
+      fetchJson(portrait + "getMyGradesByProgram" + query).catch(() => null),
+      __NEEDS_PROFILE__ ? gradeProfile(semesters, studentId) : null
+    ]);
     return {
       phase: "grade_api_raw",
       gradeResponses,
+      studentProfile: studentProfile || studentInfo,
+      studentId,
       gpaResponse,
       rankResponse,
       complete: failedSemesters === 0,
@@ -240,22 +274,23 @@
   const collectSchedule = async () => {
     const pageHtml = await fetchText("/student/for-std/course-table");
     const studentId = extractStudentId(pageHtml) || await waitForScheduleStudentId() ||
-      await fetchStudentId();
+      studentIdOf(await fetchStudentInfo());
     if (!studentId) throw new Error("Student id unavailable");
     const choice = chooseInitialSemester(extractSemesters(pageHtml),
-      new Date().toISOString().slice(0, 10));
-    const today = new Date().toISOString().slice(0, 10);
+      localDateString(new Date()));
+    const today = localDateString(new Date());
+    const exams = fetchText("/student/for-std/exam-arrange/info/" + encodeURIComponent(studentId))
+      .then(collectExamRows).catch(() => null);
     let index = choice.index;
     let semester;
     let printData;
     while (true) {
       semester = choice.sorted[index];
-      try {
-        semester = await fetchJson("/student/ws/semester/get/" + encodeURIComponent(semester.id));
-      } catch (ignored) {}
-      printData = await fetchJson(
-        "/student/for-std/course-table/semester/" + encodeURIComponent(semester.id) +
-        "/print-data/" + encodeURIComponent(studentId));
+      const semesterId = encodeURIComponent(semester.id);
+      [semester, printData] = await Promise.all([
+        fetchJson("/student/ws/semester/get/" + semesterId).catch(() => semester),
+        fetchTimetable(semester.id, studentId)
+      ]);
       // 是否翻到下一学期以教务 endDate 为准（含考试周）；缺失时才按最后一
       // 项排课推算，避免考试周期间被误判为学期已结束。
       const effectiveEnd = dateValue(semester && semester.endDate)
@@ -267,12 +302,8 @@
     // 数据来自考试信息页面（HTML 表格，与成绩/课表页面的采集方式一致），
     // URL 为 /student/for-std/exam-arrange/info/{studentId}。请求失败时保持
     // null，原生层据此保留旧数据；成功但无考试时为空数组。
-    let examRows = null;
-    try {
-      examRows = collectExamRows(await fetchText(
-        "/student/for-std/exam-arrange/info/" + encodeURIComponent(studentId)));
-    } catch (ignored) {}
-    return { phase: "schedule_api_raw", semester, printData, examRows };
+    const examRows = await exams;
+    return { phase: "schedule_api_raw", semester, printData, examRows, studentId };
   };
 
   // 解析考试信息页面 #exams 表格：每行的 .time 为 "yyyy-MM-dd HH:mm~HH:mm"，
@@ -412,12 +443,17 @@
   // 身份参数 no/GH 取自 localStorage.NO，可由原生层注入的 BUS_NO 兜底。
   // 详见 docs/HQ_BUS_API.md。
 
+  const cleanBusIdentity = (candidate) => {
+    const value = String(candidate == null ? "" : candidate).trim();
+    return /^[A-Za-z0-9_-]{3,40}$/.test(value) ? value : "";
+  };
+
   const busIdentity = () => {
     let value = "";
     try {
-      value = String(localStorage.getItem("NO") || "").trim();
+      value = cleanBusIdentity(localStorage.getItem("NO"));
     } catch (ignored) {}
-    if (!value) value = String(BUS_NO == null ? "" : BUS_NO).trim();
+    if (!value) value = cleanBusIdentity(BUS_NO);
     if (value) {
       try { localStorage.setItem("NO", value); } catch (ignored) {}
     }
@@ -479,7 +515,7 @@
 
   const collectBus = async () => {
     let no = busIdentity();
-    if (!no) throw new Error("校车身份参数缺失，请先在应用内打开一次校车页面");
+    if (!no) throw new Error("校车身份参数缺失，请先成功更新课表后重试");
 
     // The bus site occasionally leaves an old NO in WebView localStorage after
     // an account switch. Verify it through the read-only home menu first; when

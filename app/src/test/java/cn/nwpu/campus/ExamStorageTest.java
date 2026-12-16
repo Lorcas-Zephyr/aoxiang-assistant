@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 public class ExamStorageTest {
     @Test
@@ -35,6 +36,27 @@ public class ExamStorageTest {
         assertEquals("spring", result.get(0).semesterId);
         assertEquals("新考试", result.get(1).name);
         assertEquals("fall", result.get(1).semesterId);
+    }
+
+    @Test
+    public void successfulRefreshDropsLegacyExamsWithoutSemester() throws Exception {
+        ScheduleModels.Exam staleLegacy = new ScheduleModels.Exam(
+                "工程制图", "", "2026-12-17", "09:30", "11:00", "西楼 105", "", "");
+        ScheduleModels.Exam otherSemester = new ScheduleModels.Exam(
+                "保留考试", "期中", "2026-04-05", "09:00", "11:00", "B202", "02", "spring");
+        JSONArray incoming = new JSONArray().put(new JSONObject()
+                .put("name", "新考试")
+                .put("date", "2026-12-20")
+                .put("startTime", "09:00")
+                .put("endTime", "11:00"));
+
+        List<ScheduleModels.Exam> result = ExamStorage.mergeRows(
+                Arrays.asList(staleLegacy, otherSemester), incoming, "fall");
+
+        assertEquals(2, result.size());
+        assertEquals("spring", result.get(0).semesterId);
+        assertEquals("新考试", result.get(1).name);
+        for (ScheduleModels.Exam exam : result) assertFalse("工程制图".equals(exam.name));
     }
 
     @Test

@@ -126,8 +126,10 @@ final class BackgroundSyncScheduler {
 
     private static boolean hasCredentials(SharedPreferences store) {
         String credentials = store.getString("login_credentials", "");
-        return credentials != null && !credentials.isEmpty()
-                && store.getBoolean("credentials_verified", true);
+        return PortalSessionPolicy.isAvailable(
+                store.getBoolean("credentials_verified", true),
+                store.getBoolean("web_session_verified", false),
+                credentials != null && !credentials.isEmpty());
     }
 
     private static boolean isEnabled(SharedPreferences store, String target) {

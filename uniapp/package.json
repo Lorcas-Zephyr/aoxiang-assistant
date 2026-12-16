@@ -1,0 +1,30 @@
+{
+  "name": "aoxiang-assistant-uniapp",
+  "private": true,
+  "version": "3.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "uni -p h5",
+    "build": "uni build -p h5",
+    "build:app": "uni build -p app",
+    "build:harmony": "uni build -p app-harmony",
+    "test": "node --test tests/*.test.js",
+    "register:harmony": "node scripts/register-harmony.js"
+  },
+  "dependencies": {
+    "@dcloudio/types": "3.4.31",
+    "@dcloudio/uni-app": "3.0.0-alpha-5030820261124002",
+    "@dcloudio/uni-app-harmony": "3.0.0-alpha-5030820261124002",
+    "@dcloudio/uni-app-plus": "3.0.0-alpha-5030820261124002",
+    "@dcloudio/uni-components": "3.0.0-alpha-5030820261124002",
+    "@dcloudio/uni-h5": "3.0.0-alpha-5030820261124002",
+    "fflate": "^0.8.4",
+    "vue": "3.4.21"
+  },
+  "devDependencies": {
+    "@dcloudio/uni-uts-v1": "3.0.0-alpha-5030820261124002",
+    "@dcloudio/vite-plugin-uni": "3.0.0-alpha-5030820261124002",
+    "json5": "2.2.3",
+    "vite": "5.2.8"
+  }
+}

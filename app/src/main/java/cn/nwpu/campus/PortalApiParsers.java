@@ -17,6 +17,12 @@ final class PortalApiParsers {
 
     private PortalApiParsers() {}
 
+    static boolean useApiResult(String target, String phase) {
+        // The bus page has no HTML data fallback. Propagate terminal errors
+        // instead of repeatedly polling the same error for three minutes.
+        return !"api_unavailable".equals(phase) && (!"target_error".equals(phase) || "bus".equals(target));
+    }
+
     static JSONArray gradeRows(JSONArray responses) {
         JSONArray rows = new JSONArray();
         if (responses == null) return rows;
@@ -43,13 +49,68 @@ final class PortalApiParsers {
                     putNullable(row, grade, "gp");
                     row.put(grade.isNull("gaGrade") ? "" : grade.optString("gaGrade"));
                     row.put(grade.isNull("gradeDetail") ? "" : grade.optString("gradeDetail"));
-                    // 第 6 格携带教务内部课程 ID，用于匹配教学班排名。
+                    // 第 6 格携带教务内部课程 ID，用于匹配教学班排名；第 7 格为成绩发布时间。
                     row.put(course == null ? "" : course.optString("id"));
+                    row.put(GradeRecord.publication(grade));
+                    JSONObject semester = grade.optJSONObject("semester");
+                    if (semester == null && response.optJSONObject("id2semesters") != null) {
+                        semester = response.optJSONObject("id2semesters").optJSONObject(semesterIds.optString(semesterIndex));
+                    }
+                    row.put(semester == null ? "" : semester.optString("startDate", ""));
+                    row.put(grade.optString("id", ""));
                     rows.put(row);
                 }
             }
         }
         return rows;
+    }
+
+    static String studentName(Object profileOrResponses) {
+        if (profileOrResponses == null) return "";
+        return findStudentName(profileOrResponses, 0, false);
+    }
+
+    static String studentProfileName(Object profile) {
+        if (profile == null) return "";
+        return findStudentName(profile, 0, true);
+    }
+
+    static String cleanStudentName(Object value) {
+        if (!(value instanceof String)) return "";
+        String name = ((String) value).trim();
+        if (name.isEmpty() || name.length() > 40 || "null".equalsIgnoreCase(name)
+                || "undefined".equalsIgnoreCase(name) || "未登录".equals(name) || "已登录".equals(name)) return "";
+        return name.matches("[\\p{L}][\\p{L}\\p{M}·. ’'–-]*") ? name : "";
+    }
+
+    private static String findStudentName(Object value, int depth, boolean studentContext) {
+        if (value == null || depth > 5) return "";
+        if (value instanceof JSONArray) {
+            JSONArray array = (JSONArray) value;
+            for (int i = 0; i < array.length(); i++) {
+                String found = findStudentName(array.opt(i), depth + 1, studentContext);
+                if (!found.isEmpty()) return found;
+            }
+        } else if (value instanceof JSONObject) {
+            JSONObject object = (JSONObject) value;
+            String[] keys = studentContext
+                    ? new String[]{"realName", "studentName", "stdName", "nameZh", "name", "displayName"}
+                    : new String[]{"studentName", "stdName", "realName"};
+            for (String key : keys) {
+                String name = cleanStudentName(object.opt(key));
+                if (!name.isEmpty()) return name;
+            }
+            String[] profileKeys = {"student", "studentInfo", "studentProfile", "profile", "userInfo",
+                    "data", "result", "user", "stdInfo", "studentDto"};
+            for (String key : profileKeys) {
+                Object child = object.opt(key);
+                if (child == null) continue;
+                boolean inProfile = studentContext || !("data".equals(key) || "result".equals(key));
+                String found = findStudentName(child, depth + 1, inProfile);
+                if (!found.isEmpty()) return found;
+            }
+        }
+        return "";
     }
 
     static double gpa(JSONObject response) {
@@ -106,7 +167,7 @@ final class PortalApiParsers {
     private static boolean isGpaKey(String key) {
         String normalized = key == null ? "" : key.replaceAll("[\\s_\\-]", "")
                 .toLowerCase(java.util.Locale.ROOT);
-        return normalized.equals("gpa") || normalized.equals("avggpa")
+        return normalized.equals("gpa") || normalized.equals("avgpa") || normalized.equals("avggpa")
                 || normalized.equals("averagegpa") || normalized.equals("studentgpa")
                 || normalized.equals("cumulativegpa") || normalized.equals("gradepointaverage")
                 || normalized.equals("averagegradepoint") || normalized.equals("平均绩点")
@@ -132,6 +193,12 @@ final class PortalApiParsers {
         JSONArray semesters = new JSONArray();
         JSONArray courses = new JSONArray();
         JSONObject table = printData == null ? null : printData.optJSONObject("studentTableVm");
+        // Only the timetable owner is the signed-in student, never a lesson or teacher.
+        if (table != null) {
+            put(payload, "profileName", cleanStudentName(table.opt("name")));
+            String studentId = BusStorage.cleanIdentity(table.opt("id"));
+            if (!studentId.isEmpty()) put(payload, "studentId", studentId);
+        }
         JSONArray activities = table == null ? null : table.optJSONArray("activities");
         if (activities == null && printData != null) {
             // 兼容无 studentTableVm 包裹的响应变体：activities 直接在顶层。

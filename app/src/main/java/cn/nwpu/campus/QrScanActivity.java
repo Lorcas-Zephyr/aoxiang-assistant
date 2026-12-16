@@ -142,7 +142,13 @@ public class QrScanActivity extends Activity {
         setContentView(root);
     }
 
+    @SuppressLint("MissingPermission")
     private void openCamera() {
+        if (checkSelfPermission(Manifest.permission.CAMERA)
+                != PackageManager.PERMISSION_GRANTED) {
+            finishWithResult(null);
+            return;
+        }
         CameraManager manager = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
         try {
             String cameraId = null;

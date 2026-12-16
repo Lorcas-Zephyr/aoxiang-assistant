@@ -183,14 +183,17 @@ final class AxxtSession {
     }
 
     static boolean hasUsableToken(Context context, SharedPreferences store) {
+        return !readUsableToken(context, store).isEmpty();
+    }
+
+    /** Never let a stale app token override a still-valid unified-auth cookie. */
+    static String readUsableToken(Context context, SharedPreferences store) {
         String token = readToken(context, store);
-        if (token.isEmpty()) return false;
-        long exp = tokenExpiry(token);
-        return exp > System.currentTimeMillis() / 1000L + 60L;
+        return tokenExpiry(token) > System.currentTimeMillis() / 1000L + 60L ? token : "";
     }
 
     static boolean probe(Context context, SharedPreferences store) {
-        String token = readToken(context, store);
+        String token = readUsableToken(context, store);
         if (token.isEmpty()) return false;
         try {
             JSONObject response = requestJson(DATA + "/third-api/v1/learn-space/semester/list",
@@ -211,8 +214,8 @@ final class AxxtSession {
     static ScheduleResult fetchSchedule(Context context, SharedPreferences store,
                                         ScheduleModels.Semester localSemester,
                                         ScheduleProgress progress) {
-        String token = readToken(context, store);
-        if (token.isEmpty()) return new ScheduleResult(null, "长期课表会话不存在");
+        String token = readUsableToken(context, store);
+        if (token.isEmpty()) return new ScheduleResult(null, "长期课表会话不存在或已过期");
         try {
             JSONObject semestersResponse = requestJson(
                     DATA + "/third-api/v1/learn-space/semester/list", "GET", null, null, token);
@@ -445,7 +448,7 @@ final class AxxtSession {
      */
     static String authenticatedServiceUrl(Context context, SharedPreferences store,
                                           String serviceUrl) {
-        String token = readToken(context, store);
+        String token = readUsableToken(context, store);
         if (token.isEmpty() || serviceUrl == null || serviceUrl.trim().isEmpty()) {
             return serviceUrl;
         }

@@ -17,10 +17,13 @@ public class ChecklistReminderReceiver extends BroadcastReceiver {
         if (context == null || intent == null) return;
         String id = intent.getStringExtra(ChecklistReminderScheduler.EXTRA_CHECKLIST_ID);
         if (id == null || id.isEmpty()) return;
-        List<Checklist> values = ChecklistStore.load(
-                context.getSharedPreferences("campus_private", Context.MODE_PRIVATE));
+        android.content.SharedPreferences store = context.getSharedPreferences("campus_private", Context.MODE_PRIVATE);
+        if (!store.getBoolean("matters_enabled", true)) return;
+        List<Checklist> values = ChecklistStore.load(store);
         Checklist checklist = ChecklistStore.find(values, id);
-        if (checklist == null || checklist.allDone()) return;
+        if (checklist == null || checklist.allDone() || checklist.reminderMinutes < 0
+                || checklist.deadline.isEmpty() || ChecklistStore.wasReminded(store, checklist)
+                || checklist.reminderAtMillis() > System.currentTimeMillis()) return;
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null || !manager.areNotificationsEnabled()) return;
         ChecklistReminderScheduler.ensureChannel(context);
@@ -29,7 +32,7 @@ public class ChecklistReminderReceiver extends BroadcastReceiver {
             if (channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return;
         }
 
-        Intent open = new Intent(context, ChecklistActivity.class);
+        Intent open = new Intent(context, MainActivity.class).putExtra("start_tab", 5);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         open.putExtra(ChecklistActivity.EXTRA_CHECKLIST_ID, checklist.id);
         PendingIntent pending = PendingIntent.getActivity(context,
@@ -41,7 +44,7 @@ public class ChecklistReminderReceiver extends BroadcastReceiver {
                 .setSmallIcon(R.drawable.ic_launcher)
                 .setContentTitle("清单提醒 · " + checklist.title)
                 .setContentText(text)
-                .setStyle(new Notification.BigTextStyle().bigText(text + "\n点击查看并勾选事项"))
+                .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(pending)
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_REMINDER)
