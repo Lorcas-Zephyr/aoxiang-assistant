@@ -19,7 +19,7 @@
     </view></GlassCard>
     <view class="between"><text class="section-title">今日安排</text><text v-if="state.preferences.mattersEnabled" class="control" @tap="$emit('open','matters')">待办 {{ pending }}　›</text></view>
     <GlassCard>
-      <view v-if="!entries.length" class="between empty"><text class="muted">今天暂无安排</text><text class="control" @tap="$emit('open','manage')">添加课程　＋</text></view>
+      <view v-if="!entries.length" class="empty"><text class="muted">今天暂无安排</text></view>
       <view v-for="(entry,index) in entries" :key="index" class="agenda row" @tap="$emit('open',entry.kind==='日程'?'matters':'schedule')">
         <view class="stack times"><text>{{ entry.startTime }}</text><text class="muted">{{ entry.endTime }}</text></view>
         <view class="bar" :style="{background:entry.color||'var(--accent)'}"></view>

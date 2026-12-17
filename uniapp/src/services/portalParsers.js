@@ -47,15 +47,18 @@ function gradeRows(responses = []) {
     const semesters = response?.semesterId2studentGrades || {}
     for (const [termId, grades] of Object.entries(semesters)) {
       for (const grade of Array.isArray(grades) ? grades : []) {
-        if (grade?.published === false) continue
-        const course = grade?.course || {}
+        if (!grade) continue
+        const point = number(grade.gp)
+        const score = number(grade.gaGrade)
+        if (grade.published === false && point == null && score == null) continue
+        const course = grade.course || {}
         const name = text(course.nameZh || grade.lessonNameZh)
         if (!name) continue
         rows.push({
           course: name,
           credits: number(course.credits) || 0,
-          point: number(grade.gp),
-          score: number(grade.gaGrade),
+          point,
+          score,
           category: '课程',
           detail: text(grade.gradeDetail).replace(/&nbsp;/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(),
           courseId: text(course.id),

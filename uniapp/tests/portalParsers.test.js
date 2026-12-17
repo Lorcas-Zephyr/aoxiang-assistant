@@ -51,6 +51,32 @@ test('grade API retains the student ID for later bus identity injection', () => 
   assert.equal(result.studentId,'student_2026')
 })
 
+test('grade parser keeps grades available before teaching evaluation', () => {
+  const result = parsePortalResult('grades', {
+    phase: 'grade_api_raw', complete: true,
+    gradeResponses: [{ semesterId2studentGrades: { s1: [
+      { published: false, course: { nameZh: '数据结构', credits: 3 }, gp: 3.7, gaGrade: '86', gradeDetail: '未评教' },
+    ] } }],
+  })
+  assert.equal(result.grades.length, 1)
+  assert.equal(result.grades[0].course, '数据结构')
+  assert.equal(result.grades[0].point, 3.7)
+  assert.equal(result.grades[0].score, 86)
+  assert.equal(result.grades[0].detail, '未评教')
+})
+
+test('grade parser ignores empty placeholders but keeps a zero result', () => {
+  const result = parsePortalResult('grades', {
+    phase: 'grade_api_raw', complete: true,
+    gradeResponses: [{ semesterId2studentGrades: { s1: [
+      null,
+      { published: false, lessonNameZh: '未出分', gaGrade: '--' },
+      { published: false, lessonNameZh: '实验', gp: '', gaGrade: 0 },
+    ] } }],
+  })
+  assert.deepEqual(result.grades.map(row => [row.course, row.point, row.score]), [['实验', null, 0]])
+})
+
 test('partial grade responses cannot silently turn into an empty transcript',()=>{
   for (const data of [{complete:false},{failedSemesterCount:1}, {gradeResponses:[]}]) {
     assert.throws(()=>parsePortalResult('grades',{phase:'grade_api_raw',...data}),/成绩/)

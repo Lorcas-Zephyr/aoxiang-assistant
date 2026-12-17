@@ -66,7 +66,7 @@
     </GlassCard>
     <view class="section-line"><text class="section-title">关于</text></view>
     <GlassCard>
-      <SettingRow title="翱翔 · NPU" icon="翱" tone="blue"><text class="last-sync">v3.0.1</text></SettingRow>
+      <SettingRow title="翱翔 · NPU" icon="翱" tone="blue"><text class="last-sync">v3.0.2</text></SettingRow>
       <SettingRow title="项目仓库" icon="↗" tone="mint"><text class="control" @tap="openProject('github')">GitHub</text>　<text class="control" @tap="openProject('repository')">GitCode</text></SettingRow>
       <SettingRow title="用户群" icon="Q" tone="violet"><text class="control" @tap="copyGroup">450804497　复制</text></SettingRow>
       <SettingRow title="支持开发" icon="♡" tone="peach"><text class="control" @tap="support=!support">{{support?'收起':'赞赏码'}}</text></SettingRow>

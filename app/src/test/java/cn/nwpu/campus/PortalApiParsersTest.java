@@ -28,6 +28,37 @@ public class PortalApiParsersTest {
         assertEquals(3.763, gpa, 0.001);
     }
 
+    @Test public void keepsGradesAvailableBeforeTeachingEvaluation() throws Exception {
+        JSONObject grade = new JSONObject()
+                .put("published", false)
+                .put("course", new JSONObject().put("nameZh", "数据结构").put("credits", 3.0))
+                .put("gp", 3.7)
+                .put("gaGrade", "86")
+                .put("gradeDetail", "未评教");
+        JSONObject response = new JSONObject().put("semesterId2studentGrades",
+                new JSONObject().put("362", new JSONArray().put(grade)));
+
+        JSONArray rows = PortalApiParsers.gradeRows(new JSONArray().put(response));
+
+        assertEquals(1, rows.length());
+        assertEquals("数据结构", rows.getJSONArray(0).getString(0));
+        assertEquals(3.7, rows.getJSONArray(0).getDouble(2), 0.001);
+        assertEquals(86.0, rows.getJSONArray(0).getDouble(3), 0.001);
+        assertEquals("未评教", rows.getJSONArray(0).getString(4));
+    }
+
+    @Test public void ignoresEmptyGradePlaceholdersButKeepsZero() throws Exception {
+        JSONArray grades = new JSONArray().put(JSONObject.NULL)
+                .put(new JSONObject().put("published", false).put("lessonNameZh", "未出分").put("gaGrade", "--"))
+                .put(new JSONObject().put("published", false).put("lessonNameZh", "实验").put("gp", "").put("gaGrade", 0));
+        JSONObject response = new JSONObject().put("semesterId2studentGrades", new JSONObject().put("362", grades));
+        JSONArray rows = PortalApiParsers.gradeRows(new JSONArray().put(response));
+        assertEquals(1, rows.length());
+        assertEquals("实验", rows.getJSONArray(0).getString(0));
+        assertTrue(rows.getJSONArray(0).isNull(2));
+        assertEquals(0, rows.getJSONArray(0).getDouble(3), 0.001);
+    }
+
     @Test public void readsGpaFromWrappedStringFieldAndCleansGradeDetailHtml() throws Exception {
         double gpa = PortalApiParsers.gpa(new JSONObject().put("data",
                 new JSONObject().put("cumulative_gpa", "3.76")));

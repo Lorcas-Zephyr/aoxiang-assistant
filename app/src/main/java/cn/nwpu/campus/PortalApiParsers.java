@@ -38,7 +38,11 @@ final class PortalApiParsers {
                 if (grades == null) continue;
                 for (int gradeIndex = 0; gradeIndex < grades.length(); gradeIndex++) {
                     JSONObject grade = grades.optJSONObject(gradeIndex);
-                    if (grade == null || !grade.optBoolean("published", true)) continue;
+                    if (grade == null) continue;
+                    // An unevaluated course can already have a result. Ignore empty placeholders.
+                    double point = grade.optDouble("gp", Double.NaN);
+                    if (!grade.optBoolean("published", true) && !Double.isFinite(point)
+                            && !Double.isFinite(grade.optDouble("gaGrade", Double.NaN))) continue;
                     JSONObject course = grade.optJSONObject("course");
                     String name = firstNonEmpty(course == null ? "" : course.optString("nameZh"),
                             grade.optString("lessonNameZh"));
@@ -46,7 +50,7 @@ final class PortalApiParsers {
                     JSONArray row = new JSONArray();
                     row.put(name);
                     row.put(Double.valueOf(course == null ? 0.0 : course.optDouble("credits", 0.0)));
-                    putNullable(row, grade, "gp");
+                    row.put(Double.isFinite(point) ? Double.valueOf(point) : JSONObject.NULL);
                     row.put(grade.isNull("gaGrade") ? "" : grade.optString("gaGrade"));
                     row.put(grade.isNull("gradeDetail") ? "" : grade.optString("gradeDetail"));
                     // 第 6 格携带教务内部课程 ID，用于匹配教学班排名；第 7 格为成绩发布时间。
@@ -394,11 +398,6 @@ final class PortalApiParsers {
         } catch (Exception ignored) {
             return Double.NaN;
         }
-    }
-
-    private static void putNullable(JSONArray array, JSONObject source, String key) {
-        if (source.isNull(key)) array.put(JSONObject.NULL);
-        else array.put(Double.valueOf(source.optDouble(key)));
     }
 
     private static void putOptional(JSONObject object, String key, String value) {

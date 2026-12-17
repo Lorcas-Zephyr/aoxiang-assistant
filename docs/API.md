@@ -117,7 +117,7 @@ Accept: application/json
 
 | 接口字段 | 本地字段 | 说明 |
 | --- | --- | --- |
-| `published` | 是否读取 | 明确为未发布时忽略 |
+| `published` | 是否读取 | 为 `false` 时仅保留已有数值得分或绩点的记录，忽略空白占位项 |
 | `course.nameZh` / `lessonNameZh` | 课程名 | 前者优先 |
 | `course.credits` | 学分 | 缺失时为 `0` |
 | `gp` | 绩点 | 可为空 |

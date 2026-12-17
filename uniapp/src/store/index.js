@@ -1,7 +1,6 @@
 import { nativeShell, nativeDelta, readNative, sendNative, androidCourse } from '../services/androidShell.js'
 import { reactive } from 'vue'
 import { gunzipSync, strFromU8 } from 'fflate'
-import { defaultTimes } from '../services/scheduleMath.js'
 import { gradeSnapshotSignature, bestGrades } from '../services/syncDiff.js'
 import { readLegacyAndroidSnapshot } from '../services/legacyAndroidMigration.js'
 
@@ -254,102 +253,6 @@ export function toggleChecklistItem(id, listId) {
 
 export function deleteChecklist(id) {
   appState.checklists = appState.checklists.filter((row) => row.id !== id)
-  persistState()
-}
-
-export function upsertSemester(input) {
-  const semester = { ...input, customDates: true }
-  if (!Number.isInteger(+semester.weekCount) || +semester.weekCount < 1 || +semester.weekCount > 60 || !Number.isInteger(+semester.sectionCount) || +semester.sectionCount < 1 || +semester.sectionCount > 24) return false
-  semester.id = String(semester.id || `semester-${Date.now()}`)
-  semester.name = String(semester.name || '').trim()
-  semester.weekCount = Math.max(1, Number(semester.weekCount) || 17)
-  semester.sectionCount = Math.max(1, Number(semester.sectionCount) || 13)
-  semester.sectionTimes = Array.isArray(semester.sectionTimes) ? semester.sectionTimes : []
-  if (!semester.name || !semester.startDate) return false
-  const start = new Date(`${semester.startDate}T00:00:00`)
-  if (Number.isNaN(start.getTime())) return false
-  start.setDate(start.getDate() - ((start.getDay() || 7) - 1))
-  semester.startDate = `${start.getFullYear()}-${String(start.getMonth()+1).padStart(2,'0')}-${String(start.getDate()).padStart(2,'0')}`
-  const end = new Date(start)
-  end.setDate(end.getDate() + semester.weekCount * 7 - 1)
-  semester.endDate = `${end.getFullYear()}-${String(end.getMonth()+1).padStart(2,'0')}-${String(end.getDate()).padStart(2,'0')}`
-  for (const existing of appState.semesters) {
-    if (existing.id === semester.id || !existing.startDate || !existing.endDate) continue
-    if (semester.startDate <= existing.endDate && semester.endDate >= existing.startDate) return false
-  }
-  semester.sectionTimes = Array.from({ length: semester.sectionCount }, (_, i) => ({ ...(semester.sectionTimes[i] || defaultTimes[i] || {}) }))
-  if (semester.sectionTimes.some(slot => !slot.start || !slot.end || slot.start >= slot.end)) return false
-  const index = appState.semesters.findIndex((row) => row.id === semester.id)
-  if (index < 0) appState.semesters.push(semester)
-  else appState.semesters.splice(index, 1, semester)
-  appState.semesters.sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')))
-  appState.preferences.selectedSemesterId = semester.id
-  persistState()
-  return true
-}
-
-export function deleteSemester(id) {
-  appState.semesters = appState.semesters.filter((row) => row.id !== id)
-  appState.courses = appState.courses.filter((row) => row.semesterId !== id)
-  appState.exams = appState.exams.filter((row) => row.semesterId !== id)
-  if (appState.preferences.selectedSemesterId === id) appState.preferences.selectedSemesterId = appState.semesters[0]?.id || ''
-  persistState()
-}
-
-export function upsertCourse(input) {
-  const course = { ...input, source: 'manual' }
-  course.id = String(course.id || `course-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`)
-  course.name = String(course.name || course.course || '').trim()
-  course.course = course.name
-  course.semesterId = String(course.semesterId || appState.preferences.selectedSemesterId || appState.semesters[0]?.id || '')
-  const slots = Array.isArray(course.timeSlots) ? course.timeSlots : []
-  const defaultWeeks = `1-${appState.semesters.find((row) => row.id === course.semesterId)?.weekCount || 17}`
-  const semester = appState.semesters.find(row => row.id === course.semesterId)
-  if (!semester || slots.some(slot => {
-    const weeks = String(slot.weekRange || defaultWeeks).replace(/[，、]/g, ',').split(',')
-    if (weeks.some(range => {
-      const m = range.trim().match(/^(\d+)(?:[-~](\d+))?$/)
-      return !m || +m[1] < 1 || +(m[2] || m[1]) < +m[1] || +(m[2] || m[1]) > +semester.weekCount
-    })) return true
-    const start = Number(slot.startSection ?? slot.classSections?.[0]), end = Number(slot.endSection ?? slot.classSections?.at(-1) ?? start)
-    return !Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end > (semester.sectionCount || 13)
-  })) return false
-  if (slots.length) {
-    course.timeSlots = slots.map((slot) => {
-      const start = Math.max(1, Number(slot.startSection || slot.classSections?.[0]) || 1)
-      const end = Math.max(start, Number(slot.endSection || slot.classSections?.at(-1)) || start)
-      const normalized = { ...slot,
-        dayOfWeek: Math.min(7, Math.max(1, Number(slot.dayOfWeek || slot.weekday) || 1)),
-        weekRange: String(slot.weekRange || defaultWeeks),
-        repeatRule: slot.repeatRule || '',
-        classSections: Array.from({ length: end - start + 1 }, (_, i) => start + i),
-        teacher: slot.teacher || course.teacher || '',
-        location: slot.location || course.location || '',
-      }
-      delete normalized.weekIndexes
-      delete normalized.weekday
-      delete normalized.startSection
-      delete normalized.endSection
-      return normalized
-    })
-  } else if (Number(course.dayOfWeek) >= 1) {
-    const start = Math.max(1, Number(course.startSection) || 1)
-    const end = Math.max(start, Number(course.endSection) || start)
-    course.timeSlots = [{ weekRange: String(course.weekRange || defaultWeeks), repeatRule: course.repeatRule || '', dayOfWeek: Number(course.dayOfWeek), classSections: Array.from({ length: end - start + 1 }, (_, i) => start + i), teacher: course.teacher || '', location: course.location || '' }]
-  }
-  course.dayOfWeek = Number(course.dayOfWeek || course.timeSlots?.[0]?.dayOfWeek || 1)
-  course.startSection = Number(course.startSection || course.timeSlots?.[0]?.classSections?.[0] || 1)
-  course.credits = Number(course.credits) || 0
-  if (!course.name || !course.semesterId || !course.timeSlots?.length) return false
-  const index = appState.courses.findIndex((row) => row.id === course.id)
-  if (index < 0) appState.courses.push(course)
-  else appState.courses.splice(index, 1, course)
-  persistState()
-  return true
-}
-
-export function deleteCourse(id) {
-  appState.courses = appState.courses.filter((row) => row.id !== id)
   persistState()
 }
 
