@@ -78,7 +78,8 @@ test('turning off matters cancels pending reminders, while graduation baseline s
 
 test('Harmony card snapshot contains schedule and campus values without account identifiers',()=>{
   const model=state(), value=JSON.parse(cardSnapshot(model,new Date('2026-03-02T06:00:00')))
-  assert.equal(value.gpa,'3.70')
+  assert.equal(value.gpa,'3.700')
+  assert.equal(value.weighted,'90.000')
   assert.equal(value.electricity,'15')
   assert.equal(value.days[0].date,'2026-03-02')
   assert.ok(value.days[0].lines.some(row=>row.includes('讲座')))

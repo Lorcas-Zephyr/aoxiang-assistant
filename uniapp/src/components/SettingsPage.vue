@@ -10,10 +10,9 @@
         </view>
         <view class="small-action" @tap="$emit('account')">{{ signedIn ? '切换' : '登录' }}</view>
       </view>
-      <view v-if="signedIn" class="account-actions">
-        <text v-if="state.android?.longSessionReady || state.android?.canRefreshLongSession" @tap="$emit('native','session')">{{ state.android?.longSessionReady ? '刷新长期会话' : '建立长期会话' }}</text>
-        <text v-else-if="state.android?.webSessionReady">统一认证已连接</text>
-        <text @tap="$emit('logout')">退出登录</text>
+      <view v-if="signedIn || sessionAction" class="account-actions">
+        <view v-if="sessionAction" class="session-action" :class="{busy:state.android.longSessionBusy}" @tap="requestSession">{{ sessionAction }}</view>
+        <text v-if="signedIn" class="logout-action" @tap="$emit('logout')">退出登录</text>
       </view>
     </GlassCard>
 
@@ -66,7 +65,7 @@
     </GlassCard>
     <view class="section-line"><text class="section-title">关于</text></view>
     <GlassCard>
-      <SettingRow title="翱翔 · NPU" icon="翱" tone="blue"><text class="last-sync">v3.0.2</text></SettingRow>
+      <SettingRow title="翱翔 · NPU" icon="翱" tone="blue"><text class="last-sync">v{{ versionName }}</text></SettingRow>
       <SettingRow title="项目仓库" icon="↗" tone="mint"><text class="control" @tap="openProject('github')">GitHub</text>　<text class="control" @tap="openProject('repository')">GitCode</text></SettingRow>
       <SettingRow title="用户群" icon="Q" tone="violet"><text class="control" @tap="copyGroup">450804497　复制</text></SettingRow>
       <SettingRow title="支持开发" icon="♡" tone="peach"><text class="control" @tap="support=!support">{{support?'收起':'赞赏码'}}</text></SettingRow>
@@ -78,6 +77,8 @@
 
 <script setup>
 import { openLink } from '../services/platform.js'
+import { versionName } from '../manifest.json'
+import { longSessionAction } from '../services/androidShell.js'
 import { computed, ref } from 'vue'
 import GlassCard from './GlassCard.vue'
 import PageHeading from './PageHeading.vue'
@@ -93,6 +94,10 @@ function openProject(id){
 function copyGroup(){uni.setClipboardData({data:'450804497'})}
 const p = computed(() => props.state.preferences)
 const signedIn = computed(() => !!props.state.profile.signedIn)
+const sessionAction = computed(() => longSessionAction(props.state.android))
+function requestSession() {
+  if (sessionAction.value && !props.state.android.longSessionBusy) emit('native', 'session')
+}
 const permissions = [['notifications','系统通知'], ['alarm','精确闹钟'], ['battery','电池优化'], ['startup','自启动'], ['power','后台运行']]
 const profileLabel = computed(() => signedIn.value ? props.state.profile.name || '已登录' : '未登录')
 const initial = computed(() => signedIn.value ? Array.from(props.state.profile.name || '✓')[0] : 'N')
@@ -127,7 +132,11 @@ function updated(key){const value=props.state.sync[key];if(!value)return '未同
 <style scoped>
 .support{display:block;width:100%;height:580rpx}
 
-.account-actions{display:flex;justify-content:space-around;color:var(--accent);padding:12rpx 20rpx 24rpx;font-size:25rpx}
+.account-actions{display:flex;align-items:center;gap:20rpx;padding:0 20rpx 20rpx;color:var(--link);font-size:25rpx}
+.session-action,.logout-action{flex:1;text-align:center;padding:17rpx 0;border-radius:20rpx;font-weight:650}
+.session-action{background:var(--tint);border:1px solid var(--rim)}
+.session-action.busy{opacity:.6}
+.logout-action{color:var(--muted);background:var(--soft)}
 
 .page-stack{display:flex;flex-direction:column;gap:20rpx}
 .section-line{padding:0 4rpx}

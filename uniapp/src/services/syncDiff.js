@@ -14,7 +14,8 @@ export function snapshotSignature(rows, fields) {
 }
 
 const gradeKey = row => String(row?.course || row?.name || '').trim().replace(/\s+/g, ' ').toLowerCase()
-const numeric = n => n == null || String(n).trim() === '' || !Number.isFinite(+n) ? null : Number((+n).toFixed(6))
+const finiteValue = n => n == null || String(n).trim() === '' || !Number.isFinite(+n) ? null : +n
+const numeric = n => finiteValue(n) == null ? null : Number((+n).toFixed(6))
 const fields = row => [numeric(row.credits) ?? 0, numeric(row.point), numeric(row.score)]
 
 export function bestGrades(rows = []) {
@@ -68,15 +69,19 @@ export function shouldNotifyChange(previousSignature, nextSignature, noticesEnab
   return Boolean(noticesEnabled && previousSignature && previousSignature !== nextSignature)
 }
 
+export function formatGradeMetric(value) {
+  return finiteValue(value)?.toFixed(3) ?? '—'
+}
+
 export function gradeStats(state) {
-  const average = (field, precision) => {
-    const rows = state.grades.filter(row => numeric(row[field]) != null && +row.credits > 0)
+  const average = (field) => {
+    const rows = state.grades.filter(row => finiteValue(row[field]) != null && finiteValue(row.credits) > 0)
     const weight = rows.reduce((n,row) => n + +row.credits, 0)
-    return weight ? (rows.reduce((n,row) => n + +row[field] * +row.credits, 0) / weight).toFixed(precision) : '—'
+    return weight ? rows.reduce((n,row) => n + +row[field] * +row.credits, 0) / weight : null
   }
   return {
-    gpa: numeric(state.profile.gpa)?.toFixed(2) ?? average('point', 2),
-    weighted: average('score', 1),
+    gpa: formatGradeMetric(finiteValue(state.profile?.gpa) ?? average('point')),
+    weighted: formatGradeMetric(average('score')),
     credits: state.grades.length ? state.grades.reduce((n,row) => n + (numeric(row.credits) || 0), 0).toFixed(1) : '—',
   }
 }

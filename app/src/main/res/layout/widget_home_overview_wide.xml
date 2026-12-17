@@ -28,15 +28,12 @@
 
         <TextView
             android:id="@+id/widget_gpa_value"
+            style="@style/WidgetMetric"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="1"
+            android:autoSizeMaxTextSize="22sp"
             android:text="3.842"
-            android:textColor="#19324D"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:textSize="22sp" />
 
         <TextView
             android:id="@+id/widget_gpa_unit"
@@ -78,15 +75,12 @@
 
         <TextView
             android:id="@+id/widget_weighted_value"
+            style="@style/WidgetMetric"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="1"
-            android:text="87.26"
-            android:textColor="#19324D"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:autoSizeMaxTextSize="22sp"
+            android:text="87.260"
+            android:textSize="22sp" />
 
         <TextView
             android:id="@+id/widget_weighted_unit"
@@ -177,15 +171,12 @@
 
         <TextView
             android:id="@+id/widget_electricity_value"
+            style="@style/WidgetMetric"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="1"
+            android:autoSizeMaxTextSize="22sp"
             android:text="32.50"
-            android:textColor="#19324D"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:textSize="22sp" />
 
         <TextView
             android:id="@+id/widget_electricity_unit"

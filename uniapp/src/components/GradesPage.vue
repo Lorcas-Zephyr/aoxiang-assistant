@@ -5,13 +5,13 @@
     <view class="stat-row"><GlassCard><view class="stat-box"><text class="stat-kicker">加权平均</text><text class="stat-value">{{ stats.weighted }}</text></view></GlassCard><GlassCard><view class="stat-box"><text class="stat-kicker">已修学分</text><text class="stat-value">{{ stats.credits }}</text></view></GlassCard></view>
     <view class="section-line"><text class="section-title">课程成绩</text><text class="section-note">{{ filteredGrades.length }} 门</text></view>
     <view class="grade-tools"><input v-model="search" class="grade-search" placeholder="搜索课程"/><view class="sort-tabs"><text :class="{active:sortMode==='date'}" @tap="sortMode='date'">出分时间</text><text :class="{active:sortMode==='name'}" @tap="sortMode='name'">课程</text><text :class="{active:sortMode==='score'}" @tap="sortMode='score'">成绩</text><text :class="{active:sortMode==='credit'}" @tap="sortMode='credit'">学分</text></view></view>
-    <GlassCard v-if="filteredGrades.length"><view class="grade-list"><view v-for="(grade, index) in filteredGrades" :key="grade.courseId || grade.id || `${grade.course}-${index}`" class="grade-row" @tap="showGrade(grade)"><view class="grade-symbol" :class="symbolClass(index)">{{ grade.course?.slice(0,1) || '课' }}</view><view class="grade-copy"><text class="grade-name">{{ grade.course || grade.name || '课程' }}</text><text class="grade-meta">{{ grade.category || '课程' }}　·　{{ Number(grade.credits || 0).toFixed(1) }} 学分{{ gradeRanks[grade.courseId] ? `　·　${gradeRanks[grade.courseId]}` : '' }}</text><text v-if="grade.detail" class="grade-detail">{{ stripHtml(grade.detail) }}</text></view><view class="grade-score"><text>{{ grade.point == null ? '—' : Number(grade.point).toFixed(1) }}</text><text class="score-label">{{ grade.score == null ? '成绩' : `得分 ${grade.score}` }}</text></view></view></view></GlassCard>
+    <GlassCard v-if="filteredGrades.length"><view class="grade-list"><view v-for="(grade, index) in filteredGrades" :key="grade.courseId || grade.id || `${grade.course}-${index}`" class="grade-row" @tap="showGrade(grade)"><view class="grade-symbol" :class="symbolClass(index)">{{ grade.course?.slice(0,1) || '课' }}</view><view class="grade-copy"><text class="grade-name">{{ grade.course || grade.name || '课程' }}</text><text class="grade-meta">{{ grade.category || '课程' }}　·　{{ Number(grade.credits || 0).toFixed(1) }} 学分{{ gradeRanks[grade.courseId] ? `　·　${gradeRanks[grade.courseId]}` : '' }}</text><text v-if="grade.detail" class="grade-detail">{{ stripHtml(grade.detail) }}</text></view><view class="grade-score"><text>{{ formatGradeMetric(grade.point) }}</text><text class="score-label">{{ grade.score == null ? '成绩' : `得分 ${grade.score}` }}</text></view></view></view></GlassCard>
     <GlassCard v-else><view class="empty-grade"><view class="empty-badge">A</view><text class="empty-title">{{ search ? '未找到课程' : '暂无成绩' }}</text><view v-if="!search" class="import-button" @tap="$emit('sync','grades')">同步成绩</view></view></GlassCard>
   </view>
 </template>
 <script setup>
 import { showGlassModal } from '../services/dialogs.js'
-import { gradeStats } from '../services/syncDiff.js'
+import { formatGradeMetric, gradeStats } from '../services/syncDiff.js'
 import { newestGradesFirst } from '../services/gradeTime.js'
 import { computed, ref } from 'vue'
 import GlassCard from './GlassCard.vue'
@@ -33,7 +33,7 @@ function stripHtml(value){return String(value||'').replace(/<[^>]*>/g,' ').repla
 const stats=computed(()=>gradeStats(props.state))
 function showGrade(row) {
   const rank=gradeRanks.value[row.courseId]
-  const content=[`成绩 ${row.score??'—'}　绩点 ${row.point??'—'}　学分 ${row.credits??'—'}`,rank?`教学班排名 ${rank}`:'',stripHtml(row.detail)].filter(Boolean).join('\n')
+  const content=[`成绩 ${row.score??'—'}　绩点 ${formatGradeMetric(row.point)}　学分 ${row.credits??'—'}`,rank?`教学班排名 ${rank}`:'',stripHtml(row.detail)].filter(Boolean).join('\n')
   showGlassModal({title:row.course,content,showCancel:false})
 }
 function symbolClass(index) { return `tone-${index % 5}` }
@@ -76,7 +76,7 @@ function symbolClass(index) { return `tone-${index % 5}` }
 .grade-copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:8rpx; }
 .grade-name { color:var(--ink); font-size:29rpx; font-weight:700; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .grade-meta { color:var(--muted); font-size:24rpx; }
-.grade-score { display:flex; flex-direction:column; align-items:flex-end; gap:6rpx; color:var(--ink); font-size:31rpx; font-weight:790; }
+.grade-score { display:flex; flex:none; flex-direction:column; align-items:flex-end; white-space:nowrap; font-variant-numeric:tabular-nums; gap:6rpx; color:var(--ink); font-size:31rpx; font-weight:790; }
 .score-label { color:var(--muted); font-size:23rpx; font-weight:400; }
 .empty-grade { display:flex; flex-direction:column; align-items:center; padding:40rpx 34rpx; text-align:center; }
 .empty-badge { width:92rpx;height:92rpx;display:flex;align-items:center;justify-content:center;border-radius:29rpx;color:#fff;font-size:42rpx;font-weight:800;background:linear-gradient(140deg,#8da8ff,#6479e9);box-shadow:0 14rpx 30rpx rgba(93,120,225,.22); }

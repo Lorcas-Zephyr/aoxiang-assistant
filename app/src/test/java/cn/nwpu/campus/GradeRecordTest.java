@@ -37,6 +37,16 @@ public class GradeRecordTest {
         assertEquals(2, result.size());
     }
 
+    @Test public void formatsCoursePointToThreeDecimals() {
+        GradeRecord record = new GradeRecord("课程", 2.0, 3.71234, 91.0, "课程", "");
+        assertEquals("3.712", record.pointText());
+    }
+
+    @Test public void formatsMissingCoursePointAsPlaceholder() {
+        GradeRecord record = new GradeRecord("课程", 2.0, null, 91.0, "课程", "");
+        assertEquals("--", record.pointText());
+    }
+
     private static GradeRecord grade(String course, Double score, Double point) {
         return new GradeRecord(course, 2.0, point, score, "课程", "");
     }

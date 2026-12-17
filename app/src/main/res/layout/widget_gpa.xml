@@ -5,7 +5,7 @@
     android:background="@drawable/widget_background"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="3dp">
 
     <TextView
         android:id="@+id/widget_single_title"
@@ -27,19 +27,13 @@
 
         <TextView
             android:id="@+id/widget_single_value"
-            android:layout_width="wrap_content"
+            style="@style/WidgetMetric"
+            android:layout_width="0dp"
+            android:layout_weight="1"
             android:layout_height="wrap_content"
             android:autoSizeMaxTextSize="16sp"
-            android:autoSizeMinTextSize="11sp"
-            android:autoSizeStepGranularity="1sp"
-            android:autoSizeTextType="uniform"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="1"
             android:text="3.842"
-            android:textColor="#19324D"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/widget_single_unit"

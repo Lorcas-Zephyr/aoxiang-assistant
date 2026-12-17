@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gradeSnapshotSignature, shouldNotifyChange, gradePublishedAt, applySchedule } from '../src/services/syncDiff.js'
+import { gradeSnapshotSignature, shouldNotifyChange, gradePublishedAt, applySchedule, gradeStats, formatGradeMetric } from '../src/services/syncDiff.js'
 
 test('grade signature ignores API ordering and object-key ordering', () => {
   const first = [{ course: 'A', score: 92, credits: 3, detail: { final: 90, mid: 94 } }, { course: 'B', score: 80 }]
@@ -65,6 +65,31 @@ test('transcript sync initializes an absent profile before applying name and GPA
 test('published grade timestamps parse without relying on collection order',()=>{
   assert.ok(gradePublishedAt({publishedAt:'2026-06-18 10:30:00'}) > gradePublishedAt({publishDate:'2026-06-17'}))
   assert.equal(gradePublishedAt({publishedAt:''}),null)
+})
+
+test('grade summary uses the reported GPA and displays both metrics with three decimals', () => {
+  const state = {
+    profile: { gpa: 3.697 },
+    grades: [
+      { course: 'A', credits: 3, point: 3.8, score: 91 },
+      { course: 'B', credits: 2, point: 3.2, score: 88 },
+    ],
+  }
+  assert.deepEqual(gradeStats(state), { gpa: '3.697', weighted: '89.800', credits: '5.0' })
+})
+
+test('GPA falls back to full-precision credit-weighted points and keeps zero distinct from missing', () => {
+  const state = { profile: {}, grades: [
+    { credits: 1, point: 3.5, score: 89 }, { credits: 2, point: 4, score: 90 },
+    { credits: 2, point: ' ', score: null },
+  ] }
+  assert.deepEqual(gradeStats(state), { gpa: '3.833', weighted: '89.667', credits: '5.0' })
+  assert.equal(gradeStats({ ...state, profile: { gpa: 0 } }).gpa, '0.000')
+  assert.deepEqual(gradeStats({ grades: [] }), { gpa: '—', weighted: '—', credits: '—' })
+  assert.equal(formatGradeMetric('3.8'), '3.800')
+  assert.equal(formatGradeMetric(3.7129), '3.713')
+  assert.equal(formatGradeMetric(' '), '—')
+  assert.equal(formatGradeMetric(NaN), '—')
 })
 
 test('schedule synchronization carries only the verified student display name',()=>{

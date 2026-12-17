@@ -24,6 +24,7 @@ final class CampusShell {
     private final Actions actions;
     private int tab;
     private boolean ready, closed;
+    private volatile boolean longSessionBusy;
     private final Runnable refresh = () -> dispatch("refresh", "");
     private final SharedPreferences.OnSharedPreferenceChangeListener changes = (prefs, key) -> {
         if (key == null || CampusSnapshot.visible(key)) scheduleRefresh();
@@ -84,6 +85,10 @@ final class CampusShell {
         view.removeCallbacks(refresh);
         if (ready && !closed) view.postDelayed(refresh, 60);
     }
+    void setLongSessionBusy(boolean busy) {
+        longSessionBusy = busy;
+        scheduleRefresh();
+    }
     void dispatch(String event, String value) {
         if (ready && !closed) view.evaluateJavascript("window.campusEvent && window.campusEvent("
                 + JSONObject.quote(event) + "," + JSONObject.quote(value) + ")", null);
@@ -114,8 +119,7 @@ final class CampusShell {
                 data.put("webSessionReady", store.getBoolean("web_session_verified", false)
                         && store.getBoolean("credentials_verified", true));
                 data.put("longSessionReady", AxxtSession.hasUsableToken(activity, store));
-                data.put("canRefreshLongSession", store.contains("login_credentials")
-                        && !store.getString("login_credentials", "").isEmpty());
+                data.put("longSessionBusy", longSessionBusy);
                 data.put("profileName", data.getBoolean("signedIn") ? store.getString(StudentProfile.KEY, "") : "");
                 data.put("alarmAllowed", BackgroundPermissionUtils.canScheduleExactAlarms(activity));
                 data.put("batteryAllowed", BackgroundPermissionUtils.isIgnoringBatteryOptimizations(activity));

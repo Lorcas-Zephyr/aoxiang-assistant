@@ -77,7 +77,7 @@ final class GradeRecord {
     }
 
     String pointText() {
-        return point == null ? "--" : String.format(Locale.US, "%.1f", point);
+        return GradeMath.formatMetric(point);
     }
 
     String scoreText() {

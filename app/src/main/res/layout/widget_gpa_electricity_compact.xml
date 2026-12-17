@@ -34,14 +34,13 @@
 
             <TextView
                 android:id="@+id/widget_gpa_value"
-                android:layout_width="wrap_content"
+                style="@style/WidgetMetric"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
+                android:autoSizeMaxTextSize="15sp"
                 android:text="3.842"
-                android:textColor="#19324D"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:textSize="15sp" />
 
             <TextView
                 android:id="@+id/widget_gpa_unit"
@@ -90,14 +89,13 @@
 
             <TextView
                 android:id="@+id/widget_electricity_value"
-                android:layout_width="wrap_content"
+                style="@style/WidgetMetric"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
+                android:autoSizeMaxTextSize="15sp"
                 android:text="32.50"
-                android:textColor="#19324D"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:textSize="15sp" />
 
             <TextView
                 android:id="@+id/widget_electricity_unit"

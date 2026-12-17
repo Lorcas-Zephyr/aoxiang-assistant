@@ -6,6 +6,12 @@ export function sendNative(action, value = '') {
   if (nativeShell) window.CampusApp.send(action, String(value))
 }
 
+export function longSessionAction(android) {
+  if (!android) return ''
+  if (android.longSessionBusy) return android.longSessionReady ? '正在刷新…' : '正在建立…'
+  return android.longSessionReady ? '刷新长期会话' : '建立长期会话'
+}
+
 const fields = {
   mattersEnabled: 'matters_enabled', darkMode: 'schedule_dark_mode', themeColor: 'schedule_theme_color',
   scheduleShowExams: 'schedule_show_exams', selectedSemesterId: 'schedule_selected_semester',
@@ -33,7 +39,7 @@ export function fromAndroid(data) {
   state.preferences.showNetworkFeeCollectionWeb = get('show_network_fee_collection_web', false)
   state.android = { alarm: data.alarmAllowed, battery: data.batteryAllowed, notifications: data.notificationsAllowed,
     webSessionReady: !!data.webSessionReady, longSessionReady: !!data.longSessionReady,
-    canRefreshLongSession: !!data.canRefreshLongSession }
+    longSessionBusy: !!data.longSessionBusy }
   state.profile.signedIn = !!data.signedIn
   state.profile.name = state.profile.signedIn ? String(data.profileName || '').trim() : ''
   state.electricity.updatedAt = state.sync.electricity || ''

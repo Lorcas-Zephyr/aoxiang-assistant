@@ -74,6 +74,7 @@ import { harmonyCommand, openLink } from '../../services/platform.js'
 import { pendingReminders, reconcileReminders, reservationKey, reservationStatus } from '../../services/reminders.js'
 import { applyTranscript, applySchedule } from '../../services/syncDiff.js'
 import { applySyncIntervalSelection, syncIntervalOptions } from '../../services/syncInterval.js'
+import { versionName } from '../../manifest.json'
 
 const scroll = ref(0)
 let position = 0
@@ -229,8 +230,7 @@ function checkForUpdates() {
     const release=response.data
     if(response.statusCode!==200||!release?.tag_name){uni.showToast({title:'检查失败',icon:'none'});return}
     const latest=String(release.tag_name).replace(/^v/i,'')
-    const current='3.0.2'
-    const latestParts=latest.split('.').map(Number), currentParts=current.split('.').map(Number); let greater=false; for(let i=0;i<Math.max(latestParts.length,currentParts.length);i++){const a=latestParts[i]||0,b=currentParts[i]||0;if(a!==b){greater=a>b;break}}
+    const latestParts=latest.split('.').map(Number), currentParts=versionName.split('.').map(Number); let greater=false; for(let i=0;i<Math.max(latestParts.length,currentParts.length);i++){const a=latestParts[i]||0,b=currentParts[i]||0;if(a!==b){greater=a>b;break}}
     if(greater)showGlassModal({title:`发现新版本 ${release.tag_name}`,content:String(release.body||'').slice(0,800),success:r=>{if(r.confirm){openLink(release.html_url)}}})
     else uni.showToast({title:'已是最新版本',icon:'success'})
   }, fail:()=>uni.showToast({title:'检查失败',icon:'none'}) })

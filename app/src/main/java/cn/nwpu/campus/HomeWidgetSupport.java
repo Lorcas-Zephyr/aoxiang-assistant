@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.util.TypedValue;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -49,7 +48,7 @@ final class HomeWidgetSupport {
         views.setOnClickPendingIntent(R.id.widget_gpa_area, openTab(context, 2, 2203));
         views.setOnClickPendingIntent(R.id.widget_electricity_area, openTab(context, 0, 2204));
         views.setOnClickPendingIntent(R.id.widget_root, openTab(context, 0, 2205));
-        applyCombinedTheme(context, views, wide);
+        applyCombinedTheme(context, views);
         manager.updateAppWidget(id, views);
     }
 
@@ -69,7 +68,7 @@ final class HomeWidgetSupport {
         views.setOnClickPendingIntent(R.id.widget_course_area, grades);
         views.setOnClickPendingIntent(R.id.widget_electricity_area, openTab(context, 0, 2207));
         views.setOnClickPendingIntent(R.id.widget_root, openTab(context, 0, 2208));
-        applyOverviewTheme(context, views, wide);
+        applyOverviewTheme(context, views);
         manager.updateAppWidget(id, views);
     }
 
@@ -84,10 +83,7 @@ final class HomeWidgetSupport {
     private static Summary readSummary(Context context) {
         SharedPreferences store = context.getSharedPreferences("campus_private", Context.MODE_PRIVATE);
         DecimalFormat scoreFormat = new DecimalFormat("0.00");
-        DecimalFormat gpaFormat = new DecimalFormat("0.000");
-
         double gpa = parseStoredDouble(store, "portrait_gpa");
-        String gpaText = Double.isNaN(gpa) ? "--" : gpaFormat.format(gpa);
 
         List<GradeRecord> grades = new ArrayList<>();
         try {
@@ -101,21 +97,12 @@ final class HomeWidgetSupport {
             grades.clear();
         }
 
-        double[] credits = new double[grades.size()];
-        double[] scores = new double[grades.size()];
-        for (int i = 0; i < grades.size(); i++) {
-            GradeRecord grade = grades.get(i);
-            credits[i] = grade.credits;
-            scores[i] = grade.score == null ? Double.NaN : grade.score;
-        }
-        double weightedScore = GradeMath.weightedAverage(credits, scores);
-
         double electricity = ELECTRICITY_HOME.equals(
                 store.getString("electricity_balance_source", ""))
                 ? parseStoredDouble(store, "electricity_balance") : Double.NaN;
         return new Summary(
-                gpaText,
-                Double.isNaN(weightedScore) ? "--" : scoreFormat.format(weightedScore),
+                GradeMath.gpaText(gpa, grades),
+                GradeMath.weightedScoreText(grades),
                 Integer.toString(grades.size()),
                 Double.isNaN(electricity) ? "--" : scoreFormat.format(electricity));
     }
@@ -136,7 +123,7 @@ final class HomeWidgetSupport {
         views.setTextColor(R.id.widget_single_unit, theme.muted);
     }
 
-    private static void applyCombinedTheme(Context context, RemoteViews views, boolean wide) {
+    private static void applyCombinedTheme(Context context, RemoteViews views) {
         Theme theme = theme(context);
         views.setInt(R.id.widget_root, "setBackgroundResource", theme.background);
         views.setInt(R.id.widget_primary_divider, "setBackgroundColor", theme.divider);
@@ -144,14 +131,11 @@ final class HomeWidgetSupport {
         int[] values = {R.id.widget_gpa_value, R.id.widget_electricity_value};
         int[] units = {R.id.widget_gpa_unit, R.id.widget_electricity_unit};
         for (int label : labels) views.setTextColor(label, theme.muted);
-        for (int value : values) {
-            views.setTextColor(value, theme.text);
-            views.setTextViewTextSize(value, TypedValue.COMPLEX_UNIT_SP, wide ? 18 : 15);
-        }
+        for (int value : values) views.setTextColor(value, theme.text);
         for (int unit : units) views.setTextColor(unit, theme.muted);
     }
 
-    private static void applyOverviewTheme(Context context, RemoteViews views, boolean wide) {
+    private static void applyOverviewTheme(Context context, RemoteViews views) {
         Theme theme = theme(context);
         views.setInt(R.id.widget_root, "setBackgroundResource", theme.background);
         views.setInt(R.id.widget_primary_divider, "setBackgroundColor", theme.divider);
@@ -164,10 +148,7 @@ final class HomeWidgetSupport {
         int[] units = {R.id.widget_gpa_unit, R.id.widget_weighted_unit,
                 R.id.widget_course_unit, R.id.widget_electricity_unit};
         for (int label : labels) views.setTextColor(label, theme.muted);
-        for (int value : values) {
-            views.setTextColor(value, theme.text);
-            views.setTextViewTextSize(value, TypedValue.COMPLEX_UNIT_SP, wide ? 22 : 17);
-        }
+        for (int value : values) views.setTextColor(value, theme.text);
         for (int unit : units) views.setTextColor(unit, theme.muted);
     }
 

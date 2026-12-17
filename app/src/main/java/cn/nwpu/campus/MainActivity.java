@@ -158,7 +158,6 @@ public class MainActivity extends Activity {
     }
 
     private final DecimalFormat scoreDf = new DecimalFormat("0.00");
-    private final DecimalFormat pointDf = new DecimalFormat("0.000");
     private final Handler automationHandler = new Handler(Looper.getMainLooper());
     private final UnifiedAuthTracker unifiedAuthTracker = new UnifiedAuthTracker();
     private final DateTimeFormatter monthDayFormatter = DateTimeFormatter.ofPattern("M/d", Locale.CHINA);
@@ -223,7 +222,6 @@ public class MainActivity extends Activity {
     private final List<String> initialSyncFailures = new ArrayList<>();
     private String automationTarget = "";
     private String pendingSmsCode = "";
-    private AxxtSession.LoginStart pendingAxxtLogin;
     private boolean axxtLoginRunning;
     private int axxtLoginGeneration;
     private String autoCollectScript = "";
@@ -426,6 +424,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        axxtLoginGeneration++;
+        if (loginDialog != null) loginDialog.dismiss();
         unregisterDataUpdateReceiver();
         cancelScheduledUpdates();
         cancelAutomation();
@@ -546,16 +546,11 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (loginPromptVisible) {
-            if (loginDialog != null) loginDialog.dismiss();
-            loginPromptVisible = false;
-            cancelInitialSync();
-            cancelAutomation();
+            if (loginDialog != null) loginDialog.cancel();
             return;
         }
         if (automationWeb != null) {
-            cancelInitialSync();
-            cancelAutomation();
-            showTab(currentTab);
+            dismissPortal();
             return;
         }
         if (campusShell != null && currentTab != TAB_HOME) {
@@ -649,8 +644,9 @@ public class MainActivity extends Activity {
                 case "login": beginInteractiveLogin("validate", false); break;
                 case "logout": signOut(); break;
                 case "switch": switchAccount(); break;
-                case "session": beginAxxtSessionLogin(new TextView(this), new Button(this)); break;
+                case "session": requestLongSession(); break;
                 case "sync":
+                    if (axxtLoginRunning || loginPromptVisible) break;
                     if ("networkFee".equals(value)) { openNetworkFee(); break; }
                     if (initialSyncInProgress || automationWeb != null) {
                         Toast.makeText(this, "正在同步", Toast.LENGTH_SHORT).show();
@@ -663,7 +659,7 @@ public class MainActivity extends Activity {
                         openPortal(value, false);
                     }
                     break;
-                case "cancel": cancelInitialSync(); cancelAutomation(); scheduleAllAutomaticUpdates(30000L); break;
+                case "cancel": dismissPortal(); break;
                 case "scan": startQrImport(); break;
                 case "import": requestImportBackup(); break;
                 case "export":
@@ -1677,25 +1673,12 @@ public class MainActivity extends Activity {
         addHorizontalGap(actions, 8);
         actions.addView(signOut, new LinearLayout.LayoutParams(0, dp(42), 1));
         account.addView(actions);
-        LinearLayout sessionRow = new LinearLayout(this);
-        sessionRow.setGravity(Gravity.CENTER_VERTICAL);
         addGap(account, 10);
         boolean longSessionReady = AxxtSession.hasUsableToken(this, store);
-        String sessionSummary = longSessionReady
-                ? "长期会话有效，各项更新可复用统一登录"
-                : webSessionVerified ? "统一认证已连接" : "建立后可在 30 天内复用统一会话";
-        TextView sessionText = label(sessionSummary, 12, mutedColor());
-        sessionRow.addView(sessionText, new LinearLayout.LayoutParams(0, dp(42), 1));
-        Button sessionButton = action(
-                longSessionReady ? "刷新会话" : "建立长期会话", true);
-        boolean canCreateLongSession = hasSavedCredentials();
-        sessionButton.setEnabled(!axxtLoginRunning && (canCreateLongSession || longSessionReady));
-        sessionButton.setOnClickListener(v -> beginAxxtSessionLogin(sessionText, sessionButton));
-        if (!canCreateLongSession && !longSessionReady && webSessionVerified) {
-            sessionButton.setText("统一认证有效");
-        }
-        sessionRow.addView(sessionButton, new LinearLayout.LayoutParams(dp(118), dp(42)));
-        account.addView(sessionRow);
+        Button sessionButton = action(longSessionReady ? "刷新长期会话" : "建立长期会话", true);
+        sessionButton.setEnabled(!axxtLoginRunning);
+        sessionButton.setOnClickListener(v -> requestLongSession());
+        account.addView(sessionButton, new LinearLayout.LayoutParams(-1, dp(42)));
         parent.addView(account);
     }
 
@@ -3068,27 +3051,23 @@ public class MainActivity extends Activity {
         picker.show();
     }
 
-    private void showCredentialsDialog(boolean invalid) {
+    private void showCredentialsDialog(boolean invalid, boolean sessionOnly) {
         String resumeTarget = automationWeb != null && !automationTarget.isEmpty()
                 && !"validate".equals(automationTarget) ? automationTarget : "validate";
         boolean resumeInBackground = initialSyncInProgress || automaticRun;
-        showCredentialsDialog(invalid, resumeTarget, resumeInBackground, false);
-    }
-
-    private void showCredentialsDialog(boolean invalid, String resumeTarget,
-                                       boolean resumeInBackground, boolean afterInteractiveLogin) {
         if (loginPromptVisible) return;
         loginPromptVisible = true;
         bringAppToFront();
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(0, 0, 0, 0);
-        String[] saved = readCredentials();
+        String[] saved = sessionOnly ? new String[]{BusStorage.resolveIdentity(store, ""), ""} : readCredentials();
         EditText username = new EditText(this);
         username.setHint("学号");
         username.setSingleLine(true);
         username.setInputType(InputType.TYPE_CLASS_TEXT);
         username.setText(saved[0]);
+        if (sessionOnly && !saved[0].isEmpty()) username.setEnabled(false);
         styleDialogInput(username);
         form.addView(username, new LinearLayout.LayoutParams(-1, dp(58)));
         addGap(form, 10);
@@ -3096,19 +3075,29 @@ public class MainActivity extends Activity {
         password.setHint("翱翔门户密码");
         password.setSingleLine(true);
         password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        password.setText(invalid || afterInteractiveLogin ? "" : saved[1]);
+        password.setText(invalid ? "" : saved[1]);
+        password.setSaveEnabled(false);
         styleDialogInput(password);
         form.addView(password, new LinearLayout.LayoutParams(-1, dp(58)));
         loginDialog = new Dialog(this);
         Dialog dialog = loginDialog;
-        String heading = afterInteractiveLogin ? "保存账号密码" : "登录翱翔门户";
+        String heading = sessionOnly ? (AxxtSession.hasUsableToken(this, store)
+                ? "刷新长期会话" : "建立长期会话") : "登录翱翔门户";
         String subtitle = invalid ? "账号或密码错误" : "";
         showLoginActionPanel(dialog, "账号", heading, subtitle,
-                form, afterInteractiveLogin ? "保存并继续" : "登录", () -> {
+                form, sessionOnly ? "验证" : "登录", () -> {
                 String account = username.getText().toString().trim();
                 String secret = password.getText().toString();
                 if (account.isEmpty() || secret.isEmpty()) {
                     Toast.makeText(this, "请输入账号和密码", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (sessionOnly) {
+                    // A web login has no saved password. Keep this verification native and one-shot.
+                    password.getText().clear();
+                    loginPromptVisible = false;
+                    dialog.dismiss();
+                    beginAxxtSessionLogin(new String[]{account, secret}, null, "");
                     return;
                 }
                 if (!saveCredentials(account, secret)) return;
@@ -3121,14 +3110,14 @@ public class MainActivity extends Activity {
                 stopBackgroundService();
                 CookieManager cookies = CookieManager.getInstance();
                 cookies.flush();
-                if (afterInteractiveLogin && "validate".equals(resumeTarget)) {
-                    handleCredentialsValidated();
-                } else {
-                    if (afterInteractiveLogin) markCredentialsVerified();
-                    openPortal(resumeTarget, resumeInBackground);
-                }
+                openPortal(resumeTarget, resumeInBackground);
             }, () -> {
+            password.getText().clear();
             loginPromptVisible = false;
+            if (sessionOnly) {
+                finishLongSessionAttempt();
+                return;
+            }
             cancelInitialSync();
             if (automationWeb != null) cancelAutomation();
         });
@@ -3136,7 +3125,8 @@ public class MainActivity extends Activity {
 
     private void beginInteractiveLogin(String resumeTarget, boolean resumeAutomatic) {
         if ("bootstrap".equals(automationTarget) || loginPromptVisible) return;
-        interactiveResumeTarget = validAutomationTarget(resumeTarget);
+        // A session setup is only resumed for the user's current explicit request.
+        interactiveResumeTarget = "session".equals(resumeTarget) ? resumeTarget : validAutomationTarget(resumeTarget);
         interactiveResumeAutomatic = resumeAutomatic;
         rememberInteractiveLoginRequired(interactiveResumeTarget);
         cancelScheduledUpdates();
@@ -3147,8 +3137,8 @@ public class MainActivity extends Activity {
     }
 
     private void openRequiredInteractiveLogin() {
-        if (!store.getBoolean(INTERACTIVE_AUTH_REQUIRED, false)
-                || loginPromptVisible || "bootstrap".equals(automationTarget)) return;
+        if (!activityVisible || !store.getBoolean(INTERACTIVE_AUTH_REQUIRED, false)
+                || loginPromptVisible || axxtLoginRunning || automationWeb != null) return;
         beginInteractiveLogin(store.getString(INTERACTIVE_AUTH_TARGET, "validate"), false);
     }
 
@@ -3188,11 +3178,12 @@ public class MainActivity extends Activity {
         cancelAutomation();
         CookieManager.getInstance().flush();
         markCredentialsVerified();
-        if ("validate".equals(resumeTarget)) handleCredentialsValidated();
+        if ("session".equals(resumeTarget)) requestLongSession();
+        else if ("validate".equals(resumeTarget)) handleCredentialsValidated();
         else openPortal(resumeTarget, resumeAutomatic);
     }
 
-    private void showSmsDialog(boolean invalid, Runnable submittedAction) {
+    private void showSmsDialog(boolean invalid, Runnable submittedAction, Runnable canceledAction) {
         if (loginPromptVisible) return;
         loginPromptVisible = true;
         bringAppToFront();
@@ -3200,6 +3191,7 @@ public class MainActivity extends Activity {
         code.setHint("短信验证码");
         code.setInputType(InputType.TYPE_CLASS_NUMBER);
         code.setSingleLine(true);
+        code.setSaveEnabled(false);
         styleDialogInput(code);
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
@@ -3215,13 +3207,14 @@ public class MainActivity extends Activity {
                     return;
                 }
                 pendingSmsCode = value;
+                code.getText().clear();
                 loginPromptVisible = false;
                 loginDialog.dismiss();
                 submittedAction.run();
             }, () -> {
             loginPromptVisible = false;
-            cancelInitialSync();
-            cancelAutomation();
+            code.getText().clear();
+            canceledAction.run();
         });
     }
 
@@ -3276,6 +3269,10 @@ public class MainActivity extends Activity {
         dialog.setContentView(shell);
         dialog.setCanceledOnTouchOutside(false);
         dialog.setOnCancelListener(ignored -> cancelAction.run());
+        dialog.setOnDismissListener(ignored -> {
+            if (loginDialog == dialog) loginDialog = null;
+        });
+        if (dialog.getWindow() != null) dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         configureCustomDialogWindow(dialog, dp(430));
         dialog.show();
         configureCustomDialogWindow(dialog, dp(430));
@@ -3342,10 +3339,7 @@ public class MainActivity extends Activity {
         bar.setPadding(dp(12), 0, dp(12), 0);
         TextView back = label("‹", 32, textColor());
         back.setGravity(Gravity.CENTER);
-        back.setOnClickListener(v -> {
-            cancelAutomation();
-            showTab(currentTab);
-        });
+        back.setOnClickListener(v -> dismissPortal());
         bar.addView(back, new LinearLayout.LayoutParams(dp(40), dp(52)));
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
@@ -3623,7 +3617,7 @@ public class MainActivity extends Activity {
                                 Toast.makeText(MainActivity.this, rejected
                                         ? "账号或翱翔门户密码错误"
                                         : "登录信息已失效，请重新登录", Toast.LENGTH_LONG).show();
-                                showCredentialsDialog(rejected);
+                                showCredentialsDialog(rejected, false);
                             }
                         } else if ("credentials_submitting".equals(phase)) {
                             credentialsSubmitted[0] = true;
@@ -3636,7 +3630,7 @@ public class MainActivity extends Activity {
                                 return;
                             }
                             status.setText("需要短信验证码");
-                            if (!loginPromptVisible) showSmsDialog(false, () -> smsSubmitted[0] = false);
+                            if (!loginPromptVisible) showSmsDialog(false, () -> smsSubmitted[0] = false, MainActivity.this::dismissPortal);
                         } else if ("sms_error".equals(phase)) {
                             pendingSmsCode = "";
                             if (automaticRun && !initialSyncInProgress) {
@@ -3647,7 +3641,7 @@ public class MainActivity extends Activity {
                             status.setText("验证码错误或已失效");
                             if (!loginPromptVisible) {
                                 Toast.makeText(MainActivity.this, "验证码错误或已失效", Toast.LENGTH_LONG).show();
-                                showSmsDialog(true, () -> smsSubmitted[0] = false);
+                                showSmsDialog(true, () -> smsSubmitted[0] = false, MainActivity.this::dismissPortal);
                             }
                         } else if ("sms_submitting".equals(phase)) {
                             smsSubmitted[0] = true;
@@ -4509,6 +4503,17 @@ public class MainActivity extends Activity {
         initialSyncFailures.clear();
     }
 
+    private void dismissPortal() {
+        if ("bootstrap".equals(automationTarget)) {
+            // Dismiss only the pending prompt. The account remains unverified until a real login.
+            store.edit().remove(INTERACTIVE_AUTH_REQUIRED).remove(INTERACTIVE_AUTH_TARGET).apply();
+        }
+        cancelInitialSync();
+        cancelAutomation();
+        showTab(currentTab);
+        scheduleAllAutomaticUpdates(30_000L);
+    }
+
     private void cancelAutomation() {
         automationGeneration++;
         if (automationTask != null) automationHandler.removeCallbacks(automationTask);
@@ -4535,6 +4540,7 @@ public class MainActivity extends Activity {
 
     private void scheduleAllAutomaticUpdates(long minimumDelayMillis) {
         cancelScheduledUpdates();
+        if (axxtLoginRunning) return;
         boolean portalReady = hasCredentials();
         long now = System.currentTimeMillis();
         String nextTarget = null;
@@ -4568,6 +4574,7 @@ public class MainActivity extends Activity {
     }
 
     private void syncBackgroundService() {
+        if (axxtLoginRunning && activityVisible) return;
         if (!autoGradeEnabled && !autoScheduleEnabled && !autoElectricityEnabled
                 && !autoBusEnabled && !busDepartureReminderEnabled
                 && !(isAutomaticEnabled(NetworkFeeSync.TARGET)
@@ -4853,7 +4860,7 @@ public class MainActivity extends Activity {
     private void signOut() {
         axxtLoginGeneration++;
         axxtLoginRunning = false;
-        pendingAxxtLogin = null;
+        if (campusShell != null) campusShell.setLongSessionBusy(false);
         pendingSmsCode = "";
         cancelInitialSync();
         cancelScheduledUpdates();
@@ -4927,80 +4934,68 @@ public class MainActivity extends Activity {
                 Toast.LENGTH_SHORT).show();
     }
 
-    private void beginAxxtSessionLogin(TextView status, Button button) {
-        if (axxtLoginRunning) return;
-        String[] credentials = readCredentials();
-        if (credentials[0].isEmpty() || credentials[1].isEmpty()) {
-            Toast.makeText(this, "请先登录账号", Toast.LENGTH_SHORT).show();
+    private void requestLongSession() {
+        if (axxtLoginRunning || loginPromptVisible) return;
+        if (initialSyncInProgress || automationWeb != null) {
+            Toast.makeText(this, "正在同步，请稍后重试", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (!hasCredentials()) {
+            beginInteractiveLogin("session", false);
+            return;
+        }
+        cancelScheduledUpdates();
+        stopBackgroundService();
         axxtLoginRunning = true;
+        if (campusShell != null) campusShell.setLongSessionBusy(true);
+        String[] credentials = readCredentials();
+        if (credentials[0].isEmpty() || credentials[1].isEmpty()) {
+            showCredentialsDialog(false, true);
+            return;
+        }
+        beginAxxtSessionLogin(credentials, null, "");
+    }
+
+    private void beginAxxtSessionLogin(String[] credentials, AxxtSession.LoginStart challenge, String code) {
         final int generation = ++axxtLoginGeneration;
-        button.setEnabled(false);
-        status.setText("正在建立长期会话…");
         new Thread(() -> {
-            AxxtSession.LoginResult result = AxxtSession.startPasswordLogin(
-                    credentials[0], credentials[1]);
+            AxxtSession.LoginResult result = challenge == null
+                    ? AxxtSession.startPasswordLogin(credentials[0], credentials[1])
+                    : AxxtSession.finishPasswordLogin(credentials[0], credentials[1], challenge, code);
             runOnUiThread(() -> {
-                if (generation != axxtLoginGeneration) return;
-                axxtLoginRunning = false;
-                button.setEnabled(true);
+                if (generation != axxtLoginGeneration || isFinishing() || isDestroyed()) return;
+                if (result.needsMfa() && challenge == null) {
+                    showSmsDialog(false, () -> {
+                        String verification = pendingSmsCode;
+                        pendingSmsCode = "";
+                        beginAxxtSessionLogin(credentials, result.pending, verification);
+                    }, this::finishLongSessionAttempt);
+                    return;
+                }
+                String message;
                 if (result.success()) {
                     try {
                         AxxtSession.saveToken(this, store, result.token);
-                        status.setText("长期会话有效，各项更新可复用统一登录");
-                        button.setText("刷新会话");
-                        Toast.makeText(this, "长期会话已建立", Toast.LENGTH_SHORT).show();
+                        message = "长期会话已建立";
                     } catch (Exception error) {
-                        status.setText("长期会话保存失败，请重试");
-                        Toast.makeText(this, "长期会话保存失败", Toast.LENGTH_LONG).show();
+                        message = "长期会话保存失败，请重试";
                     }
-                    return;
+                } else {
+                    message = result.error.isEmpty() ? "长期会话验证失败" : result.error;
                 }
-                if (result.needsMfa()) {
-                    pendingAxxtLogin = result.pending;
-                    status.setText("已发送短信验证码");
-                    showSmsDialog(false, () -> finishAxxtSessionLogin(status, button));
-                    return;
-                }
-                status.setText("建立失败：" + result.error);
-                Toast.makeText(this, result.error, Toast.LENGTH_LONG).show();
+                finishLongSessionAttempt();
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show();
             });
         }, "AoxiangAxxtLogin").start();
     }
 
-    private void finishAxxtSessionLogin(TextView status, Button button) {
-        String[] credentials = readCredentials();
-        String code = pendingSmsCode;
-        AxxtSession.LoginStart pending = pendingAxxtLogin;
-        pendingAxxtLogin = null;
-        pendingSmsCode = "";
-        axxtLoginRunning = true;
-        final int generation = ++axxtLoginGeneration;
-        button.setEnabled(false);
-        status.setText("正在验证短信…");
-        new Thread(() -> {
-            AxxtSession.LoginResult result = AxxtSession.finishPasswordLogin(
-                    credentials[0], credentials[1], pending, code);
-            runOnUiThread(() -> {
-                if (generation != axxtLoginGeneration) return;
-                axxtLoginRunning = false;
-                button.setEnabled(true);
-                if (result.success()) {
-                    try {
-                        AxxtSession.saveToken(this, store, result.token);
-                        status.setText("长期会话有效，各项更新可复用统一登录");
-                        button.setText("刷新会话");
-                        Toast.makeText(this, "长期会话已建立", Toast.LENGTH_SHORT).show();
-                    } catch (Exception error) {
-                        status.setText("长期会话保存失败，请重试");
-                    }
-                } else {
-                    status.setText("建立失败：" + result.error);
-                    Toast.makeText(this, result.error, Toast.LENGTH_LONG).show();
-                }
-            });
-        }, "AoxiangAxxtMfa").start();
+    private void finishLongSessionAttempt() {
+        axxtLoginGeneration++;
+        axxtLoginRunning = false;
+        if (campusShell != null) campusShell.setLongSessionBusy(false);
+        refreshAccountPageIfVisible();
+        if (activityVisible) scheduleAllAutomaticUpdates(30_000L);
+        syncBackgroundService();
     }
 
     private void switchAccount() {
@@ -6166,7 +6161,8 @@ public class MainActivity extends Activity {
         right.addView(pointLabel, new LinearLayout.LayoutParams(-1, dp(16)));
         TextView point = label(grade.pointText(), 22, primaryColor());
         point.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        point.setSingleLine(true);
+        point.setMaxLines(1);
+        point.setAutoSizeTextTypeUniformWithConfiguration(12, 22, 1, TypedValue.COMPLEX_UNIT_SP);
         point.setGravity(Gravity.CENTER);
         right.addView(point, new LinearLayout.LayoutParams(-1, dp(29)));
         TextView score = label("分数 " + grade.scoreText(), 10, mutedColor());
@@ -6894,19 +6890,11 @@ public class MainActivity extends Activity {
     }
 
     private String weightedScore() {
-        double[] credits = new double[grades.size()];
-        double[] values = new double[grades.size()];
-        for (int i = 0; i < grades.size(); i++) {
-            GradeRecord grade = grades.get(i);
-            credits[i] = grade.credits;
-            values[i] = grade.score == null ? Double.NaN : grade.score;
-        }
-        double result = GradeMath.weightedAverage(credits, values);
-        return Double.isNaN(result) ? "--" : scoreDf.format(result);
+        return GradeMath.weightedScoreText(grades);
     }
 
     private String portraitGpaText() {
-        return Double.isNaN(portraitGpa) ? "--" : pointDf.format(portraitGpa);
+        return GradeMath.gpaText(portraitGpa, grades);
     }
 
     private String gradeSignature(List<GradeRecord> values) {
@@ -7196,11 +7184,6 @@ public class MainActivity extends Activity {
         return PortalSessionPolicy.isAvailable(store.getBoolean("credentials_verified", true),
                 store.getBoolean("web_session_verified", false),
                 !credentials[0].isEmpty() && !credentials[1].isEmpty());
-    }
-
-    private boolean hasSavedCredentials() {
-        String[] credentials = readCredentials();
-        return !credentials[0].isEmpty() && !credentials[1].isEmpty();
     }
 
     private void bringAppToFront() {
