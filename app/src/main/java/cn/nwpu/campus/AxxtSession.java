@@ -77,14 +77,12 @@ final class AxxtSession {
     static final class LoginStart {
         final String state;
         final String gid;
-        final String securePhone;
-        final boolean needMfa;
+        final String phoneHint;
 
-        LoginStart(String state, String gid, String securePhone, boolean needMfa) {
+        LoginStart(String state, String gid, String securePhone) {
             this.state = state;
             this.gid = gid;
-            this.securePhone = securePhone;
-            this.needMfa = needMfa;
+            this.phoneHint = LongSessionVerification.phoneHint(securePhone);
         }
     }
 
@@ -103,8 +101,8 @@ final class AxxtSession {
             return new LoginResult(value, null, "");
         }
 
-        static LoginResult pending(LoginStart value) {
-            return new LoginResult("", value, "");
+        static LoginResult pending(LoginStart value, String error) {
+            return new LoginResult("", value, error);
         }
 
         static LoginResult error(String message) {
@@ -145,21 +143,24 @@ final class AxxtSession {
                     + "&deviceId=" + enc(DEVICE_ID) + "&password=" + enc(password),
                     "POST", null, null);
             JSONObject data = response.optJSONObject("data");
-            String state = data == null ? "" : data.optString("state", "");
-            if (state.isEmpty()) return LoginResult.error(responseMessage(response, "账号或密码错误"));
-            boolean need = data.optBoolean("need", false);
+            String state = LongSessionVerification.field(data, "state");
+            if (state.isEmpty()) return LoginResult.error(LongSessionVerification.error(response, "请检查统一认证账号和密码"));
+            Boolean need = LongSessionVerification.required(data);
+            if (need == null) return LoginResult.error("无法确认校方验证方式，请稍后重试");
             if (!need) return LoginResult.token(passwordLogin(username, password, state));
             JSONObject init = requestJson(AUTH + "/mfa/initByType/securephone?state=" + enc(state),
                     "GET", null, null);
             JSONObject initData = init.optJSONObject("data");
-            String gid = initData == null ? "" : initData.optString("gid", "");
-            if (gid.isEmpty()) return LoginResult.error(responseMessage(init, "无法初始化短信验证"));
-            requestJson(ATTEST + "/api/guard/securephone/send", "POST",
+            String gid = LongSessionVerification.field(initData, "gid");
+            if (gid.isEmpty()) return LoginResult.error(LongSessionVerification.error(init, "无法初始化短信验证"));
+            JSONObject sent = requestJson(ATTEST + "/api/guard/securephone/send", "POST",
                     "application/json; charset=utf-8", new JSONObject().put("gid", gid).toString());
-            return LoginResult.pending(new LoginStart(state, gid,
-                    initData.optString("securePhone", ""), true));
+            if (!LongSessionVerification.sent(sent)) {
+                return LoginResult.error(LongSessionVerification.error(sent, "校方未确认短信发送，请稍后重试"));
+            }
+            return LoginResult.pending(new LoginStart(state, gid, initData.optString("securePhone", "")), "");
         } catch (Exception error) {
-            return LoginResult.error(errorMessage(error));
+            return LoginResult.error(loginError(error));
         }
     }
 
@@ -172,13 +173,18 @@ final class AxxtSession {
             JSONObject valid = requestJson(ATTEST + "/api/guard/securephone/valid", "POST",
                     "application/json; charset=utf-8",
                     new JSONObject().put("code", code).put("gid", pending.gid).toString());
-            JSONObject validData = valid.optJSONObject("data");
-            if (validData == null || !"ok".equalsIgnoreCase(validData.optString("result", ""))) {
-                return LoginResult.error(responseMessage(valid, "验证码错误或已失效"));
+            switch (LongSessionVerification.outcome(valid)) {
+                case VERIFIED:
+                    return LoginResult.token(passwordLogin(username, password, pending.state));
+                case WRONG_CODE:
+                    return LoginResult.pending(pending, "验证码错误，请重新输入");
+                case EXPIRED:
+                    return LoginResult.error("验证已失效，请重新开始");
+                default:
+                    return LoginResult.error(LongSessionVerification.error(valid, "短信验证失败，请重新开始"));
             }
-            return LoginResult.token(passwordLogin(username, password, pending.state));
         } catch (Exception error) {
-            return LoginResult.error(errorMessage(error));
+            return LoginResult.error(loginError(error));
         }
     }
 
@@ -562,9 +568,23 @@ final class AxxtSession {
                 + enc(DEVICE_ID) + "&osType=android&clientId=" + enc(CLIENT_ID)
                 + "&mfaState=" + enc(state), "POST", "application/json", null);
         JSONObject data = response.optJSONObject("data");
-        String token = data == null ? "" : firstNonEmpty(data.optString("idToken"), data.optString("userToken"));
-        if (token.isEmpty()) throw new IllegalStateException(responseMessage(response, "长期课表登录失败"));
+        String token = firstNonEmpty(LongSessionVerification.field(data, "idToken"),
+                LongSessionVerification.field(data, "userToken"));
+        if (tokenExpiry(token) <= System.currentTimeMillis() / 1000L + 60L) {
+            throw new LoginFailure(LongSessionVerification.error(response, "未获取到有效的长期会话"));
+        }
         return token;
+    }
+
+    private static class LoginFailure extends Exception {
+        LoginFailure(String message) { super(message); }
+    }
+
+    // Transport exceptions can contain request URLs. Never surface them in the login UI.
+    static String loginError(Exception error) {
+        if (error instanceof LoginFailure) return error.getMessage();
+        if (error instanceof java.net.SocketTimeoutException) return "验证超时，请稍后重试";
+        return "无法连接校方认证服务，请稍后重试";
     }
 
     private static JSONObject requestJson(String url, String method, String contentType,
@@ -574,6 +594,7 @@ final class AxxtSession {
 
     private static JSONObject requestJson(String url, String method, String contentType,
                                           String body, String token) throws Exception {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setRequestMethod(method);
         connection.setConnectTimeout(TIMEOUT_MS);
@@ -594,6 +615,9 @@ final class AxxtSession {
             InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
             String text = readAll(stream);
             if (status < 200 || status >= 300) {
+                if (url.startsWith(AUTH + "/") || url.startsWith(ATTEST + "/")) {
+                    throw new LoginFailure(status == 429 ? "操作频繁，请稍后再试" : "校方认证请求失败（" + status + "）");
+                }
                 throw new IllegalStateException("HTTP " + status + " " + text);
             }
             try { return new JSONObject(text); }

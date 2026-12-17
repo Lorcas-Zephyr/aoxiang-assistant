@@ -7,7 +7,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android { namespace "cn.nwpu.campus"; compileSdk 35
-    defaultConfig { applicationId "cn.nwpu.campus"; minSdk 26; targetSdk 35; versionCode 303; versionName "3.0.3" }
+    defaultConfig { applicationId "cn.nwpu.campus"; minSdk 26; targetSdk 35; versionCode 304; versionName "3.0.4" }
 
     signingConfigs {
         release {

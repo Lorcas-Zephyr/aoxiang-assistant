@@ -1,6 +1,7 @@
 package cn.nwpu.campus;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 
 import org.junit.Test;
 
@@ -37,14 +38,20 @@ public class GradeRecordTest {
         assertEquals(2, result.size());
     }
 
-    @Test public void formatsCoursePointToThreeDecimals() {
-        GradeRecord record = new GradeRecord("课程", 2.0, 3.71234, 91.0, "课程", "");
-        assertEquals("3.712", record.pointText());
+    @Test public void formatsCoursePointToOneDecimalWithoutRoundingStoredPoints() {
+        GradeRecord record = grade("课程", 91.0, 3.76);
+        assertEquals("3.8", record.pointText());
+        assertEquals("3.7", grade("课程", 91.0, 3.65).pointText());
+        assertEquals("4.0", grade("课程", 91.0, 4.0).pointText());
+        assertEquals("0.0", grade("课程", 50.0, 0.0).pointText());
+        assertEquals("3.760", GradeMath.gpaText(Double.NaN, Arrays.asList(record)));
+        assertNotEquals(record.diffSignature(), grade("课程", 91.0, 3.8).diffSignature());
     }
 
     @Test public void formatsMissingCoursePointAsPlaceholder() {
         GradeRecord record = new GradeRecord("课程", 2.0, null, 91.0, "课程", "");
         assertEquals("--", record.pointText());
+        assertEquals("--", grade("课程", 91.0, Double.NaN).pointText());
     }
 
     private static GradeRecord grade(String course, Double score, Double point) {
