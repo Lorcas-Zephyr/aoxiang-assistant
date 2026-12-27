@@ -13,3 +13,5 @@
 *.iml
 /uniapp/node_modules/
 /uniapp/dist/
+/mochi-compose/.gradle/
+/mochi-compose/**/build/

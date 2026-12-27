@@ -1,0 +1,26 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+*.jks
+*.keystore
+.kotlin/
+artifacts/
+hs_err_pid*.log
+
+# 还没公开的部分：键盘、独立输入法和它们的 Rust 引擎，宣传片素材，示例里的键盘演示（只在本地）
+/mochi-keyboard/
+/mochi-ime/
+/mochi-scan/
+/mochi-vocal/
+/rust/
+/promo/
+/example/src/keyboard/
+/docs/components/keyboard.md
+/docs/zh_CN/components/keyboard.md
+*.zip
+/native-win/.cache/
+__pycache__/

@@ -1,0 +1,39 @@
+public final class ui/feice/mochi/navigation/typed/MochiTypedNavHostKt {
+	public static final fun MochiTypedNavHost (Lui/feice/mochi/navigation/typed/MochiTypedNavigator;Landroidx/compose/ui/Modifier;Lui/feice/mochi/navigation/MochiNavSpec;Lui/feice/mochi/navigation/MochiScreenCorners;ZZLui/feice/mochi/navigation/MochiPageTransition;FLkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class ui/feice/mochi/navigation/typed/MochiTypedNavigator {
+	public static final field $stable I
+	public fun <init> (Lui/feice/mochi/navigation/MochiNavigator;)V
+	public final fun decodeRoute (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun getBackStack ()Ljava/util/List;
+	public final fun getCanPop ()Z
+	public final fun getCurrent ()Ljava/lang/Object;
+	public final fun getDurationScale ()F
+	public final fun getMochiNavigator ()Lui/feice/mochi/navigation/MochiNavigator;
+	public final fun isTransitioning ()Z
+	public final fun pop ()Z
+	public final fun popTo (I)Z
+	public final fun setDurationScale (F)V
+}
+
+public final class ui/feice/mochi/navigation/typed/MochiTypedRegistration {
+	public static final field $stable I
+	public fun <init> (Lkotlinx/serialization/KSerializer;Lui/feice/mochi/navigation/MochiPageTransition;Lkotlin/jvm/functions/Function3;)V
+	public final fun getContent ()Lkotlin/jvm/functions/Function3;
+	public final fun getSerialName ()Ljava/lang/String;
+	public final fun getSerializer ()Lkotlinx/serialization/KSerializer;
+	public final fun getTransition ()Lui/feice/mochi/navigation/MochiPageTransition;
+}
+
+public final class ui/feice/mochi/navigation/typed/MochiTypedRouteKt {
+	public static final fun encodeMochiTypedRoute (Lkotlinx/serialization/KSerializer;Ljava/lang/Object;)Ljava/lang/String;
+	public static final fun getMochiTypedJson ()Lkotlinx/serialization/json/Json;
+}
+
+public final class ui/feice/mochi/navigation/typed/MochiTypedScope {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun getRegistrations ()Ljava/util/ArrayList;
+}
+

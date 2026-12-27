@@ -44,34 +44,17 @@ final class BusNotifications {
                     }
                 }
             }
-            if (departureEnabled) notifyDeparture(context, store, reservation, now);
         }
+        if (departureEnabled) CampusReminderScheduler.syncAndSchedule(context);
     }
 
     static int notifyDueDepartures(Context context, SharedPreferences store,
                                    BusModels.Snapshot snapshot, long now) {
-        if (snapshot == null || !store.getBoolean("bus_departure_reminder_enabled", true)) {
+        if (context == null || snapshot == null
+                || !store.getBoolean("bus_departure_reminder_enabled", true)) {
             return 0;
         }
-        int sent = 0;
-        for (BusModels.Reservation reservation : snapshot.reservations) {
-            if (notifyDeparture(context, store, reservation, now)) sent++;
-        }
-        return sent;
-    }
-
-    private static boolean notifyDeparture(Context context, SharedPreferences store,
-                                           BusModels.Reservation reservation, long now) {
-        if (reservation == null || reservation.rejected()
-                || !BusReminderPolicy.shouldRemindDeparture(reservation.departureAt(), now)) {
-            return false;
-        }
-        String key = BusReminderPolicy.departureKey(reservation);
-        if (BusStorage.isReminded(store, key)) return false;
-        if (!post(context, key, "校车发车提醒",
-                BusReminderPolicy.departureText(reservation, now))) return false;
-        BusStorage.markReminded(store, key);
-        return true;
+        return CampusReminderScheduler.syncAndSchedule(context);
     }
 
     private static boolean post(Context context, String key, String title, String text) {
@@ -82,13 +65,13 @@ final class BusNotifications {
         if (manager == null) return false;
         ensureChannel(context);
         int id = 2000 + ((key == null ? 0 : key.hashCode()) & 0x3ff);
-        Intent intent = new Intent(context, MainActivity.class).putExtra("start_tab", 0);
+        Intent intent = new Intent(context, MainActivity.class).putExtra("start_tab", 6);
         PendingIntent pending = PendingIntent.getActivity(context, id, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(context, CHANNEL_ID)
                 : new Notification.Builder(context);
-        builder.setSmallIcon(R.drawable.ic_launcher)
+        builder.setSmallIcon(R.drawable.ic_bus)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))

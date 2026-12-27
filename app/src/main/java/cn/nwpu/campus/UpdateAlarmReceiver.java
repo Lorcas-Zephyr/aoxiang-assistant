@@ -14,6 +14,7 @@ public class UpdateAlarmReceiver extends BroadcastReceiver {
                     "campus_private", Context.MODE_PRIVATE);
             BusNotifications.notifyDueDepartures(
                     context, store, BusStorage.load(store), System.currentTimeMillis());
+            CampusReminderScheduler.syncAndSchedule(context);
             BackgroundSyncScheduler.schedule(context);
             return;
         }

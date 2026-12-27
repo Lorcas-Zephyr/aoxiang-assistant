@@ -1,0 +1,11 @@
+public final class ui/feice/mochi/navigation3/MochiNav3DisplayKt {
+	public static final fun MochiNav3Display (Ljava/util/List;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/util/List;Lui/feice/mochi/navigation/MochiPageTransition;Lui/feice/mochi/navigation/MochiNavSpec;Lui/feice/mochi/navigation/MochiScreenCorners;ZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class ui/feice/mochi/navigation3/MochiNav3Metadata {
+	public static final field $stable I
+	public static final field INSTANCE Lui/feice/mochi/navigation3/MochiNav3Metadata;
+	public final fun source (Ljava/lang/String;)Ljava/util/Map;
+	public final fun transition (Lui/feice/mochi/navigation/MochiPageTransition;)Ljava/util/Map;
+}
+

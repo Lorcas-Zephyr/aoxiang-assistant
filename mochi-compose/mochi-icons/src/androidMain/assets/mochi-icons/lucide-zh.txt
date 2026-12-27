@@ -1,0 +1,2171 @@
+# 中文搜索关键词（Lucide）
+a-arrow-down	字母A 箭头 向下 下
+a-arrow-up	字母A 箭头 向上 上
+a-large-small	字号 大小写 文字排版 字母A 大字号 大 小
+activity	心率 脉搏 活跃 波形
+ad	广告 音频 声音 文本 文字
+air-vent	空气 空调 出风口 通风
+airplay	投屏 隔空播放 广播 显示器 桌面
+alarm-clock	闹钟 定时 提醒 警报 时钟 时间
+alarm-clock-check	闹钟 警报 时钟 时间 勾选 对勾 完成
+alarm-clock-minus	闹钟 警报 时钟 时间 减号 移除 减少
+alarm-clock-off	闹钟 警报 时钟 时间 关闭 禁用
+alarm-clock-plus	闹钟 警报 时钟 时间 加号 添加 新建
+alarm-smoke	闹钟 警报 烟雾
+align-center-horizontal	对齐 居中 中心 水平 横向
+align-center-vertical	对齐 居中 中心 垂直 纵向
+align-end-horizontal	对齐 末尾 终点 右对齐 水平 横向
+align-end-vertical	对齐 末尾 终点 右对齐 垂直 纵向
+align-horizontal-distribute-center	对齐 水平 横向 等距分布 居中 中心
+align-horizontal-distribute-end	对齐 水平 横向 等距分布 末尾 终点 右对齐
+align-horizontal-distribute-start	对齐 水平 横向 等距分布 开始 起点
+align-horizontal-justify-center	对齐 水平 横向 两端对齐 居中 中心
+align-horizontal-justify-end	对齐 水平 横向 两端对齐 末尾 终点 右对齐
+align-horizontal-justify-start	对齐 水平 横向 两端对齐 开始 起点
+align-horizontal-space-around	对齐 水平 横向 空格 空间 周围 环绕
+align-horizontal-space-between	对齐 水平 横向 空格 空间 中间 间距
+align-start-horizontal	对齐 开始 起点 水平 横向
+align-start-vertical	对齐 开始 起点 垂直 纵向
+align-vertical-distribute-center	对齐 垂直 纵向 等距分布 居中 中心
+align-vertical-distribute-end	对齐 垂直 纵向 等距分布 末尾 终点 右对齐
+align-vertical-distribute-start	对齐 垂直 纵向 等距分布 开始 起点
+align-vertical-justify-center	对齐 垂直 纵向 两端对齐 居中 中心
+align-vertical-justify-end	对齐 垂直 纵向 两端对齐 末尾 终点 右对齐
+align-vertical-justify-start	对齐 垂直 纵向 两端对齐 开始 起点
+align-vertical-space-around	对齐 垂直 纵向 空格 空间 周围 环绕
+align-vertical-space-between	对齐 垂直 纵向 空格 空间 中间 间距
+ambulance	救护车 第一 首个 医疗 医学
+ampersand	和号 与 代码 编程 拐角 连接
+ampersands	和号 与 代码 编程
+amphora	陶罐 古董 红酒 酒杯
+anchor	船锚 锚点 轮船 航运
+angle	角度 拐角 折角 尺寸 圆规 制图
+antenna	天线 信号 数据线 线缆 听筒 接收器
+anvil	铁砧 摇滚 金属手势 重量 砝码
+aperture	光圈 镜头 相机 拍照
+app-window	应用 窗口
+app-window-mac	应用 窗口 苹果窗口
+app-window-mac-minus	应用 窗口 苹果窗口 减号 移除 减少
+app-window-mac-plus	应用 窗口 苹果窗口 加号 添加 新建
+app-window-mac-x	应用 窗口 苹果窗口 关闭 叉号 取消
+app-window-minus	应用 窗口 减号 移除 减少
+app-window-plus	应用 窗口 加号 添加 新建
+app-window-x	应用 窗口 关闭 叉号 取消
+apple	苹果 水果 食物 果岭 高尔夫
+archive	归档 存档 备份 方框 盒子
+archive-arrow-down	归档 存档 箭头 向下 下
+archive-arrow-up	归档 存档 箭头 向上 上
+archive-x	归档 存档 关闭 叉号 取消
+armchair	扶手椅 沙发 家居
+armenian-dram	亚美尼亚货币 德拉姆货币 钞票 现金 钱
+arrow-big-down	箭头 大 向下 下
+arrow-big-down-dash	箭头 大 向下 下 虚线 短横
+arrow-big-left	箭头 大 左 向左
+arrow-big-left-dash	箭头 大 左 向左 虚线 短横
+arrow-big-right	箭头 大 右 向右
+arrow-big-right-dash	箭头 大 右 向右 虚线 短横
+arrow-big-up	箭头 大 向上 上
+arrow-big-up-dash	箭头 大 向上 上 虚线 短横
+arrow-down	箭头 向下 下
+arrow-down-0-1	箭头 向下 下 0 1
+arrow-down-1-0	箭头 向下 下 1 0
+arrow-down-a-z	箭头 向下 下 字母A 字母Z
+arrow-down-from-line	箭头 向下 下 起始 线条 折线
+arrow-down-left	箭头 向下 下 左 向左
+arrow-down-narrow-wide	箭头 向下 下 窄 宽
+arrow-down-right	箭头 向下 下 右 向右
+arrow-down-to-dot	箭头 向下 下 至 到 圆点 未读 标记
+arrow-down-to-line	箭头 向下 下 至 到 线条 折线
+arrow-down-up	箭头 向下 下 向上 上
+arrow-down-wide-narrow	箭头 向下 下 宽 窄
+arrow-down-z-a	箭头 向下 下 字母Z 字母A
+arrow-left	箭头 左 向左
+arrow-left-from-line	箭头 左 向左 起始 线条 折线
+arrow-left-right	左右交换 切换 双向 箭头 左 向左 右 向右
+arrow-left-to-line	箭头 左 向左 至 到 线条 折线
+arrow-right	箭头 右 向右
+arrow-right-from-line	箭头 右 向右 起始 线条 折线
+arrow-right-left	箭头 右 向右 左 向左
+arrow-right-to-line	箭头 右 向右 至 到 线条 折线
+arrow-up	箭头 向上 上
+arrow-up-0-1	箭头 向上 上 0 1
+arrow-up-1-0	箭头 向上 上 1 0
+arrow-up-a-z	箭头 向上 上 字母A 字母Z
+arrow-up-down	上下交换 排序 双向 箭头 向上 上 向下 下
+arrow-up-from-dot	箭头 向上 上 起始 圆点 未读 标记
+arrow-up-from-line	箭头 向上 上 起始 线条 折线
+arrow-up-left	箭头 向上 上 左 向左
+arrow-up-narrow-wide	箭头 向上 上 窄 宽
+arrow-up-right	箭头 向上 上 右 向右
+arrow-up-to-line	箭头 向上 上 至 到 线条 折线
+arrow-up-wide-narrow	箭头 向上 上 宽 窄
+arrow-up-z-a	箭头 向上 上 字母Z 字母A
+arrows-from-axis-dashed-horizontal	箭头 起始 轴线 虚线 草稿 水平 横向
+arrows-from-axis-dashed-vertical	箭头 起始 轴线 虚线 草稿 垂直 纵向
+arrows-from-axis-horizontal	箭头 起始 轴线 水平 横向
+arrows-from-axis-vertical	箭头 起始 轴线 垂直 纵向
+arrows-to-axis-dashed-horizontal	箭头 至 到 轴线 虚线 草稿 水平 横向
+arrows-to-axis-dashed-vertical	箭头 至 到 轴线 虚线 草稿 垂直 纵向
+arrows-to-axis-horizontal	箭头 至 到 轴线 水平 横向
+arrows-to-axis-vertical	箭头 至 到 轴线 垂直 纵向
+arrows-up-from-line	箭头 向上 上 起始 线条 折线
+asterisk	星号 必填 提醒 警告 代码 编程
+asterism	星群 星号 必填 社交 符号
+astroid	星形线 人工智能 AI 曲线 贝尔曲线
+at-sign	艾特 提及 邮箱 符号 标志
+atom	原子 科学
+audio-lines	音频 声音 线条 音频波
+audio-lines-off	音频 声音 线条 音频波 关闭 禁用
+audio-lines-x	音频 声音 线条 音频波 关闭 叉号 取消
+audio-waveform	音频 声音 波形
+avocado	牛油果 烹饪 锅 果岭 高尔夫
+award	奖章 荣誉 徽章 认证
+axe	斧头
+axis-3d	轴线 三维 立体 3D
+azerbaijani-manat	阿塞拜疆货币 马纳特货币 钞票 现金 钱
+baby	婴儿 宝宝
+backpack	双肩包 书包 购物袋 包 徒步 登山
+bacon	培根 烤肉 烹饪 锅 餐盘 卫星锅
+badge	徽章 认证 角标
+badge-cent	徽章 认证 角标 美分 硬币
+badge-check	徽章 认证 角标 勾选 对勾 完成
+badge-dollar-sign	徽章 认证 角标 美元 金钱 符号 标志
+badge-euro	徽章 认证 角标 欧元 货币
+badge-exclamation-point	徽章 认证 角标 感叹号 警告 注意 点
+badge-indian-rupee	徽章 认证 角标 印度卢比 卢比货币
+badge-info	徽章 认证 角标 信息 说明 详情
+badge-japanese-yen	徽章 认证 角标 日元 人民币 货币
+badge-minus	徽章 认证 角标 减号 移除 减少
+badge-percent	徽章 认证 角标 百分比 折扣
+badge-plus	徽章 认证 角标 加号 添加 新建
+badge-pound-sterling	徽章 认证 角标 英镑 货币
+badge-question-mark	徽章 认证 角标 疑问 问号 帮助 标记 符号
+badge-russian-ruble	徽章 认证 角标 俄罗斯卢布 卢布货币
+badge-swiss-franc	徽章 认证 角标 瑞士法郎
+badge-turkish-lira	徽章 认证 角标 土耳其里拉 里拉货币
+badge-x	徽章 认证 角标 关闭 叉号 取消
+baggage-claim	行李 认领 行李提取
+balcony	阳台 大楼 建筑 首页 主页
+ball-wave	球 波浪 挥手
+balloon	气球 派对 庆祝
+ban	禁止 屏蔽 圆形 圆圈 无
+banana	香蕉 食物
+bandage	创可贴 绷带 第一 首个 医疗 医学
+bangladeshi-taka	孟加拉货币 塔卡货币 钞票 现金 钱
+banknote	钞票 现金 纸币
+banknote-arrow-down	钞票 现金 纸币 箭头 向下 下
+banknote-arrow-up	钞票 现金 纸币 箭头 向上 上
+banknote-check	钞票 现金 纸币 勾选 对勾 完成
+banknote-x	钞票 现金 纸币 关闭 叉号 取消
+barcode	条形码 购物车 扫描 扫码
+barrel	木桶 啤酒 鼓 打击乐 红酒 酒杯
+baseball	棒球 钻石 菱形 首页 主页
+baseline	基线 字体颜色 颜色 文本 文字
+basketball	篮球 弹跳
+bath	浴缸 洗澡 淋浴 花洒
+battery	电池 电量 电源 开关
+battery-charging	电池 电量 充电
+battery-exclamation-point	电池 电量 感叹号 警告 注意 点
+battery-full	电池 电量 满 全
+battery-low	电池 电量 低
+battery-medium	电池 电量 中等
+battery-plus	电池 电量 加号 添加 新建
+beach-ball	沙滩 海滩 球
+beaker	烧杯 实验 奖杯 杯子 测试
+bean	豆子 咖啡豆 食物
+bean-off	豆子 咖啡豆 关闭 禁用
+bed	床 睡眠 酒店 住宿
+bed-double	床 睡眠 双人 双倍
+bed-single	床 睡眠 单人 单个
+beef	牛肉 牛排 餐盘 卫星锅 食物
+beef-off	牛肉 牛排 关闭 禁用
+beer	啤酒 柱 横条
+beer-off	啤酒 关闭 禁用
+belarusian-ruble	白俄罗斯货币 卢布货币 钞票 现金 钱
+bell	铃铛 通知 提醒
+bell-check	铃铛 通知 提醒 勾选 对勾 完成
+bell-dot	铃铛 通知 提醒 圆点 未读 标记
+bell-electric	铃铛 通知 提醒 电铃 电力
+bell-minus	铃铛 通知 提醒 减号 移除 减少
+bell-off	免打扰 静音通知 关闭通知 铃铛 通知 提醒 关闭 禁用
+bell-plus	铃铛 通知 提醒 加号 添加 新建
+bell-ring	铃铛 通知 提醒 响铃 圆环
+between-horizontal-end	中间 间距 水平 横向 末尾 终点 右对齐
+between-horizontal-start	中间 间距 水平 横向 开始 起点
+between-vertical-end	中间 间距 垂直 纵向 末尾 终点 右对齐
+between-vertical-start	中间 间距 垂直 纵向 开始 起点
+biceps-flexed	肌肉 力量 秀肌肉
+binary	二进制 数据 代码 编程 电脑 主机
+binoculars	望远镜 眼镜 搜索 查找
+biohazard	生物危害
+bird	小鸟 飞鸟
+birdhouse	鸟屋 小鸟 飞鸟 首页 主页
+bitcoin	比特币 加密货币 钞票 现金 钱
+blend	混合 滤镜 透明度
+blender	搅拌机 厨师帽 烹饪 容器 集装箱
+blinds	百叶窗 首页 主页 滚筒刷 粉刷
+blocks	积木 模块 组件
+bluetooth	蓝牙
+bluetooth-connected	蓝牙 已连接
+bluetooth-off	蓝牙 关闭 禁用
+bluetooth-searching	蓝牙 搜索中
+bolt	螺母 螺栓 设置
+bomb	炸弹 崩溃 车祸
+bone	骨头 小狗 宠物 骷髅 危险
+bone-fracture	骨头 骨折 断开 损坏
+book	书 阅读 高 信息 资料库 图书馆
+book-a	书 阅读 字母A
+book-audio	书 阅读 音频 声音
+book-bookmark	书 阅读 书签 收藏
+book-check	书 阅读 勾选 对勾 完成
+book-copy	书 阅读 复制 拷贝
+book-dashed	书 阅读 虚线 草稿
+book-down	书 阅读 向下 下
+book-exclamation-point	书 阅读 感叹号 警告 注意 点
+book-headphones	书 阅读 耳机 音乐
+book-heart	书 阅读 心 喜欢 收藏 爱心
+book-image	书 阅读 图片 照片
+book-key	书 阅读 钥匙 密钥 密码
+book-lock	书 阅读 锁 锁定 加密 隐私
+book-minus	书 阅读 减号 移除 减少
+book-open	书 阅读 打开 展开
+book-open-check	书 阅读 打开 展开 勾选 对勾 完成
+book-open-text	阅读器 电子书 正文 书 阅读 打开 展开 文本 文字
+book-plus	书 阅读 加号 添加 新建
+book-search	书 阅读 搜索 查找 放大镜
+book-text	书 阅读 文本 文字 正文
+book-type	书 阅读 字体 文字 排版
+book-up	书 阅读 向上 上
+book-up-2	书 阅读 向上 上 2
+book-user	书 阅读 用户 个人 账号 头像
+book-x	书 阅读 关闭 叉号 取消
+bookmark	书签 收藏 文件 文档 标记 符号
+bookmark-check	书签 收藏 勾选 对勾 完成
+bookmark-minus	书签 收藏 减号 移除 减少
+bookmark-off	书签 收藏 关闭 禁用
+bookmark-plus	书签 收藏 加号 添加 新建
+bookmark-x	书签 收藏 关闭 叉号 取消
+boom-box	音响 方框 盒子
+bot	机器人 智能体 AI
+bot-check	机器人 智能体 AI 勾选 对勾 完成
+bot-message-square	机器人 智能体 AI 消息 聊天 评论 方形 正方形 停止
+bot-minus	机器人 智能体 AI 减号 移除 减少
+bot-off	机器人 智能体 AI 关闭 禁用
+bot-plus	机器人 智能体 AI 加号 添加 新建
+bot-x	机器人 智能体 AI 关闭 叉号 取消
+bottle-wine	瓶子 红酒 酒杯
+bow-arrow	蝴蝶结 弓箭 箭头
+bowl-chopsticks	碗 餐碗 筷子 中餐
+bowling	保龄球 球 图钉 置顶
+box	方框 盒子 容器 集装箱 立方体
+box-dashed	方框 盒子 虚线 草稿
+boxes	盒子 多个 分组 群组
+boxes-linked	盒子 多个 已连接
+boxing-glove	拳击 手套 拳头 力量 手 手势
+braces	花括号 JSON 代码
+braces-sigma	花括号 JSON 代码 求和 统计 数学
+brackets	方括号 数组 代码 编程 列表 清单
+brain	大脑 思考 智能
+brain-circuit	大脑 思考 智能 电路 芯片
+brain-cog	大脑 思考 智能 齿轮 设置
+brain-off	大脑 思考 智能 关闭 禁用
+brick-wall	砖墙 防火墙 墙壁
+brick-wall-fire	砖墙 防火墙 墙壁 消防 火焰
+brick-wall-shield	砖墙 防火墙 墙壁 盾牌 安全 防护
+bridge	桥梁 十字 医疗 地标 银行
+briefcase	公文包 工作 购物袋 包 行李
+briefcase-business	公文包 工作 商务 公司
+briefcase-conveyor-belt	公文包 工作 传送带 皮带
+briefcase-medical	急救箱 医药箱 医疗 公文包 工作 医学
+briefcase-plus	公文包 工作 加号 添加 新建
+bring-to-front	置顶 上移 至 到 正面
+broccoli	西兰花 食物 果岭 高尔夫 绿叶 蔬菜
+broom	扫帚 清理 画笔 刷子 清洁 打扫
+broom-sparkles	扫帚 清理 闪光 星星 特效 AI
+brush	画笔 刷子 颜色 油漆 涂色
+brush-cleaning	画笔 刷子 清洁 打扫
+bubbles	气泡 泡沫 浴缸 洗澡 清洁 打扫
+bug	虫子 调试 缺陷
+bug-off	虫子 调试 缺陷 关闭 禁用
+bug-play	虫子 调试 缺陷 播放 开始
+building	大楼 建筑 公司
+building-complex	大楼 建筑 公司 综合楼 园区
+building-complex-plus	大楼 建筑 公司 综合楼 园区 加号 添加 新建
+bus	公交 巴士 道路 公路
+bus-front	公交 巴士 正面 置顶
+cable	数据线 线缆 连接
+cable-car	数据线 线缆 连接 汽车
+cake	蛋糕 生日 甜点 布丁 派对 庆祝
+cake-slice	蛋糕 生日 切片 披萨块
+calculator	计算器 洗衣机 机器
+calendar	日历 日程
+calendar-1	日历 日程 1
+calendar-arrow-down	日历 日程 箭头 向下 下
+calendar-arrow-left	日历 日程 箭头 左 向左
+calendar-arrow-right	日历 日程 箭头 右 向右
+calendar-arrow-up	日历 日程 箭头 向上 上
+calendar-check	日历 日程 勾选 对勾 完成
+calendar-check-2	日历 日程 勾选 对勾 完成 2
+calendar-chevrons-left	日历 日程 双箭头 左 向左
+calendar-chevrons-right	日历 日程 双箭头 右 向右
+calendar-clock	日历 日程 时钟 时间
+calendar-cog	日历 日程 齿轮 设置
+calendar-days	日历 日程 多日
+calendar-fold	日历 日程 折叠 收起
+calendar-heart	日历 日程 心 喜欢 收藏 爱心
+calendar-minus	日历 日程 减号 移除 减少
+calendar-minus-2	日历 日程 减号 移除 减少 2
+calendar-off	日历 日程 关闭 禁用
+calendar-plus	日历 日程 加号 添加 新建
+calendar-plus-2	日历 日程 加号 添加 新建 2
+calendar-range	日历 日程 范围 炉灶
+calendar-search	日历 日程 搜索 查找 放大镜
+calendar-sync	日历 日程 同步
+calendar-x	日历 日程 关闭 叉号 取消
+calendar-x-2	日历 日程 关闭 叉号 取消 2
+calendars	日历
+camera	相机 拍照 对焦 专注 图片 照片
+camera-off	相机 拍照 关闭 禁用
+can	罐头 喷雾罐 容器 集装箱 食物
+can-soda	罐头 喷雾罐 汽水 饮料
+candy	糖果 食物
+candy-cane	糖果 手杖 拐杖
+candy-off	糖果 关闭 禁用
+cannabis	大麻叶 树叶 环保
+cannabis-off	大麻叶 关闭 禁用
+cap	线帽 大写 棒球 帽子 礼帽
+captions	字幕 台词 无障碍 辅助功能 关闭 锁定
+captions-off	字幕 台词 关闭 禁用
+car	汽车 硬盘 云盘
+car-battery	汽车 电池 电量
+car-front	汽车 正面 置顶
+car-taxi-front	汽车 出租车 打车 正面 置顶
+caravan	房车 露营车 首页 主页 拖车
+card-sim	卡片 银行卡 手机卡 SIM卡
+carets-from-axis-dashed-horizontal	三角箭头 起始 轴线 虚线 草稿 水平 横向
+carets-from-axis-dashed-vertical	三角箭头 起始 轴线 虚线 草稿 垂直 纵向
+carets-from-axis-horizontal	三角箭头 起始 轴线 水平 横向
+carets-from-axis-vertical	三角箭头 起始 轴线 垂直 纵向
+carets-to-axis-dashed-horizontal	三角箭头 至 到 轴线 虚线 草稿 水平 横向
+carets-to-axis-dashed-vertical	三角箭头 至 到 轴线 虚线 草稿 垂直 纵向
+carets-to-axis-horizontal	三角箭头 至 到 轴线 水平 横向
+carets-to-axis-vertical	三角箭头 至 到 轴线 垂直 纵向
+carrot	胡萝卜 食物 根目录 树根
+carton	纸盒 牛奶盒 容器 集装箱 奶油 冰淇淋
+carton-off	纸盒 牛奶盒 关闭 禁用
+case-lower	机箱 大小写 手提箱 小写 下方
+case-sensitive	机箱 大小写 手提箱 敏感 大小写敏感
+case-upper	机箱 大小写 手提箱 大写 上方
+cassette-tape	磁带 录音带 胶带 卷尺
+cast	投屏 广播 显示屏 听筒 接收器
+castle	城堡 大楼 建筑
+cat	猫咪 宠物
+cctv	监控 摄像头 安防
+cctv-off	监控 摄像头 安防 关闭 禁用
+certificate	证书 认证 奖章 荣誉 徽章
+chart-area	图表 统计 区域 面积
+chart-bar	图表 统计 柱 横条
+chart-bar-big	图表 统计 柱 横条 大
+chart-bar-decreasing	图表 统计 柱 横条 递减 下降
+chart-bar-increasing	图表 统计 柱 横条 递增 上涨
+chart-bar-stacked	图表 统计 柱 横条 堆叠
+chart-bell-curve	图表 统计 铃铛 通知 提醒 曲线 贝尔曲线
+chart-candlestick	图表 统计 K线 蜡烛图 股票
+chart-column	柱状图 统计 图表 列 柱状
+chart-column-big	图表 统计 列 柱状 大
+chart-column-decreasing	图表 统计 列 柱状 递减 下降
+chart-column-increasing	图表 统计 列 柱状 递增 上涨
+chart-column-stacked	图表 统计 列 柱状 堆叠
+chart-gantt	图表 统计 甘特图 进度
+chart-line	折线图 趋势 分析 图表 统计 线条 折线
+chart-network	图表 统计 网络
+chart-no-axes-column	图表 统计 无 禁止 坐标轴 列 柱状
+chart-no-axes-column-decreasing	图表 统计 无 禁止 坐标轴 列 柱状 递减 下降
+chart-no-axes-column-increasing	统计图 排行榜 柱状图 图表 统计 无 禁止 坐标轴 列 柱状 递增 上涨
+chart-no-axes-combined	图表 统计 无 禁止 坐标轴 组合图
+chart-no-axes-gantt	图表 统计 无 禁止 坐标轴 甘特图 进度
+chart-pie	饼图 占比 图表 统计 派
+chart-quadrant	图表 统计 象限
+chart-radar	图表 统计 雷达 扫描
+chart-scatter	图表 统计 散点图
+chart-spline	图表 统计 样条曲线 平滑曲线
+check	勾选 对勾 完成
+check-check	已读 双对勾 多选完成 勾选 对勾 完成
+check-line	勾选 对勾 完成 线条 折线
+cheese	奶酪 芝士 烹饪 锅 餐盘 卫星锅
+chef-hat	厨师帽 烹饪 帽子 礼帽 安全帽
+cherry	樱桃 食物
+chess-bishop	国际象棋 棋子 象
+chess-king	国际象棋 棋子 国王 王棋
+chess-knight	国际象棋 棋子 骑士 马棋
+chess-pawn	国际象棋 棋子 兵
+chess-queen	国际象棋 棋子 王后 后棋
+chess-rook	国际象棋 棋子 车 城堡棋
+chevron-down	箭头 尖括号 向下 下
+chevron-first	箭头 尖括号 第一 首个
+chevron-last	箭头 尖括号 最后 末尾
+chevron-left	箭头 尖括号 左 向左
+chevron-right	箭头 尖括号 右 向右
+chevron-up	箭头 尖括号 向上 上
+chevrons-down	双箭头 向下 下
+chevrons-down-up	双箭头 向下 下 向上 上
+chevrons-down-up-offset	双箭头 向下 下 向上 上 偏移
+chevrons-from-axis-dashed-horizontal	双箭头 起始 轴线 虚线 草稿 水平 横向
+chevrons-from-axis-dashed-vertical	双箭头 起始 轴线 虚线 草稿 垂直 纵向
+chevrons-from-axis-horizontal	双箭头 起始 轴线 水平 横向
+chevrons-from-axis-vertical	双箭头 起始 轴线 垂直 纵向
+chevrons-left	双箭头 左 向左
+chevrons-left-right	双箭头 左 向左 右 向右
+chevrons-left-right-ellipsis	双箭头 左 向左 右 向右 更多 省略号
+chevrons-right	双箭头 右 向右
+chevrons-right-left	双箭头 右 向右 左 向左
+chevrons-right-left-offset	双箭头 右 向右 左 向左 偏移
+chevrons-to-axis-dashed-horizontal	双箭头 至 到 轴线 虚线 草稿 水平 横向
+chevrons-to-axis-dashed-vertical	双箭头 至 到 轴线 虚线 草稿 垂直 纵向
+chevrons-to-axis-horizontal	双箭头 至 到 轴线 水平 横向
+chevrons-to-axis-vertical	双箭头 至 到 轴线 垂直 纵向
+chevrons-up	双箭头 向上 上
+chevrons-up-down	上下展开 选择器 折叠展开 双箭头 向上 上 向下 下
+chocolate-bar	巧克力 柱 横条
+church	教堂 大楼 建筑
+cigarette	香烟 吸烟
+cigarette-off	香烟 吸烟 关闭 禁用
+cinema	影院 胶片 电影 投影仪 屏幕 共享屏幕
+circle	圆形 圆圈 关闭 禁用 录制
+circle-arrow-down	圆形 圆圈 箭头 向下 下
+circle-arrow-down-left-exit	圆形 圆圈 箭头 向下 下 左 向左 退出 离开
+circle-arrow-down-right-exit	圆形 圆圈 箭头 向下 下 右 向右 退出 离开
+circle-arrow-left	圆形 圆圈 箭头 左 向左
+circle-arrow-right	圆形 圆圈 箭头 右 向右
+circle-arrow-up	圆形 圆圈 箭头 向上 上
+circle-arrow-up-left-exit	圆形 圆圈 箭头 向上 上 左 向左 退出 离开
+circle-arrow-up-right-exit	圆形 圆圈 箭头 向上 上 右 向右 退出 离开
+circle-bounce	圆形 圆圈 弹跳
+circle-check	已完成 成功 勾选 圆形 圆圈 对勾 完成
+circle-check-big	圆形 圆圈 勾选 对勾 完成 大
+circle-chevron-down	圆形 圆圈 箭头 尖括号 向下 下
+circle-chevron-left	圆形 圆圈 箭头 尖括号 左 向左
+circle-chevron-right	圆形 圆圈 箭头 尖括号 右 向右
+circle-chevron-up	圆形 圆圈 箭头 尖括号 向上 上
+circle-chevrons-down	圆形 圆圈 双箭头 向下 下
+circle-chevrons-left	圆形 圆圈 双箭头 左 向左
+circle-chevrons-right	圆形 圆圈 双箭头 右 向右
+circle-chevrons-up	圆形 圆圈 双箭头 向上 上
+circle-dashed	圆形 圆圈 虚线 草稿
+circle-dashed-check	圆形 圆圈 虚线 草稿 勾选 对勾 完成
+circle-divide	圆形 圆圈 除号 分割
+circle-dollar-sign	圆形 圆圈 美元 金钱 符号 标志
+circle-dot	单选 选中 圆点 圆形 圆圈 未读 标记
+circle-dot-dashed	圆形 圆圈 圆点 未读 标记 虚线 草稿
+circle-ellipsis	圆形 圆圈 更多 省略号
+circle-equal	圆形 圆圈 等于 双横线
+circle-euro	圆形 圆圈 欧元 货币
+circle-exclamation-point	注意 警告 提示 感叹号 圆形 圆圈 点
+circle-fading-arrow-up	圆形 圆圈 渐变 渐隐 箭头 向上 上
+circle-fading-check	圆形 圆圈 渐变 渐隐 勾选 对勾 完成
+circle-fading-play	圆形 圆圈 渐变 渐隐 播放 开始
+circle-fading-plus	圆形 圆圈 渐变 渐隐 加号 添加 新建
+circle-gauge	圆形 圆圈 仪表盘 速度表 性能
+circle-letter-a	圆形 圆圈 字母 信件 字母A
+circle-letter-b	圆形 圆圈 字母 信件 字母B
+circle-letter-c	圆形 圆圈 字母 信件 字母C
+circle-letter-d	圆形 圆圈 字母 信件 字母D
+circle-letter-e	圆形 圆圈 字母 信件 字母E
+circle-letter-f	圆形 圆圈 字母 信件 字母F
+circle-letter-g	圆形 圆圈 字母 信件 字母G
+circle-letter-h	圆形 圆圈 字母 信件 字母H
+circle-letter-i	圆形 圆圈 字母 信件 字母I
+circle-letter-j	圆形 圆圈 字母 信件 字母J
+circle-letter-k	圆形 圆圈 字母 信件 字母K
+circle-letter-l	圆形 圆圈 字母 信件 字母L
+circle-letter-m	圆形 圆圈 字母 信件 字母M
+circle-letter-n	圆形 圆圈 字母 信件 字母N
+circle-letter-o	圆形 圆圈 字母 信件 字母O
+circle-letter-p	圆形 圆圈 字母 信件 字母P
+circle-letter-p-off	圆形 圆圈 字母 信件 字母P 关闭 禁用
+circle-letter-q	圆形 圆圈 字母 信件 字母Q
+circle-letter-r	圆形 圆圈 字母 信件 字母R
+circle-letter-s	圆形 圆圈 字母 信件 字母S
+circle-letter-t	圆形 圆圈 字母 信件 字母T
+circle-letter-u	圆形 圆圈 字母 信件 字母U
+circle-letter-v	圆形 圆圈 字母 信件 字母V
+circle-letter-w	圆形 圆圈 字母 信件 字母W
+circle-letter-x	圆形 圆圈 字母 信件 关闭 叉号 取消
+circle-letter-y	圆形 圆圈 字母 信件 字母Y
+circle-letter-z	圆形 圆圈 字母 信件 字母Z
+circle-list	圆形 圆圈 列表 清单
+circle-minus	圆形 圆圈 减号 移除 减少
+circle-off	圆形 圆圈 关闭 禁用
+circle-pause	圆形 圆圈 暂停
+circle-percent	圆形 圆圈 百分比 折扣
+circle-person-arms-spread	圆形 圆圈 人体 人物 双臂 展开 伸展
+circle-pile	圆形 圆圈 堆叠
+circle-play	圆形 圆圈 播放 开始
+circle-plus	新建 添加 步进 圆形 圆圈 加号
+circle-pound-sterling	圆形 圆圈 英镑 货币
+circle-power	圆形 圆圈 电源 开关
+circle-question-mark	帮助 疑问 说明 问号 圆形 圆圈 标记 符号
+circle-slash	圆形 圆圈 斜杠 禁用
+circle-slash-2	圆形 圆圈 斜杠 禁用 2
+circle-small	圆形 圆圈 小
+circle-speed-lines	圆形 圆圈 速度 线条 音频波
+circle-star	圆形 圆圈 星星 星标 收藏 评分
+circle-stop	圆形 圆圈 停止 结束
+circle-user	头像 个人中心 账号 圆形 圆圈 用户 个人
+circle-user-round	圆形 圆圈 用户 个人 账号 头像 圆角
+circle-x	清除 关闭 失败 取消 圆形 圆圈 叉号
+circuit-board	电路 芯片 看板 电路板
+citrus	柑橘 柠檬
+clapperboard	场记板 影视 剪辑
+clef-alto	谱号 音乐 中音
+clef-bass	谱号 音乐 低音
+clef-treble	谱号 音乐 高音谱号
+clipboard	剪贴板 复制 拷贝 粘贴
+clipboard-check	剪贴板 复制 勾选 对勾 完成
+clipboard-clock	剪贴板 复制 时钟 时间
+clipboard-copy	剪贴板 复制 拷贝
+clipboard-list	剪贴板 复制 列表 清单
+clipboard-minus	剪贴板 复制 减号 移除 减少
+clipboard-paste	剪贴板 复制 粘贴
+clipboard-pen	剪贴板 复制 钢笔 编辑 书写
+clipboard-pen-line	剪贴板 复制 钢笔 编辑 书写 线条 折线
+clipboard-plus	剪贴板 复制 加号 添加 新建
+clipboard-type	剪贴板 复制 字体 文字 排版
+clipboard-x	剪贴板 复制 关闭 叉号 取消
+clock	时钟 时间 闹钟 警报
+clock-1	时钟 时间 1
+clock-10	时钟 时间 10
+clock-11	时钟 时间 11
+clock-12	时钟 时间 12
+clock-2	时钟 时间 2
+clock-3	时钟 时间 3
+clock-4	时钟 时间 4
+clock-5	时钟 时间 5
+clock-6	时钟 时间 6
+clock-7	时钟 时间 7
+clock-8	时钟 时间 8
+clock-9	时钟 时间 9
+clock-arrow-down	时钟 时间 箭头 向下 下
+clock-arrow-left	时钟 时间 箭头 左 向左
+clock-arrow-right	时钟 时间 箭头 右 向右
+clock-arrow-up	时钟 时间 箭头 向上 上
+clock-check	时钟 时间 勾选 对勾 完成
+clock-exclamation-point	时钟 时间 感叹号 警告 注意 点
+clock-fading	时钟 时间 渐变 渐隐
+clock-plus	时钟 时间 加号 添加 新建
+closed-caption	关闭 锁定 字幕 说明
+cloud	云 云端
+cloud-backup	云 云端 备份
+cloud-check	云 云端 勾选 对勾 完成
+cloud-cog	云 云端 齿轮 设置
+cloud-download	云 云端 下载
+cloud-drizzle	云 云端 毛毛雨 小雨
+cloud-exclamation-point	云 云端 感叹号 警告 注意 点
+cloud-fog	云 云端 雾 雾霾
+cloud-hail	云 云端 冰雹
+cloud-lightning	雷阵雨 雷暴 云 云端 闪电 雷电
+cloud-moon	夜间多云 云 云端 月亮 夜间 深色模式
+cloud-moon-rain	云 云端 月亮 夜间 深色模式 下雨 雨
+cloud-off	离线 无网络 断网 云 云端 关闭 禁用
+cloud-rain	下雨 雨天 云 云端 雨
+cloud-rain-wind	云 云端 下雨 雨 风 空气
+cloud-snow	云 云端 雪 下雪
+cloud-sun	晴转多云 多云 云 云端 太阳 晴天 浅色 亮度
+cloud-sun-rain	云 云端 太阳 晴天 浅色 亮度 下雨 雨
+cloud-sync	云 云端 同步
+cloud-upload	云 云端 上传 发布
+cloudy	多云 阴天
+clover	四叶草 幸运 树叶 环保 植物
+club	梅花 扑克 卡片 扑克牌
+code	代码 编程 标签
+code-xml	代码 编程 标签
+coffee	咖啡 热饮 咖啡馆 奖杯 杯子
+cog	齿轮 设置 构建 工具 施工 建设
+coins	硬币 金币 财富
+columns-2	分栏 多列 2
+columns-2-plus-left	分栏 多列 2 加号 添加 新建 左 向左
+columns-2-plus-right	分栏 多列 2 加号 添加 新建 右 向右
+columns-3	分栏 多列 3
+columns-3-cog	分栏 多列 3 齿轮 设置
+columns-4	分栏 多列 4
+combine	合并 组合
+command	命令 快捷键 按钮 钥匙 密钥
+compass	指南针 罗盘 发现
+component	组件 设计 分组 群组 符号
+computer	电脑 主机 台式机
+concierge-bell	服务铃 前台 铃铛 通知 提醒
+cone	圆锥 路锥 锥形瓶 实验 筛选 过滤
+construction	施工 建设
+contact	联系人 人体 人物 用户 个人
+contact-round	联系人 圆角 圆形
+container	容器 集装箱 代码 编程
+contrast	对比度 无障碍 辅助功能 显示屏
+cookie	饼干 缓存 甜点 布丁 食物
+cooking-pot	烹饪 锅 汤锅
+copy	复制 拷贝 副本
+copy-check	复制 拷贝 勾选 对勾 完成
+copy-minus	复制 拷贝 减号 移除 减少
+copy-plus	复制 拷贝 加号 添加 新建
+copy-slash	复制 拷贝 斜杠 禁用
+copy-x	复制 拷贝 关闭 叉号 取消
+copyleft	著佐权 文本 文字
+corner-down-left	回车 换行 返回 拐角 折角 向下 下 左 向左
+corner-down-right	拐角 折角 向下 下 右 向右
+corner-left-down	拐角 折角 左 向左 向下 下
+corner-left-up	拐角 折角 左 向左 向上 上
+corner-right-down	拐角 折角 右 向右 向下 下
+corner-right-up	拐角 折角 右 向右 向上 上
+corner-up-left	拐角 折角 向上 上 左 向左
+corner-up-right	拐角 折角 向上 上 右 向右
+cpu	处理器 芯片 CPU
+cpu-ai	处理器 芯片 CPU 人工智能 AI
+creative-commons	创意 知识共享 文本 文字
+credit-card	银行卡 信用卡 支付 云闪付 卡片
+credit-card-check	信用卡 支付 卡片 银行卡 勾选 对勾 完成
+credit-card-minus	信用卡 支付 卡片 银行卡 减号 移除 减少
+credit-card-plus	信用卡 支付 卡片 银行卡 加号 添加 新建
+credit-card-reader	信用卡 支付 卡片 银行卡 读卡器 阅读
+credit-card-x	信用卡 支付 卡片 银行卡 关闭 叉号 取消
+croissant	牛角包 面包 烹饪 锅 食物
+crop	裁剪 图片 照片
+cross	十字 医疗 第一 首个
+crosshair	准星 瞄准 目标 靶心
+crown	皇冠 会员 VIP
+cuboid	长方体 3D 方框 盒子 砖墙 防火墙
+cup-soda	奖杯 杯子 汽水 饮料
+cupcake	纸杯蛋糕 蛋糕 生日 烹饪 锅
+currency	货币 汇率
+cylinder	圆柱 数据库 容器 集装箱 汤锅 烹饪
+dam	水坝 水电站 水
+database	数据库 存储 归档 存档 备份
+database-arrow-down	数据库 存储 箭头 向下 下
+database-arrow-up	数据库 存储 箭头 向上 上
+database-backup	数据库 存储 备份
+database-check	数据库 存储 勾选 对勾 完成
+database-cog	数据库 存储 齿轮 设置
+database-minus	数据库 存储 减号 移除 减少
+database-plus	数据库 存储 加号 添加 新建
+database-search	数据库 存储 搜索 查找 放大镜
+database-x	数据库 存储 关闭 叉号 取消
+database-zap	数据库 存储 闪电 闪光灯 快充 能量
+decimals-arrow-left	小数 精度 箭头 左 向左
+decimals-arrow-right	小数 精度 箭头 右 向右
+delete	删除 退格 移除
+dessert	甜点 布丁 蛋糕 生日 奶油 冰淇淋
+diagram-flow-horizontal	流程图 图解 工作流 流向 水平 横向
+diagram-flow-vertical	流程图 图解 工作流 流向 垂直 纵向
+diagram-sankey	流程图 图解 桑基图 流向图
+diameter	直径 尺寸 圆形 圆圈 行高 身高
+diamond	钻石 菱形 卡片 扑克牌 矩形 长方形
+diamond-minus	钻石 菱形 减号 移除 减少
+diamond-percent	钻石 菱形 百分比 折扣
+diamond-plus	钻石 菱形 加号 添加 新建
+dice-1	骰子 1 看板 电路板
+dice-2	骰子 2 看板 电路板
+dice-3	骰子 3 看板 电路板
+dice-4	骰子 4 看板 电路板
+dice-5	骰子 5 看板 电路板
+dice-6	骰子 6 看板 电路板
+dices	骰子 随机 看板 电路板
+diff	差异 对比 加减
+disc	光盘 唱片 相册 专辑 音乐 音符
+disc-2	光盘 唱片 2
+disc-3	光盘 唱片 3
+disc-album	光盘 唱片 相册 专辑
+display-port	显示屏 接口 端口
+divide	除号 分割 代码 编程
+dna	基因 生物
+dna-off	基因 生物 关闭 禁用
+dock	程序坞 停靠栏 柱 横条 底部 下对齐
+dog	小狗 宠物
+doghouse	狗窝
+dollar-sign	美元 价格 金钱 符号 标志
+dome	穹顶 清真寺 大楼 建筑 教堂
+donut	甜甜圈 环形图 甜点 布丁 快进 快
+door-closed	门 出入口 关闭 锁定
+door-closed-cog	门 出入口 关闭 锁定 齿轮 设置
+door-closed-locked	门 出入口 关闭 锁定 已锁
+door-closed-package	门 出入口 关闭 锁定 包裹 安装包 组件
+door-open	门 出入口 打开 展开
+door-stairwell	门 出入口 楼梯间
+dot	圆点 未读 标记
+download	下载 导入 拉取 保存 软盘
+drafting-compass	圆规 制图 指南针 罗盘 发现
+drama	戏剧 面具 剧场 舞台
+drill	电钻 工具 构建 施工 建设
+drone	无人机 航拍
+droplet	水滴 湿度 颜色
+droplet-off	水滴 湿度 颜色 关闭 禁用
+droplets	水珠 湿度 水
+drum	鼓 打击乐 音频 声音 低音
+drumstick	鸡腿 肉 食物
+dumbbell	哑铃 健身 锻炼
+ear	耳朵 听 无障碍 辅助功能 音频 声音
+ear-off	耳朵 听 关闭 禁用
+earbuds	无线耳机 耳塞 音频 声音 蓝牙
+earbuds-off	无线耳机 耳塞 关闭 禁用
+earth	地球 世界 网络 语言
+earth-lock	地球 世界 锁 锁定 加密 隐私
+eclipse	日食 反色 遮罩
+egg	鸡蛋 小鸟 飞鸟 硬 安全帽
+egg-fried	鸡蛋 煎蛋 食物
+egg-off	鸡蛋 关闭 禁用
+eighth-note	音符 音乐 单曲 八分音符 便签
+eighth-notes	音符 音乐 歌曲 八分音符 笔记
+eject	弹出 退盘 光盘 唱片 硬盘 云盘
+elevator	电梯 升降 大楼 建筑 向下 下
+ellipse	椭圆 曲线 贝尔曲线 表单 问卷
+ellipsis	更多 省略号 代码 编程 加载中 转圈
+ellipsis-vertical	更多 省略号 垂直 纵向
+emirati-dirham	阿联酋货币 迪拉姆货币 钞票 现金 钱
+engine	发动机 引擎 汽车 仪表盘 控制台
+equal	等于 双横线 代码 编程
+equal-approximately	等于 双横线 约等于
+equal-approximately-not	等于 双横线 约等于 不等 非
+equal-not	等于 双横线 不等 非
+eraser	橡皮擦 擦除 清除 空白 删除 退格
+ethernet-port	网口 以太网 有线网 接口 端口
+euro	欧元 货币 钞票 现金 钱
+ev-charger	电动车充电 充电器 电铃 电力
+exclamation-mark	感叹号 警告 注意 标记 符号
+expand	展开 全屏 放大
+external-link	外部打开 新窗口 浏览器打开 外部 外链 链接 超链接
+eye	眼睛 查看 显示
+eye-closed	眼睛 查看 显示 关闭 锁定
+eye-dashed	眼睛 查看 显示 虚线 草稿
+eye-off	隐藏 密码不可见 闭眼 眼睛 查看 显示 关闭 禁用
+face-angry	表情 人脸 生气 愤怒
+face-expressionless	表情 人脸 无语 面无表情
+face-grinning	表情 人脸 露齿笑 大笑
+face-neutral	表情 人脸 中性 一般
+face-slightly-frowning	难过 不开心 差评 表情 人脸 微 皱眉
+face-slightly-smiling	微笑 开心 表情 笑脸 人脸 微
+face-slightly-smiling-plus	表情 人脸 微 微笑 开心 加号 添加 新建
+factory	工厂 制造 大楼 建筑 商务 公司
+fan	风扇 散热 空气 空调
+fast-forward	快进 加速 快 前进 转发 右
+faucet	水龙头 工作流 流向 水
+feather	羽毛 轻量 小鸟 飞鸟
+fence	栅栏 围栏 多面板
+ferris-wheel	摩天轮 游乐园 车轮 方向盘
+file	文件 文档
+file-archive	文件 文档 归档 存档
+file-axis-3d	文件 文档 轴线 三维 立体 3D
+file-badge	文件 文档 徽章 认证 角标
+file-box	文件 文档 方框 盒子
+file-braces	文件 文档 花括号 JSON 代码
+file-braces-corner	文件 文档 花括号 JSON 代码 拐角 折角
+file-chart-column	文件 文档 图表 统计 列 柱状
+file-chart-column-increasing	文件 文档 图表 统计 列 柱状 递增 上涨
+file-chart-line	文件 文档 图表 统计 线条 折线
+file-chart-pie	文件 文档 图表 统计 饼图 派
+file-check	文件 文档 勾选 对勾 完成
+file-check-corner	文件 文档 勾选 对勾 完成 拐角 折角
+file-clock	文件 文档 时钟 时间
+file-code	文件 文档 代码 编程
+file-code-corner	文件 文档 代码 编程 拐角 折角
+file-cog	文件 文档 齿轮 设置
+file-database	文件 文档 数据库 存储
+file-diff	文件 文档 差异 对比 加减
+file-digit	文件 文档 数字 数位
+file-down	文件 文档 向下 下
+file-exclamation-point	文件 文档 感叹号 警告 注意 点
+file-headphone	文件 文档 耳机
+file-heart	文件 文档 心 喜欢 收藏 爱心
+file-image	文件 文档 图片 照片
+file-input	文件 文档 输入
+file-key	文件 文档 钥匙 密钥 密码
+file-lock	文件 文档 锁 锁定 加密 隐私
+file-minus	文件 文档 减号 移除 减少
+file-minus-corner	文件 文档 减号 移除 减少 拐角 折角
+file-music	文件 文档 音乐 音符
+file-output	文件 文档 输出
+file-pen	文件 文档 钢笔 编辑 书写
+file-pen-line	文件 文档 钢笔 编辑 书写 线条 折线
+file-play	文件 文档 播放 开始
+file-plus	文件 文档 加号 添加 新建
+file-plus-corner	文件 文档 加号 添加 新建 拐角 折角
+file-question-mark	文件 文档 疑问 问号 帮助 标记 符号
+file-scan	文件 文档 扫描 扫码 识别
+file-search	文件 文档 搜索 查找 放大镜
+file-search-corner	文件 文档 搜索 查找 放大镜 拐角 折角
+file-signal	文件 文档 信号 强度
+file-sliders	文件 文档 滑块 调节 参数 选项
+file-spreadsheet	文件 文档 电子表格 Excel
+file-stack	文件 文档 堆叠 栈
+file-symlink	文件 文档 软链接 快捷方式
+file-terminal	文件 文档 终端 命令行
+file-text	文档 笔记 正文 备忘录 文件 文本 文字
+file-text-sparkles	文件 文档 文本 文字 正文 闪光 星星 特效 AI
+file-type	文件 文档 字体 文字 排版
+file-type-corner	文件 文档 字体 文字 排版 拐角 折角
+file-up	文件 文档 向上 上
+file-user	文件 文档 用户 个人 账号 头像
+file-video-camera	文件 文档 视频 摄像 录像 相机 拍照
+file-volume	文件 文档 音量 声音 喇叭
+file-x	文件 文档 关闭 叉号 取消
+file-x-corner	文件 文档 关闭 叉号 取消 拐角 折角
+files	文件 多文件 复制 拷贝 文档
+film	胶片 电影 视频
+fingerprint-pattern	指纹 生物识别 解锁 图案 纹理
+fire-extinguisher	消防 火焰 灭火器
+fish	鱼 海鲜 餐盘 卫星锅
+fish-off	鱼 海鲜 关闭 禁用
+fish-symbol	鱼 海鲜 符号
+fishing-hook	钓鱼 鱼竿 鱼钩 挂钩
+fishing-rod	钓鱼 鱼竿 蛇杖 医疗
+flag	旗帜 标记 举报
+flag-off	旗帜 标记 举报 关闭 禁用
+flag-triangle-left	旗帜 标记 举报 三角形 左 向左
+flag-triangle-right	旗帜 标记 举报 三角形 右 向右
+flame	火焰 热门 火
+flame-kindling	火焰 热门 火 柴火 营火
+flashlight	手电筒 工具
+flashlight-off	手电筒 关闭 禁用
+flask-conical	烧瓶 实验 锥形瓶
+flask-conical-off	烧瓶 实验 锥形瓶 关闭 禁用
+flask-round	烧瓶 实验 圆角 圆形
+flower	花 花朵 植物
+flower-2	花 花朵 2
+focus	对焦 专注 相机 拍照 虚线 草稿
+folder	文件夹 目录
+folder-archive	文件夹 目录 归档 存档
+folder-bookmark	文件夹 目录 书签 收藏
+folder-check	文件夹 目录 勾选 对勾 完成
+folder-clock	文件夹 目录 时钟 时间
+folder-closed	文件夹 目录 关闭 锁定
+folder-code	文件夹 目录 代码 编程
+folder-cog	文件夹 目录 齿轮 设置
+folder-dot	文件夹 目录 圆点 未读 标记
+folder-down	文件夹 目录 向下 下
+folder-git	文件夹 目录 版本控制 代码
+folder-git-2	文件夹 目录 版本控制 代码 2
+folder-heart	文件夹 目录 心 喜欢 收藏 爱心
+folder-input	文件夹 目录 输入
+folder-kanban	文件夹 目录 看板 项目管理
+folder-key	文件夹 目录 钥匙 密钥 密码
+folder-lock	文件夹 目录 锁 锁定 加密 隐私
+folder-minus	文件夹 目录 减号 移除 减少
+folder-network	文件夹 目录 网络
+folder-open	文件夹 目录 打开 展开
+folder-open-dot	文件夹 目录 打开 展开 圆点 未读 标记
+folder-output	文件夹 目录 输出
+folder-pen	文件夹 目录 钢笔 编辑 书写
+folder-plus	文件夹 目录 加号 添加 新建
+folder-plus-corner	文件夹 目录 加号 添加 新建 拐角 折角
+folder-root	文件夹 目录 根目录 树根
+folder-search	文件夹 目录 搜索 查找 放大镜
+folder-search-2	文件夹 目录 搜索 查找 放大镜 2
+folder-symlink	文件夹 目录 软链接 快捷方式
+folder-sync	文件夹 目录 同步
+folder-tree	文件夹 目录 树 树木
+folder-up	文件夹 目录 向上 上
+folder-user	文件夹 目录 用户 个人 账号 头像
+folder-users	文件夹 目录 用户组 群组 联系人 多人
+folder-x	文件夹 目录 关闭 叉号 取消
+folders	文件夹 复制 拷贝
+football	足球 弹跳 目标 靶心
+football-helmet	足球 头盔 安全
+footprints	脚印 步数 运动鞋 跑鞋 步行 走路
+forklift	叉车 搬运 仓库
+form	表单 问卷 文档 文件
+forward	前进 转发 右
+frame	画框 框架 工具
+fuel	加油站 燃油
+fullscreen	全屏 相机 拍照 展开
+funnel	漏斗 筛选 过滤
+funnel-plus	漏斗 筛选 加号 添加 新建
+funnel-x	漏斗 筛选 关闭 叉号 取消
+galaxy	星系 宇宙 空格 空间
+gallery-horizontal	画廊 相册 轮播 水平 横向
+gallery-horizontal-end	画廊 相册 轮播 水平 横向 末尾 终点 右对齐
+gallery-thumbnails	画廊 相册 轮播 缩略图 预览
+gallery-vertical	画廊 相册 轮播 垂直 纵向
+gallery-vertical-end	相册 卡片堆叠 历史 画廊 轮播 垂直 纵向 末尾 终点 右对齐
+gamepad	手柄 游戏
+gamepad-2	手柄 游戏 2
+gamepad-directional	手柄 游戏 方向键
+gap-horizontal	间隙 水平 横向
+gap-vertical	间隙 垂直 纵向
+gauge	仪表盘 速度表 性能
+gavel	法槌 拍卖 法律
+gem	宝石 精品 钻石 菱形 礼物 礼盒
+georgian-lari	格鲁吉亚货币 拉里货币 钞票 现金 钱
+germ	细菌 微生物 单人 单个 病毒
+germ-off	细菌 微生物 关闭 禁用
+ghost	幽灵 隐身 耗尽 表格 工作表
+gift	礼物 礼盒 方框 盒子 派对 庆祝
+git-branch	代码分支 仓库 GitHub 版本控制 代码 分支
+git-branch-minus	版本控制 代码 分支 减号 移除 减少
+git-branch-plus	版本控制 代码 分支 加号 添加 新建
+git-commit-horizontal	版本控制 代码 提交 水平 横向
+git-commit-vertical	版本控制 代码 提交 垂直 纵向
+git-compare	版本控制 代码 对比 比较
+git-compare-arrows	版本控制 代码 对比 比较 箭头
+git-fork	版本控制 代码 分叉 餐叉
+git-graph	版本控制 代码 关系图 图谱
+git-merge	合并分支 集成 版本控制 代码 合并
+git-merge-conflict	版本控制 代码 合并 冲突
+git-pull-request	合并请求 PR 版本控制 代码 拉取 请求
+git-pull-request-arrow	版本控制 代码 拉取 请求 箭头
+git-pull-request-closed	版本控制 代码 拉取 请求 关闭 锁定
+git-pull-request-create	版本控制 代码 拉取 请求 新建 编辑
+git-pull-request-create-arrow	版本控制 代码 拉取 请求 新建 编辑 箭头
+git-pull-request-draft	版本控制 代码 拉取 请求 草稿
+glass-water	玻璃 杯子 水
+glasses	眼镜
+globe	地球 网络 浏览器
+globe-ban	地球 网络 浏览器 禁止 屏蔽
+globe-check	地球 网络 浏览器 勾选 对勾 完成
+globe-clock	地球 网络 浏览器 时钟 时间
+globe-code	地球 网络 浏览器 代码 编程
+globe-lock	地球 网络 浏览器 锁 锁定 加密 隐私
+globe-off	地球 网络 浏览器 关闭 禁用
+globe-plus	地球 网络 浏览器 加号 添加 新建
+globe-x	地球 网络 浏览器 关闭 叉号 取消
+goal	目标 靶心 旗帜 标记
+golf-ball	高尔夫 球 梅花 扑克
+gpu	显卡 算力 GPU
+graduation-cap	毕业帽 学位 教育 线帽 大写
+grape	葡萄 食物 红酒 酒杯
+graph-hub	关系图 图谱 集线器 中枢
+graph-path	关系图 图谱 路径 轨迹
+graph-ring	关系图 图谱 响铃 圆环
+graph-star	关系图 图谱 星星 星标 收藏 评分
+grid-2x2	网格 宫格 四宫格
+grid-2x2-check	网格 宫格 四宫格 勾选 对勾 完成
+grid-2x2-plus	网格 宫格 四宫格 加号 添加 新建
+grid-2x2-x	网格 宫格 四宫格 关闭 叉号 取消
+grid-3x2	网格 宫格
+grid-3x3	网格 宫格 九宫格
+grid-3x3-off	网格 宫格 九宫格 关闭 禁用
+grip	抓手 九宫格 拖动 拨号盘
+grip-horizontal	抓手 九宫格 拖动 拨号盘 水平 横向
+grip-vertical	抓手 九宫格 拖动 拨号盘 垂直 纵向
+groceries	杂货 买菜 购物袋 包 食物
+group	分组 群组 虚线 草稿
+guitar	吉他 乐器 音频 声音 音乐 音符
+guitar-electric	吉他 乐器 电铃 电力
+half-note	一半 音符 便签
+ham	火腿 肉 骨头 食物
+hamburger	汉堡 快餐 美食
+hammer	锤子 工具 构建 施工 建设
+hand	手 手势 抓取 拖拽 鼠标 指针
+hand-coins	手 手势 硬币 金币 财富
+hand-fist	手 手势 拳头 力量
+hand-grab	手 手势 抓取 拖拽
+hand-heart	手 手势 心 喜欢 收藏 爱心
+hand-helping	手 手势 援助 帮助
+hand-metal	手 手势 摇滚 金属手势
+hand-platter	手 手势 餐盘 服务
+hand-truck	手 手势 卡车 物流 配送
+handbag	手提包 女包 购物袋 包 行李
+handle-bottom-right	把手 底部 下对齐 右 向右
+handshake	握手 合作 协议
+hard-drive	硬 安全帽 硬盘 云盘
+hard-drive-download	硬 安全帽 硬盘 云盘 下载
+hard-drive-upload	硬 安全帽 硬盘 云盘 上传 发布
+hard-hat	安全帽 工程 施工 硬 帽子 礼帽
+hash	井号 话题 标签
+hat-glasses	帽子 礼帽 安全帽 眼镜
+haze	薄雾 黄昏 雾 雾霾
+hd	高清 高 文本 文字 电视 视频
+hdmi-port	视频接口 HDMI 接口 端口
+heading-1	标题 字号 1
+heading-2	标题 字号 2
+heading-3	标题 字号 3
+heading-4	标题 字号 4
+heading-5	标题 字号 5
+heading-6	标题 字号 6
+headphone-off	耳机 关闭 禁用
+headphones	耳机 音乐 音频 声音 音符
+headset	耳麦 客服 音频 声音 电话 拨号
+heart	心 喜欢 收藏 爱心
+heart-crack	心 喜欢 收藏 爱心 裂纹 心碎
+heart-handshake	心 喜欢 收藏 爱心 握手 合作 协议
+heart-minus	心 喜欢 收藏 爱心 减号 移除 减少
+heart-off	取消喜欢 不喜欢 心 喜欢 收藏 爱心 关闭 禁用
+heart-plus	心 喜欢 收藏 爱心 加号 添加 新建
+heart-pulse	心 喜欢 收藏 爱心 脉搏 心率
+heart-x	心 喜欢 收藏 爱心 关闭 叉号 取消
+heater	取暖器 暖气 电铃 电力 消防 火焰
+helicopter	直升机
+hexagon	六边形 螺母
+highlighter	荧光笔 高亮 标记 符号 文本 文字
+hiking-stick	徒步 登山 盲杖 摇杆
+hockey-stick	冰球 盲杖 摇杆
+hole	球洞 光圈 镜头 隧道
+hop	啤酒花 啤酒
+hop-off	啤酒花 关闭 禁用
+hospital	医院 急诊 大楼 建筑 医疗 医学
+hot-air-balloon	热 热门 热气球 空气 空调 气球
+hotel	酒店 住宿 大楼 建筑
+hourglass	沙漏 等待 时钟 时间
+hourglass-cog	沙漏 等待 齿轮 设置
+house	房子 首页 主页 家
+house-arrow-left	房子 首页 主页 家 箭头 左 向左
+house-arrow-right	房子 首页 主页 家 箭头 右 向右
+house-cog	房子 首页 主页 家 齿轮 设置
+house-heart	房子 首页 主页 家 心 喜欢 收藏 爱心
+house-plug	房子 首页 主页 家 插头 电源 插件
+house-plus	房子 首页 主页 家 加号 添加 新建
+house-wifi	房子 首页 主页 家 无线网 WiFi 网络
+houses	房屋
+ice-cream-bowl	冰 奶油 冰淇淋 碗 餐碗
+ice-cream-cone	甜筒 冰淇淋 冰 奶油 圆锥 路锥
+ice-skate	冰 滑冰 冰鞋
+id-card	证件 身份 卡片 银行卡
+id-card-lanyard	证件 身份 卡片 银行卡 工牌 挂绳
+image	图片 照片 画中画
+image-down	图片 照片 向下 下
+image-minus	图片 照片 减号 移除 减少
+image-off	图片 照片 关闭 禁用
+image-play	图片 照片 播放 开始
+image-plus	图片 照片 加号 添加 新建
+image-sparkles	图片 照片 闪光 星星 特效 AI
+image-up	图片 照片 向上 上
+image-upscale	图片 照片 超分 放大画质
+images	相册 多图 照片
+import	导入 保存 软盘
+inbox	收件箱 托盘
+indian-rupee	印度卢比 卢比货币 钞票 现金 钱
+infinity	无限 循环
+info	信息 说明 详情
+inspection-panel	检查 质检 面板 侧栏
+italic	斜体 文本 文字
+iteration-ccw	迭代 循环 逆时针 撤销
+iteration-cw	迭代 循环 顺时针 刷新
+iv-bag	输液 点滴 购物袋 包
+jacket	夹克 外套 购物 商城
+japanese-yen	人民币 日元 价格 支付 货币
+joystick	摇杆 街机 控制 游戏 盲杖
+kanban	看板 项目管理 电路板 代码 编程
+kayak	皮划艇 船 运动 体育 水
+kazakh-tenge	哈萨克货币 坚戈货币 钞票 现金 钱
+key	钥匙 密钥 密码
+key-round	钥匙 密钥 密码 圆角 圆形
+key-square	钥匙 密钥 密码 方形 正方形 停止
+keyboard	键盘 输入 布局 排版 鼠标 指针
+keyboard-music	键盘 输入 音乐 音符
+keyboard-off	键盘 输入 关闭 禁用
+lambda	函数 无服务器 云 云端 公式
+lamp	台灯 照明 首页 主页
+lamp-ceiling	台灯 照明 吸顶灯
+lamp-desk	台灯 照明 书桌 办公桌
+lamp-floor	台灯 照明 楼层 地灯
+lamp-wall-down	台灯 照明 墙壁 向下 下
+lamp-wall-up	台灯 照明 墙壁 向上 上
+land-plot	地块 高尔夫 散点
+landmark	地标 银行 博物馆
+languages	语言 翻译 多语言
+laptop	笔记本电脑 电脑 主机 屏幕 共享屏幕
+laptop-minimal	笔记本电脑 极简 电脑 主机 屏幕 共享屏幕
+laptop-minimal-check	笔记本电脑 极简 勾选 对勾 完成
+laser	激光 指针 点击 演示 幻灯片
+lasso	套索 选择 光标 输入 框选
+lasso-select	套索 选择 框选
+layer-arrow-down	图层 箭头 向下 下
+layer-arrow-up	图层 箭头 向上 上
+layers	图层 叠层 复制 拷贝 堆叠
+layers-2	图层 叠层 2
+layers-arrow-down	图层 叠层 箭头 向下 下
+layers-arrow-up	图层 叠层 箭头 向上 上
+layers-minus	图层 叠层 减号 移除 减少
+layers-plus	图层 叠层 加号 添加 新建
+layout-arrow-down	布局 排版 箭头 向下 下
+layout-arrow-right	布局 排版 箭头 右 向右
+layout-dashboard	布局 排版 仪表盘 控制台
+layout-freeform	布局 排版 自由绘制
+layout-grid	应用网格 分类 九宫格 全部应用 布局 排版 网格 宫格
+layout-grid-circles	布局 排版 网格 宫格 圆圈
+layout-grid-plus	布局 排版 网格 宫格 加号 添加 新建
+layout-list	布局 排版 列表 清单
+layout-panel-left	布局 排版 面板 侧栏 左 向左
+layout-panel-top	布局 排版 面板 侧栏 顶部 上
+layout-template	布局 排版 模板
+leaf	树叶 环保 植物
+leafy-green	绿叶 蔬菜 果岭 高尔夫
+lectern	讲台 演讲 领奖台
+lens	镜头 鱼眼 相机 拍照 联系人
+lens-concave	镜头 鱼眼 凹面
+lens-convex	镜头 鱼眼 凸面
+letter-a	字母 信件 字母A
+letter-b	字母 信件 字母B
+letter-c	字母 信件 字母C
+letter-d	字母 信件 字母D
+letter-e	字母 信件 字母E
+letter-f	字母 信件 字母F
+letter-g	字母 信件 字母G
+letter-h	字母 信件 字母H
+letter-i	字母 信件 字母I
+letter-j	字母 信件 字母J
+letter-k	字母 信件 字母K
+letter-l	字母 信件 字母L
+letter-m	字母 信件 字母M
+letter-n	字母 信件 字母N
+letter-o	字母 信件 字母O
+letter-p	字母 信件 字母P
+letter-q	字母 信件 字母Q
+letter-r	字母 信件 字母R
+letter-s	字母 信件 字母S
+letter-spacing	字母 信件 字间距 行距
+letter-t	字母 信件 字母T
+letter-u	字母 信件 字母U
+letter-v	字母 信件 字母V
+letter-w	字母 信件 字母W
+letter-x	字母 信件 关闭 叉号 取消
+letter-y	字母 信件 字母Y
+letter-z	字母 信件 字母Z
+letters	字母 字符 语言 文本 文字
+library	资料库 图书馆 相册 专辑 高
+library-big	资料库 图书馆 大
+life-buoy	救生圈 帮助中心 客服 救生 生命 浮标
+ligature	连字 文本 文字
+lightbulb	灯泡 灵感 发光
+lightbulb-off	灯泡 灵感 发光 关闭 禁用
+lighthouse	灯塔 指引 帮助 地标 银行
+line-dot-bottom-vertical	线条 折线 圆点 未读 标记 底部 下对齐 垂直 纵向
+line-dot-left-horizontal	线条 折线 圆点 未读 标记 左 向左 水平 横向
+line-dot-right-horizontal	线条 折线 圆点 未读 标记 右 向右 水平 横向
+line-dot-top-vertical	线条 折线 圆点 未读 标记 顶部 上 垂直 纵向
+line-height	线条 折线 行高 身高 高度
+line-squiggle	线条 折线 波浪线 涂鸦
+line-style	线条 折线 样式
+link	链接 超链接
+link-broken	断开链接 失效链接 链接 超链接 断开 损坏
+link-horizontal	链接 超链接 水平 横向
+link-horizontal-broken	链接 超链接 水平 横向 断开 损坏
+link-horizontal-off	链接 超链接 水平 横向 关闭 禁用
+link-interlocked	链接 超链接 互锁
+link-off	链接 超链接 关闭 禁用
+list	列表 清单 清除格式 线条 音频波
+list-check	列表 清单 勾选 对勾 完成
+list-checks	列表 清单 多选 对勾
+list-chevrons-down-up	列表 清单 双箭头 向下 下 向上 上
+list-chevrons-up-down	列表 清单 双箭头 向上 上 向下 下
+list-clock	列表 清单 时钟 时间
+list-collapse	列表 清单 收起 折叠
+list-end	列表 清单 末尾 终点 右对齐
+list-filter	列表 清单 筛选 过滤
+list-filter-plus	列表 清单 筛选 过滤 加号 添加 新建
+list-indent-decrease	列表 清单 缩进 减少
+list-indent-increase	列表 清单 缩进 增加
+list-minus	列表 清单 减号 移除 减少
+list-music	列表 清单 音乐 音符
+list-ordered	列表 清单 有序 编号
+list-plus	列表 清单 加号 添加 新建
+list-restart	列表 清单 重启 重新开始
+list-sort-ascending	列表 清单 排序 升序 递增
+list-sort-descending	列表 清单 排序 降序 递减
+list-start	列表 清单 开始 起点
+list-todo	列表 清单 待办 任务
+list-tree	列表 清单 树 树木
+list-video	列表 清单 视频 摄像 录像
+list-x	列表 清单 关闭 叉号 取消
+list-x-corner	列表 清单 关闭 叉号 取消 拐角 折角
+loader	加载中 转圈 等待
+loader-circle	加载中 转圈 等待 圆形 圆圈
+loader-pinwheel	加载中 转圈 等待 风车 加载
+locate	定位 瞄准 十字 医疗 位置
+locate-fixed	定位 瞄准 已定位 固定
+locate-off	定位 瞄准 关闭 禁用
+lock	锁 锁定 加密 隐私
+lock-keyhole	锁 锁定 加密 隐私 锁孔
+lock-keyhole-open	锁 锁定 加密 隐私 锁孔 打开 展开
+lock-open	解锁 已开启 锁 锁定 加密 隐私 打开 展开
+log-in	登录 进入 日志 入
+log-out	退出登录 注销 登录 日志 出 导出
+logs	日志 记录 清除格式 线条 音频波
+lollipop	棒棒糖 糖果 甜点 布丁 食物
+luggage	行李箱 旅行 行李
+magnet	磁铁 吸附 锁 锁定
+mail	邮件 信封 邮箱
+mail-badge	邮件 信封 邮箱 徽章 认证 角标
+mail-check	邮件 信封 邮箱 勾选 对勾 完成
+mail-clock	邮件 信封 邮箱 时钟 时间
+mail-dot	未读邮件 新邮件 邮件 信封 邮箱 圆点 未读 标记
+mail-exclamation-point	邮件 信封 邮箱 感叹号 警告 注意 点
+mail-minus	邮件 信封 邮箱 减号 移除 减少
+mail-open	已读邮件 打开信件 邮件 信封 邮箱 打开 展开
+mail-pen	邮件 信封 邮箱 钢笔 编辑 书写
+mail-plus	邮件 信封 邮箱 加号 添加 新建
+mail-question-mark	邮件 信封 邮箱 疑问 问号 帮助 标记 符号
+mail-search	邮件 信封 邮箱 搜索 查找 放大镜
+mail-send	邮件 信封 邮箱 发送 纸飞机
+mail-x	邮件 信封 邮箱 关闭 叉号 取消
+mailbox	信箱 邮筒 字母 字符 列表 清单
+mails	多封邮件 复制 拷贝 字母 字符
+mango	芒果 食物
+map	地图 导航 位置 方向
+map-minus	地图 导航 减号 移除 减少
+map-pin	定位 地点 坐标 打卡 地图 导航 图钉 置顶 固定
+map-pin-check	地图 导航 图钉 置顶 固定 勾选 对勾 完成
+map-pin-check-inside	地图 导航 图钉 置顶 固定 勾选 对勾 完成 内部
+map-pin-house	地图 导航 图钉 置顶 固定 房子 首页 主页 家
+map-pin-minus	地图 导航 图钉 置顶 固定 减号 移除 减少
+map-pin-minus-inside	地图 导航 图钉 置顶 固定 减号 移除 减少 内部
+map-pin-off	地图 导航 图钉 置顶 固定 关闭 禁用
+map-pin-pen	地图 导航 图钉 置顶 固定 钢笔 编辑 书写
+map-pin-plus	地图 导航 图钉 置顶 固定 加号 添加 新建
+map-pin-plus-inside	地图 导航 图钉 置顶 固定 加号 添加 新建 内部
+map-pin-search	地图 导航 图钉 置顶 固定 搜索 查找 放大镜
+map-pin-x	地图 导航 图钉 置顶 固定 关闭 叉号 取消
+map-pin-x-inside	地图 导航 图钉 置顶 固定 关闭 叉号 取消 内部
+map-pinned	地图 导航 已置顶
+map-plus	地图 导航 加号 添加 新建
+margin	边距 方框 盒子 间隙 布局 排版
+margin-bottom	边距 底部 下对齐
+margin-horizontal	边距 水平 横向
+margin-left	边距 左 向左
+margin-right	边距 右 向右
+margin-top	边距 顶部 上
+margin-vertical	边距 垂直 纵向
+mars	男 火星 男性 男人
+mars-stroke	男 火星 描边 笔画
+martini	鸡尾酒 酒吧 柱 横条 玻璃 杯子
+maximize	最大化 全屏 展开
+maximize-2	全屏 放大 弹性缩放 最大化 展开 2
+medal	奖牌 勋章 奖章 荣誉 奖杯 冠军
+megaphone	喇叭 公告 推广
+megaphone-off	喇叭 公告 推广 关闭 禁用
+memory-stick	内存条 内存 盲杖 摇杆
+menu	菜单 目录 汉堡 快餐 导航 方向
+merge	合并 组合 拐角 连接
+message-circle	气泡 聊天 消息 短信 微信 评论 圆形 圆圈
+message-circle-check	消息 聊天 评论 圆形 圆圈 勾选 对勾 完成
+message-circle-code	消息 聊天 评论 圆形 圆圈 代码 编程
+message-circle-dashed	消息 聊天 评论 圆形 圆圈 虚线 草稿
+message-circle-dashed-check	消息 聊天 评论 圆形 圆圈 虚线 草稿 勾选 对勾 完成
+message-circle-exclamation-point	消息 聊天 评论 圆形 圆圈 感叹号 警告 注意 点
+message-circle-heart	消息 聊天 评论 圆形 圆圈 心 喜欢 收藏 爱心
+message-circle-more	正在输入 聊天 吐司 评论 消息 圆形 圆圈 更多
+message-circle-off	消息 聊天 评论 圆形 圆圈 关闭 禁用
+message-circle-plus	消息 聊天 评论 圆形 圆圈 加号 添加 新建
+message-circle-question-mark	消息 聊天 评论 圆形 圆圈 疑问 问号 帮助 标记 符号
+message-circle-reply	消息 聊天 评论 圆形 圆圈 回复 应答
+message-circle-text	消息 聊天 评论 圆形 圆圈 文本 文字 正文
+message-circle-x	消息 聊天 评论 圆形 圆圈 关闭 叉号 取消
+message-square	消息 聊天 评论 方形 正方形 停止
+message-square-check	消息 聊天 评论 方形 正方形 停止 勾选 对勾 完成
+message-square-code	消息 聊天 评论 方形 正方形 停止 代码 编程
+message-square-dashed	消息 聊天 评论 方形 正方形 停止 虚线 草稿
+message-square-diff	消息 聊天 评论 方形 正方形 停止 差异 对比 加减
+message-square-dot	消息 聊天 评论 方形 正方形 停止 圆点 未读 标记
+message-square-exclamation-point	消息 聊天 评论 方形 正方形 停止 感叹号 警告 注意 点
+message-square-heart	消息 聊天 评论 方形 正方形 停止 心 喜欢 收藏 爱心
+message-square-lock	消息 聊天 评论 方形 正方形 停止 锁 锁定 加密 隐私
+message-square-more	消息 聊天 评论 方形 正方形 停止 更多
+message-square-off	消息 聊天 评论 方形 正方形 停止 关闭 禁用
+message-square-plus	消息 聊天 评论 方形 正方形 停止 加号 添加 新建
+message-square-quote	消息 聊天 评论 方形 正方形 停止 引用 引号
+message-square-reply	消息 聊天 评论 方形 正方形 停止 回复 应答
+message-square-share	消息 聊天 评论 方形 正方形 停止 分享 转发
+message-square-text	消息 聊天 评论 方形 正方形 停止 文本 文字 正文
+message-square-x	消息 聊天 评论 方形 正方形 停止 关闭 叉号 取消
+messages-circle	多条消息 聊天 会话 圆形 圆圈
+messages-square	对话 群聊 论坛 会话 多条消息 聊天 方形 正方形 停止
+metronome	节拍器 节奏 音频 声音 控制
+mic	麦克风 录音 语音
+mic-audio-lines	麦克风 录音 语音 音频 声音 线条 音频波
+mic-off	麦克风 录音 语音 关闭 禁用
+mic-signal	麦克风 录音 语音 信号 强度
+mic-vocal	麦克风 录音 语音 人声
+microchip	微芯片 硬件 芯片 电路
+microscope	显微镜 科研 医疗 医学
+microwave	微波炉
+midi-port	音乐接口 MIDI 接口 端口
+milestone	里程碑 路牌 控制 前进 转发
+milk	牛奶 饮品 瓶子 水
+milk-off	牛奶 饮品 关闭 禁用
+minimize	最小化 收起 缩小
+minimize-2	最小化 收起 缩小 2
+minus	减号 移除 减少
+mirror-rectangular	镜像 翻转 矩形
+mirror-round	镜像 翻转 圆角 圆形
+monitor	显示器 桌面 电脑 屏幕
+monitor-activity	显示器 桌面 电脑 屏幕 心率 脉搏 活跃 波形
+monitor-check	显示器 桌面 电脑 屏幕 勾选 对勾 完成
+monitor-cloud	显示器 桌面 电脑 屏幕 云 云端
+monitor-cog	显示器 桌面 电脑 屏幕 齿轮 设置
+monitor-dot	显示器 桌面 电脑 屏幕 圆点 未读 标记
+monitor-down	显示器 桌面 电脑 屏幕 向下 下
+monitor-off	显示器 桌面 电脑 屏幕 关闭 禁用
+monitor-pause	显示器 桌面 电脑 屏幕 暂停
+monitor-pc	显示器 桌面 电脑 屏幕 台式机
+monitor-play	显示器 桌面 电脑 屏幕 播放 开始
+monitor-smartphone	显示器 桌面 电脑 屏幕 手机 智能手机
+monitor-speaker	显示器 桌面 电脑 屏幕 音箱 扬声器
+monitor-stop	显示器 桌面 电脑 屏幕 停止 结束
+monitor-up	显示器 桌面 电脑 屏幕 向上 上
+monitor-x	显示器 桌面 电脑 屏幕 关闭 叉号 取消
+moon	月亮 夜间 深色模式
+moon-star	月亮 夜间 深色模式 星星 星标 收藏 评分
+mop	拖把 清洁 打扫 楼层 地灯
+mop-sparkles	拖把 闪光 星星 特效 AI
+moped	电动车 小摩托 硬盘 云盘 摩托车
+mosque	清真寺 大楼 建筑 穹顶
+motorbike	摩托车 硬盘 云盘
+mound-shovel	土丘 铁锹 铲子
+mountain	高山 户外 风景
+mountain-snow	高山 户外 风景 雪 下雪
+mouse	鼠标 指针 点击 卷轴 滚动
+mouse-left	鼠标 指针 左 向左
+mouse-off	鼠标 指针 关闭 禁用
+mouse-pointer	鼠标 指针 点击
+mouse-pointer-2	鼠标 指针 点击 2
+mouse-pointer-2-off	鼠标 指针 点击 2 关闭 禁用
+mouse-pointer-ban	鼠标 指针 点击 禁止 屏蔽
+mouse-pointer-click	鼠标 指针 点击
+mouse-right	鼠标 指针 右 向右
+mouth	嘴 说话 无障碍 辅助功能 朗读 语音气泡
+mouth-off	嘴 说话 关闭 禁用
+move	移动 拖拽 箭头
+move-3d	移动 拖拽 三维 立体 3D
+move-diagonal	移动 拖拽 对角 斜向
+move-diagonal-2	移动 拖拽 对角 斜向 2
+move-down	移动 拖拽 向下 下
+move-down-left	移动 拖拽 向下 下 左 向左
+move-down-right	移动 拖拽 向下 下 右 向右
+move-horizontal	移动 拖拽 水平 横向
+move-left	移动 拖拽 左 向左
+move-right	移动 拖拽 右 向右
+move-up	移动 拖拽 向上 上
+move-up-left	移动 拖拽 向上 上 左 向左
+move-up-right	移动 拖拽 向上 上 右 向右
+move-vertical	移动 拖拽 垂直 纵向
+navigation	导航 方向 定位
+navigation-2	导航 方向 定位 2
+navigation-2-off	导航 方向 定位 2 关闭 禁用
+navigation-off	导航 方向 定位 关闭 禁用
+nepali-rupee	尼泊尔货币 卢比货币 钞票 现金 钱
+network	网络 树 树木
+newspaper	新闻 报纸 文章
+nfc	近场通信 刷卡 NFC
+nigerian-naira	尼日利亚货币 奈拉货币 钞票 现金 钱
+non-binary	非 二进制 数据
+notebook	笔记本 记事本 高 日记 便签 记事
+notebook-dot	笔记本 记事本 圆点 未读 标记
+notebook-pen	笔记本 记事本 钢笔 编辑 书写
+notebook-tabs	笔记本 记事本 标签页
+notebook-text	笔记本 记事本 文本 文字 正文
+notepad-text	便签 记事 文本 文字 正文
+notepad-text-dashed	便签 记事 文本 文字 正文 虚线 草稿
+numbers	数字 编号 数位
+nut	坚果 螺母 食物
+nut-off	坚果 螺母 关闭 禁用
+octagon	八边形 停止牌 停止 结束
+octagon-exclamation-point	八边形 停止牌 感叹号 警告 注意 点
+octagon-minus	八边形 停止牌 减号 移除 减少
+octagon-pause	八边形 停止牌 暂停
+octagon-x	八边形 停止牌 关闭 叉号 取消
+omega	欧米伽 电阻 符号 文本 文字
+opacity	不透明度 透明 清除 空白 筛选 过滤
+option	选项 按钮 钥匙 密钥 键盘 输入
+orbit	轨道 星球 空格 空间
+origami	折纸 千纸鹤 小鸟 飞鸟 纸张
+package	包裹 安装包 组件
+package-2	包裹 安装包 组件 2
+package-arrow-bend-up-left	包裹 安装包 组件 箭头 转弯 弯曲 向上 上 左 向左
+package-check	包裹 安装包 组件 勾选 对勾 完成
+package-minus	包裹 安装包 组件 减号 移除 减少
+package-open	包裹 安装包 组件 打开 展开
+package-pen	包裹 安装包 组件 钢笔 编辑 书写
+package-plus	包裹 安装包 组件 加号 添加 新建
+package-question-mark	包裹 安装包 组件 疑问 问号 帮助 标记 符号
+package-search	包裹 安装包 组件 搜索 查找 放大镜
+package-x	包裹 安装包 组件 关闭 叉号 取消
+paint-bucket	油漆 涂色 颜料桶 水桶
+paint-gun	油漆 涂色 喷枪
+paint-roller	油漆 涂色 滚筒刷 粉刷
+paintbrush	画笔 笔刷 刷子 颜色
+paintbrush-vertical	画笔 笔刷 垂直 纵向
+palette	调色板 主题 颜色
+panda	熊猫 国宝
+panel-bottom	面板 侧栏 底部 下对齐
+panel-bottom-close	面板 侧栏 底部 下对齐 关闭 叉
+panel-bottom-dashed	面板 侧栏 底部 下对齐 虚线 草稿
+panel-bottom-open	面板 侧栏 底部 下对齐 打开 展开
+panel-left	面板 侧栏 左 向左
+panel-left-close	面板 侧栏 左 向左 关闭 叉
+panel-left-dashed	面板 侧栏 左 向左 虚线 草稿
+panel-left-open	面板 侧栏 左 向左 打开 展开
+panel-left-right-dashed	面板 侧栏 左 向左 右 向右 虚线 草稿
+panel-right	面板 侧栏 右 向右
+panel-right-close	面板 侧栏 右 向右 关闭 叉
+panel-right-dashed	面板 侧栏 右 向右 虚线 草稿
+panel-right-open	面板 侧栏 右 向右 打开 展开
+panel-top	面板 侧栏 顶部 上
+panel-top-bottom-dashed	面板 侧栏 顶部 上 底部 下对齐 虚线 草稿
+panel-top-close	面板 侧栏 顶部 上 关闭 叉
+panel-top-dashed	面板 侧栏 顶部 上 虚线 草稿
+panel-top-open	面板 侧栏 顶部 上 打开 展开
+panels-left-bottom	多面板 左 向左 底部 下对齐
+panels-right-bottom	多面板 右 向右 底部 下对齐
+panels-top-left	多面板 顶部 上 左 向左
+paper-bag	纸张 购物袋 包
+paperclip	回形针 附件 文件 文档
+parasol	遮阳伞 沙滩 海滩 太阳 晴天
+parentheses	圆括号 方括号 数组 电话 拨号
+park	公园 停车 果岭 高尔夫 横屏 风景
+parking-meter	停车场 停车 停车表 仪表
+party-popper	派对 庆祝 礼花
+pause	暂停 音乐 音符 停止 结束
+paw-print	爪印 宠物 动物 打印 印记
+pc-case	台式机 电脑 机箱 大小写 手提箱
+pen	钢笔 编辑 书写
+pen-line	钢笔 编辑 书写 线条 折线
+pen-off	钢笔 编辑 书写 关闭 禁用
+pen-tool	钢笔 编辑 书写 工具
+pencil	铅笔 编辑 新建 草稿
+pencil-line	铅笔 编辑 线条 折线
+pencil-off	铅笔 编辑 关闭 禁用
+pencil-ruler	铅笔 编辑 尺子 测量
+pencil-sparkles	铅笔 编辑 闪光 星星 特效 AI
+pentagon	五边形
+percent	百分比 折扣 比例 宽高比 标签 价签
+perfume-bottle	香水 瓶子 礼物 礼盒 喷雾 涂鸦
+person	人体 人物 无障碍 辅助功能 心率 脉搏
+person-arms-spread	人体 全身 无障碍 人物 双臂 展开 伸展
+person-cycling	骑行 自行车 单车 人体 人物
+person-ellipse	人体 人物 椭圆
+person-height	人体 人物 行高 身高 高度
+person-running	人体 人物 跑步 运行
+person-sitting	人体 人物 坐姿 休息
+person-swimming	人体 人物 游泳
+person-walking	步行 散步 导航 人体 人物 走路
+person-walking-cane	人体 人物 步行 走路 手杖 拐杖
+person-walking-stick	人体 人物 步行 走路 盲杖 摇杆
+person-wheelchair	人体 人物 轮椅 无障碍
+person-wheelchair-mobility	无障碍 轮椅 辅助功能 人体 人物 行动辅助
+persons-holding-hands	多人 牵手 托举 双手
+phi	空集 直径 字母 信件 符号
+philippine-peso	菲律宾比索 比索货币 钞票 现金 钱
+phone	电话 手机 通话
+phone-call	电话 手机 通话 拨号
+phone-forwarded	电话 手机 通话 已转接
+phone-incoming	电话 手机 通话 来电 呼入
+phone-log	电话 手机 通话 登录 日志
+phone-missed	电话 手机 通话 未接来电
+phone-off	电话 手机 通话 关闭 禁用
+phone-outgoing	电话 手机 通话 呼出 去电
+pi	圆周率 数学 代码 编程 符号
+piano	钢琴 琴键 音频 声音 音乐 音符
+pickaxe	镐 挖矿 大楼 建筑 施工 建设
+picture-in-picture	画中画 图片 入 进入
+picture-in-picture-2	画中画 图片 入 进入 2
+piggy-bank	存钱罐 小猪 储蓄 银行
+pilcrow	段落符 换行 标记 符号
+pilcrow-left	段落符 换行 左 向左
+pilcrow-right	段落符 换行 右 向右
+pill	药丸 胶囊 医药
+pill-bottle	药丸 胶囊 医药 瓶子
+pin	图钉 置顶 固定
+pin-off	图钉 置顶 固定 关闭 禁用
+pipette	吸管 取色器 颜色 眼睛 查看
+pizza	披萨 食物 饼图 派
+plane	飞机 航班 飞行
+plane-landing	飞机 航班 飞行 降落 到达
+plane-off	飞机 航班 飞行 关闭 禁用
+plane-takeoff	飞机 航班 飞行 起飞 出发
+plant-pot	植物 汤锅 烹饪
+play	播放 开始 音频 声音 音乐 音符
+play-off	播放 开始 关闭 禁用
+playing-card	扑克牌 卡片 银行卡
+playing-cards	扑克牌 卡片 游戏 手 手势
+playing-cards-fan	扑克牌 卡片 风扇 散热
+plug	插头 电源 插件
+plug-2	插头 电源 插件 2
+plug-zap	插头 电源 插件 闪电 闪光灯 快充 能量
+plus	加号 添加 新建
+pocket-knife	口袋 刀 刀具
+podium	领奖台 讲台 奖章 荣誉 数字 数位
+pointer	指针 点击 鼠标
+pointer-off	指针 点击 关闭 禁用
+popcorn	爆米花 电影 糖果 影院
+popsicle	冰棒 雪糕 奶油 冰淇淋 食物
+pound-sterling	英镑 货币
+power	电源 开关 二进制 数据 按钮
+power-off	电源 开关 关闭 禁用
+presentation	演示 幻灯片 画架 学校 教育
+printer	打印机 打印 印记
+printer-3d	打印机 打印 三维 立体 3D
+printer-check	打印机 打印 勾选 对勾 完成
+printer-x	打印机 打印 关闭 叉号 取消
+projector	投影仪 影院 胶片 电影 首页 主页
+proportions	比例 画幅 桌面 电脑 宽高 尺寸
+puzzle	拼图 插件 扩展
+pyramid	金字塔 棱镜 地标 银行 三角形
+qr-code	二维码 扫码 收款码 代码 编程
+question-mark	疑问 问号 帮助 标记 符号
+quote	引用 引号
+rabbit	兔子 敏捷 快进 快 啤酒花
+radar	雷达 扫描 定位 瞄准 扫码
+radiation	辐射 核
+radical	根号 数学 根目录 树根 方形 正方形
+radio	广播 电台 信号
+radio-off	广播 电台 信号 关闭 禁用
+radio-receiver	广播 电台 信号 听筒 接收器
+radio-tower	广播 电台 信号 信号塔 塔
+radius	圆角半径 半径 圆形 圆圈
+rainbow	彩虹 清除 空白
+rat	老鼠 鼠标 指针
+ratio	比例 宽高比 画幅
+receipt	收据 账单 小票
+receipt-cent	收据 账单 小票 美分 硬币
+receipt-euro	收据 账单 小票 欧元 货币
+receipt-indian-rupee	收据 账单 小票 印度卢比 卢比货币
+receipt-japanese-yen	收据 账单 小票 日元 人民币 货币
+receipt-pound-sterling	收据 账单 小票 英镑 货币
+receipt-russian-ruble	收据 账单 小票 俄罗斯卢布 卢布货币
+receipt-swiss-franc	收据 账单 小票 瑞士法郎
+receipt-text	收据 账单 小票 文本 文字 正文
+receipt-turkish-lira	收据 账单 小票 土耳其里拉 里拉货币
+rectangle-circle	矩形 长方形 圆形 圆圈
+rectangle-ellipsis	矩形 长方形 更多 省略号
+rectangle-goggles	矩形 长方形 护目镜 滑雪镜 VR
+rectangle-horizontal	矩形 长方形 水平 横向
+rectangle-horizontal-play	矩形 长方形 水平 横向 播放 开始
+rectangle-horizontal-plus	矩形 长方形 水平 横向 加号 添加 新建
+rectangle-vertical	矩形 长方形 垂直 纵向
+recycle	回收 循环 箭头
+redo	重做 前进 转发
+redo-2	重做 恢复 转发 前进 2
+redo-dot	重做 前进 转发 圆点 未读 标记
+refresh-ccw	刷新 同步 逆时针 撤销
+refresh-ccw-dot	刷新 同步 逆时针 撤销 圆点 未读 标记
+refresh-cw	同步 循环刷新 更新 刷新 顺时针
+refresh-cw-off	刷新 同步 顺时针 关闭 禁用
+refrigerator	冰箱 保鲜
+regex	正则表达式 匹配 代码 编程 搜索 查找
+remove-formatting	移除 清除格式 清除 空白 删除 退格
+repeat	重复 循环 箭头
+repeat-1	重复 循环 1
+repeat-2	重复 循环 2
+repeat-off	重复 循环 关闭 禁用
+replace	替换 搜索 查找 交换
+replace-all	替换 全部 搜索 查找 交换
+reply	回复 应答
+reply-all	回复 应答 全部
+rewind	快退 倒回 音乐 音符
+ribbon	丝带 徽章 胶带 卷尺
+road	道路 公路 硬盘 云盘 地图 导航
+robot-arm	机器人 机械臂 手臂
+robot-vacuum	机器人 吸尘器 清洁 打扫 楼层 地灯
+rocket	火箭 发布 加速
+rocking-chair	摇椅 椅子
+roller-coaster	滚筒刷 粉刷 过山车 杯垫
+rose	玫瑰 花 礼物 礼盒 植物
+rotate-3d	旋转 刷新 三维 立体 3D
+rotate-ccw	旋转 刷新 逆时针 撤销
+rotate-ccw-clock	旋转 刷新 逆时针 撤销 时钟 时间
+rotate-ccw-key	旋转 刷新 逆时针 撤销 钥匙 密钥 密码
+rotate-ccw-square	旋转 刷新 逆时针 撤销 方形 正方形 停止
+rotate-cw	刷新 重新加载 顺时针 旋转
+rotate-cw-clock	旋转 刷新 顺时针 时钟 时间
+rotate-cw-fading-clock	旋转 刷新 顺时针 渐变 渐隐 时钟 时间
+rotate-cw-square	旋转 刷新 顺时针 方形 正方形 停止
+route	路线 路径 方向键 工作流 流向
+route-arrow-right	路线 路径 箭头 右 向右
+route-off	路线 路径 关闭 禁用
+router	路由器 网络 云 云端 电脑 主机
+rows-2	行 多行 2
+rows-2-plus-bottom	行 多行 2 加号 添加 新建 底部 下对齐
+rows-2-plus-top	行 多行 2 加号 添加 新建 顶部 上
+rows-3	行 多行 3
+rows-4	行 多行 4
+rss	订阅 聚合 提醒 警告 收件箱 托盘
+rugby-ball	橄榄球 美式足球 球
+ruler	尺子 测量 宽高 尺寸 行高 身高
+ruler-dimension-line	尺子 测量 尺寸 线条 折线
+russian-ruble	俄罗斯卢布 卢布货币 钞票 现金 钱
+sailboat	帆船 航海 船 程序坞 停靠栏
+salad	沙拉 轻食 餐盘 卫星锅 食物
+sandwich	三明治 餐盘 卫星锅 食物
+satellite	卫星 通信 轨道 星球 空格 空间
+satellite-dish	卫星 通信 餐盘 卫星锅
+saudi-riyal	沙特货币 里亚尔货币 钞票 现金 钱
+save	保存 软盘
+save-all	保存 软盘 全部
+save-check	保存 软盘 勾选 对勾 完成
+save-off	保存 软盘 关闭 禁用
+save-pen	保存 软盘 钢笔 编辑 书写
+save-plus	保存 软盘 加号 添加 新建
+scale	天平 秤 缩放
+scale-3d	天平 秤 缩放 三维 立体 3D
+scaling	缩放 调整大小 天平 秤
+scan	扫描 扫码 识别
+scan-barcode	扫描 扫码 识别 条形码
+scan-box	扫描 扫码 识别 方框 盒子
+scan-eye	扫描 扫码 识别 眼睛 查看 显示
+scan-face	扫描 扫码 识别 表情 人脸
+scan-heart	扫描 扫码 识别 心 喜欢 收藏 爱心
+scan-line	扫描 扫码 识别 线条 折线
+scan-qr-code	扫描 扫码 识别 二维码 代码 编程
+scan-search	扫描 扫码 识别 搜索 查找 放大镜
+scan-square	扫描 扫码 识别 方形 正方形 停止
+scan-text	扫描 扫码 识别 文本 文字 正文
+school	学校 教育 大楼 建筑 毕业帽 学位
+scissors	剪刀 剪切
+scissors-line-dashed	剪刀 剪切 线条 折线 虚线 草稿
+scooter	滑板车 小绵羊 硬盘 云盘 电铃 电力
+scratch-blocks	抓痕 草稿 积木 模块 组件
+screen-share	屏幕 共享屏幕 分享 转发
+screen-share-off	屏幕 共享屏幕 分享 转发 关闭 禁用
+screw	螺丝 螺母 螺栓 螺丝刀 工具
+screwdriver	螺丝刀 工具 施工 建设 螺丝
+scroll	卷轴 滚动 代码 编程 文档
+scroll-text	卷轴 滚动 文本 文字 正文
+search	搜索 查找 放大镜
+search-check	搜索 查找 放大镜 勾选 对勾 完成
+search-code	搜索 查找 放大镜 代码 编程
+search-exclamation-point	搜索 查找 放大镜 感叹号 警告 注意 点
+search-slash	搜索 查找 放大镜 斜杠 禁用
+search-sparkles	搜索 查找 放大镜 闪光 星星 特效 AI
+search-x	搜索 查找 放大镜 关闭 叉号 取消
+section	章节 分节 标记 符号
+send	发送 纸飞机 飞机 飞行模式 邮件 信封
+send-horizontal	发送 纸飞机 水平 横向
+send-to-back	发送 纸飞机 至 到 返回 后退 左
+separator-horizontal	分隔线 分割 水平 横向
+separator-vertical	分隔线 分割 垂直 纵向
+server	服务器 主机 云 云端
+server-cog	服务器 主机 齿轮 设置
+server-crash	服务器 主机 崩溃 车祸
+server-nas	服务器 主机 网络存储 NAS
+server-off	服务器 主机 关闭 禁用
+server-plus	服务器 主机 加号 添加 新建
+settings	设置 偏好 齿轮
+settings-2	设置 偏好 齿轮 2
+shapes	形状 几何 积木 模块 圆形 圆圈
+share	分享 转发 网络
+share-2	社交分享 转发 分享面板 分享 2
+sheet	表格 工作表 数据表
+shell	海螺 命令行 沙滩 海滩 命令 快捷键
+shelving-unit	货架 单元 显示屏 机架 服务器柜
+shield	盾牌 安全 防护
+shield-ban	盾牌 安全 防护 禁止 屏蔽
+shield-check	安全认证 守护 已保护 验证器 盾牌 安全 防护 勾选 对勾 完成
+shield-cog	盾牌 安全 防护 齿轮 设置
+shield-cog-corner	盾牌 安全 防护 齿轮 设置 拐角 折角
+shield-ellipsis	盾牌 安全 防护 更多 省略号
+shield-exclamation-point	盾牌 安全 防护 感叹号 警告 注意 点
+shield-half	盾牌 安全 防护 一半
+shield-house	盾牌 安全 防护 房子 首页 主页 家
+shield-keyhole	盾牌 安全 防护 锁孔
+shield-lock	盾牌 安全 防护 锁 锁定 加密 隐私
+shield-minus	盾牌 安全 防护 减号 移除 减少
+shield-off	盾牌 安全 防护 关闭 禁用
+shield-plus	盾牌 安全 防护 加号 添加 新建
+shield-question-mark	盾牌 安全 防护 疑问 问号 帮助 标记 符号
+shield-user	盾牌 安全 防护 用户 个人 账号 头像
+shield-x	盾牌 安全 防护 关闭 叉号 取消
+ship	轮船 航运 船
+ship-cargo	轮船 航运 货船 货物
+ship-wheel	轮船 航运 车轮 方向盘
+shirt	衬衫 衣服 购物 商城 商店 店铺
+shopping-bag	购物袋 商城 应用商店 购物 包
+shopping-basket	购物 商城 篮子 购物篮
+shopping-cart	购物车 下单 电商 购物 商城
+shopping-cart-minus	购物 商城 购物车 减号 移除 减少
+shopping-cart-plus	购物 商城 购物车 加号 添加 新建
+shovel	铁锹 铲子 黑桃 铲
+shower-head	淋浴 花洒 头
+shredder	碎纸机 彻底删除 清除 空白 剪切
+shrimp	虾 海鲜
+shrimp-off	虾 海鲜 关闭 禁用
+shrink	缩小 收起 折叠
+shrub	灌木 公园 停车
+shuffle	随机 乱序 音乐 音符
+shuttlecock	羽毛球 羽毛 轻量
+sigma	求和 统计 数学
+signal	信号 强度 蜂窝 电话 手机
+signal-high	信号 强度 高
+signal-low	信号 强度 低
+signal-medium	信号 强度 中等
+signal-zero	信号 强度 零
+signature	签名 手写 收缩 合同 文档
+signpost	路标 指引 箭头 左 向左
+signpost-big	路标 指引 大
+siren	警报器 警笛 紧急
+siren-off	警报器 警笛 紧急 关闭 禁用
+sixteenth-notes	十六分音符 音乐 音符 笔记
+skip-back	上一首 上一段 开头 跳过 切歌 返回 后退 左
+skip-forward	下一首 下一段 结尾 跳过 切歌 前进 转发 右
+skull	骷髅 危险 骨头
+slash	斜杠 禁用 除号 分割
+slice	切片 披萨块 刀 刀具
+sliders-horizontal	调节 参数 设置 滑块 选项 水平 横向
+sliders-vertical	滑块 调节 参数 选项 垂直 纵向
+smartphone	手机 智能手机 显示屏 电话
+smartphone-charging	手机 智能手机 充电
+smartphone-nfc	手机 智能手机 近场通信 刷卡 NFC
+smartphone-user-round	手机 智能手机 用户 个人 账号 头像 圆角 圆形
+snail	蜗牛 慢 速度
+snowflake	雪花 寒冷 冬天
+soap-dispenser-droplet	肥皂 洗手液 按压瓶 水滴 湿度 颜色
+sofa	沙发 家居 扶手椅
+solar-panel	太阳能 光伏 面板 侧栏
+soup	热汤 美食 碗 餐碗 餐盘 卫星锅
+space	空格 空间 字母 字符 文本 文字
+spade	黑桃 铲 卡片 扑克牌
+sparkle	闪光 星光 人工智能 AI 筛选 过滤
+sparkles	闪光 星星 特效 AI
+speaker	音箱 扬声器 音频 声音 低音
+speech	朗读 语音气泡 无障碍 辅助功能 人群
+spell-check	拼写检查 勾选 对勾 完成
+spell-check-2	拼写检查 勾选 对勾 完成 2
+spline	样条曲线 平滑曲线 曲线 贝尔曲线 路径 轨迹
+spline-pointer	样条曲线 平滑曲线 指针 点击
+split	拆分 分屏 分支 除号 分割
+spool	线轴
+sport-shoe	运动 体育 运动鞋 跑鞋
+spotlight	聚光灯 焦点 戏剧 面具 对焦 专注
+spray-can	喷雾 涂鸦 罐头 喷雾罐
+sprout	嫩芽 成长 新生
+square	方形 正方形 停止
+square-activity	方形 正方形 停止 心率 脉搏 活跃 波形
+square-arrow-down	方形 正方形 停止 箭头 向下 下
+square-arrow-down-enter	方形 正方形 停止 箭头 向下 下 进入 回车
+square-arrow-down-exit	方形 正方形 停止 箭头 向下 下 退出 离开
+square-arrow-down-left	方形 正方形 停止 箭头 向下 下 左 向左
+square-arrow-down-left-enter	方形 正方形 停止 箭头 向下 下 左 向左 进入 回车
+square-arrow-down-left-exit	方形 正方形 停止 箭头 向下 下 左 向左 退出 离开
+square-arrow-down-right	方形 正方形 停止 箭头 向下 下 右 向右
+square-arrow-down-right-enter	方形 正方形 停止 箭头 向下 下 右 向右 进入 回车
+square-arrow-down-right-exit	方形 正方形 停止 箭头 向下 下 右 向右 退出 离开
+square-arrow-left	方形 正方形 停止 箭头 左 向左
+square-arrow-left-enter	方形 正方形 停止 箭头 左 向左 进入 回车
+square-arrow-left-exit	方形 正方形 停止 箭头 左 向左 退出 离开
+square-arrow-right	方形 正方形 停止 箭头 右 向右
+square-arrow-right-enter	方形 正方形 停止 箭头 右 向右 进入 回车
+square-arrow-right-exit	方形 正方形 停止 箭头 右 向右 退出 离开
+square-arrow-up	方形 正方形 停止 箭头 向上 上
+square-arrow-up-enter	方形 正方形 停止 箭头 向上 上 进入 回车
+square-arrow-up-exit	方形 正方形 停止 箭头 向上 上 退出 离开
+square-arrow-up-left	方形 正方形 停止 箭头 向上 上 左 向左
+square-arrow-up-left-enter	方形 正方形 停止 箭头 向上 上 左 向左 进入 回车
+square-arrow-up-left-exit	方形 正方形 停止 箭头 向上 上 左 向左 退出 离开
+square-arrow-up-right	方形 正方形 停止 箭头 向上 上 右 向右
+square-arrow-up-right-enter	方形 正方形 停止 箭头 向上 上 右 向右 进入 回车
+square-arrow-up-right-exit	方形 正方形 停止 箭头 向上 上 右 向右 退出 离开
+square-asterisk	方形 正方形 停止 星号 必填
+square-axis-dashed-horizontal	方形 正方形 停止 轴线 虚线 草稿 水平 横向
+square-axis-dashed-vertical	方形 正方形 停止 轴线 虚线 草稿 垂直 纵向
+square-axis-horizontal	方形 正方形 停止 轴线 水平 横向
+square-axis-vertical	方形 正方形 停止 轴线 垂直 纵向
+square-bookmark	方形 正方形 停止 书签 收藏
+square-bottom-dashed-scissors	方形 正方形 停止 底部 下对齐 虚线 草稿 剪刀 剪切
+square-chart-gantt	方形 正方形 停止 图表 统计 甘特图 进度
+square-check	复选框 已勾选 任务 方形 正方形 停止 勾选 对勾 完成
+square-check-big	方形 正方形 停止 勾选 对勾 完成 大
+square-chevron-down	方形 正方形 停止 箭头 尖括号 向下 下
+square-chevron-left	方形 正方形 停止 箭头 尖括号 左 向左
+square-chevron-right	方形 正方形 停止 箭头 尖括号 右 向右
+square-chevron-up	方形 正方形 停止 箭头 尖括号 向上 上
+square-chevrons-down	方形 正方形 停止 双箭头 向下 下
+square-chevrons-left	方形 正方形 停止 双箭头 左 向左
+square-chevrons-right	方形 正方形 停止 双箭头 右 向右
+square-chevrons-up	方形 正方形 停止 双箭头 向上 上
+square-code	方形 正方形 停止 代码 编程
+square-dashed	方形 正方形 停止 虚线 草稿
+square-dashed-bottom	方形 正方形 停止 虚线 草稿 底部 下对齐
+square-dashed-bottom-code	方形 正方形 停止 虚线 草稿 底部 下对齐 代码 编程
+square-dashed-kanban	方形 正方形 停止 虚线 草稿 看板 项目管理
+square-dashed-mouse-pointer	方形 正方形 停止 虚线 草稿 鼠标 指针 点击
+square-dashed-plus	方形 正方形 停止 虚线 草稿 加号 添加 新建
+square-dashed-search	方形 正方形 停止 虚线 草稿 搜索 查找 放大镜
+square-dashed-text	方形 正方形 停止 虚线 草稿 文本 文字 正文
+square-dashed-top-solid	方形 正方形 停止 虚线 草稿 顶部 上 实线 实心
+square-dashed-x	方形 正方形 停止 虚线 草稿 关闭 叉号 取消
+square-dashed-x-corner	方形 正方形 停止 虚线 草稿 关闭 叉号 取消 拐角 折角
+square-dimensions	方形 正方形 停止 宽高 尺寸
+square-divide	方形 正方形 停止 除号 分割
+square-dot	方形 正方形 停止 圆点 未读 标记
+square-equal	方形 正方形 停止 等于 双横线
+square-exclamation-point	方形 正方形 停止 感叹号 警告 注意 点
+square-function	方形 正方形 停止 函数 公式
+square-kanban	方形 正方形 停止 看板 项目管理
+square-kanban-plus	方形 正方形 停止 看板 项目管理 加号 添加 新建
+square-letter-a	方形 正方形 停止 字母 信件 字母A
+square-letter-b	方形 正方形 停止 字母 信件 字母B
+square-letter-c	方形 正方形 停止 字母 信件 字母C
+square-letter-d	方形 正方形 停止 字母 信件 字母D
+square-letter-e	方形 正方形 停止 字母 信件 字母E
+square-letter-f	方形 正方形 停止 字母 信件 字母F
+square-letter-g	方形 正方形 停止 字母 信件 字母G
+square-letter-h	方形 正方形 停止 字母 信件 字母H
+square-letter-i	方形 正方形 停止 字母 信件 字母I
+square-letter-j	方形 正方形 停止 字母 信件 字母J
+square-letter-k	方形 正方形 停止 字母 信件 字母K
+square-letter-l	方形 正方形 停止 字母 信件 字母L
+square-letter-m	方形 正方形 停止 字母 信件 字母M
+square-letter-n	方形 正方形 停止 字母 信件 字母N
+square-letter-o	方形 正方形 停止 字母 信件 字母O
+square-letter-p	方形 正方形 停止 字母 信件 字母P
+square-letter-p-off	方形 正方形 停止 字母 信件 字母P 关闭 禁用
+square-letter-q	方形 正方形 停止 字母 信件 字母Q
+square-letter-r	方形 正方形 停止 字母 信件 字母R
+square-letter-s	方形 正方形 停止 字母 信件 字母S
+square-letter-t	方形 正方形 停止 字母 信件 字母T
+square-letter-u	方形 正方形 停止 字母 信件 字母U
+square-letter-v	方形 正方形 停止 字母 信件 字母V
+square-letter-w	方形 正方形 停止 字母 信件 字母W
+square-letter-x	方形 正方形 停止 字母 信件 关闭 叉号 取消
+square-letter-y	方形 正方形 停止 字母 信件 字母Y
+square-letter-z	方形 正方形 停止 字母 信件 字母Z
+square-library	方形 正方形 停止 资料库 图书馆
+square-list	方形 正方形 停止 列表 清单
+square-menu	方形 正方形 停止 菜单 目录
+square-minus	方形 正方形 停止 减号 移除 减少
+square-mouse-pointer	方形 正方形 停止 鼠标 指针 点击
+square-off	方形 正方形 停止 关闭 禁用
+square-padding	方形 正方形 停止 内边距
+square-padding-bottom	方形 正方形 停止 内边距 底部 下对齐
+square-padding-horizontal	方形 正方形 停止 内边距 水平 横向
+square-padding-left	方形 正方形 停止 内边距 左 向左
+square-padding-right	方形 正方形 停止 内边距 右 向右
+square-padding-top	方形 正方形 停止 内边距 顶部 上
+square-padding-vertical	方形 正方形 停止 内边距 垂直 纵向
+square-pause	方形 正方形 停止 暂停
+square-pen	编辑 撰写 新建笔记 修改 方形 正方形 停止 钢笔 书写
+square-percent	方形 正方形 停止 百分比 折扣
+square-pi	方形 正方形 停止 圆周率 数学
+square-pilcrow	方形 正方形 停止 段落符 换行
+square-play	方形 正方形 停止 播放 开始
+square-plus	方形 正方形 停止 加号 添加 新建
+square-plus-corner	方形 正方形 停止 加号 添加 新建 拐角 折角
+square-power	方形 正方形 停止 电源 开关
+square-radical	方形 正方形 停止 根号 数学
+square-round-corner	方形 正方形 停止 圆角 圆形 拐角 折角
+square-scissors	方形 正方形 停止 剪刀 剪切
+square-sigma	方形 正方形 停止 求和 统计 数学
+square-slash	方形 正方形 停止 斜杠 禁用
+square-sparkles	方形 正方形 停止 闪光 星星 特效 AI
+square-split-horizontal	方形 正方形 停止 拆分 分屏 水平 横向
+square-split-vertical	方形 正方形 停止 拆分 分屏 垂直 纵向
+square-square	方形 正方形 停止
+square-stack	方形 正方形 停止 堆叠 栈
+square-star	方形 正方形 停止 星星 星标 收藏 评分
+square-stop	方形 正方形 停止 结束
+square-terminal	方形 正方形 停止 终端 命令行
+square-text	方形 正方形 停止 文本 文字 正文
+square-text-align-bottom-center	方形 正方形 停止 文本 文字 正文 对齐 底部 下对齐 居中 中心
+square-text-align-bottom-left	方形 正方形 停止 文本 文字 正文 对齐 底部 下对齐 左 向左
+square-text-align-bottom-right	方形 正方形 停止 文本 文字 正文 对齐 底部 下对齐 右 向右
+square-text-align-middle-center	方形 正方形 停止 文本 文字 正文 对齐 中间 居中 中心
+square-text-align-middle-left	方形 正方形 停止 文本 文字 正文 对齐 中间 左 向左
+square-text-align-middle-right	方形 正方形 停止 文本 文字 正文 对齐 中间 右 向右
+square-text-align-top-center	方形 正方形 停止 文本 文字 正文 对齐 顶部 上 居中 中心
+square-text-align-top-left	方形 正方形 停止 文本 文字 正文 对齐 顶部 上 左 向左
+square-text-align-top-right	方形 正方形 停止 文本 文字 正文 对齐 顶部 上 右 向右
+square-user	方形 正方形 停止 用户 个人 账号 头像
+square-user-round	方形 正方形 停止 用户 个人 账号 头像 圆角 圆形
+square-x	方形 正方形 停止 关闭 叉号 取消
+squares-exclude	多方块 排除 差集
+squares-intersect	多方块 交集 相交
+squares-subtract	多方块 相减 布尔减
+squares-unite	多方块 合并 布尔并集
+squircle	超椭圆 圆角方块
+squircle-dashed	超椭圆 圆角方块 虚线 草稿
+squirrel	松鼠
+stairs-arrow-down-left	楼梯 台阶 箭头 向下 下 左 向左
+stairs-arrow-up-right	楼梯 台阶 箭头 向上 上 右 向右
+stamp	印章 盖章 图章
+star	星星 星标 收藏 评分
+star-check	星星 星标 收藏 评分 勾选 对勾 完成
+star-half	星星 星标 收藏 评分 一半
+star-minus	星星 星标 收藏 评分 减号 移除 减少
+star-off	星星 星标 收藏 评分 关闭 禁用
+star-plus	星星 星标 收藏 评分 加号 添加 新建
+star-x	星星 星标 收藏 评分 关闭 叉号 取消
+steering-wheel	方向盘 驾驶 车轮
+step-back	单步 步骤 返回 后退 左
+step-forward	单步 步骤 前进 转发 右
+stethoscope	听诊器 医疗 心 喜欢 医学
+sticker	贴纸 表情 开心 笑脸 微笑
+sticky-note	便签 音符
+sticky-note-check	便签 音符 勾选 对勾 完成
+sticky-note-minus	便签 音符 减号 移除 减少
+sticky-note-off	便签 音符 关闭 禁用
+sticky-note-plus	便签 音符 加号 添加 新建
+sticky-note-x	便签 音符 关闭 叉号 取消
+sticky-notes	便签 音符 笔记
+stone	石头 矿石 硬 安全帽 实线 实心
+store	商店 店铺 大楼 建筑
+stretch-horizontal	拉伸 铺满 水平 横向
+stretch-vertical	拉伸 铺满 垂直 纵向
+strikethrough	删除线 清除 空白 十字 医疗
+stroke-line-cap-butt	描边 笔画 线条 折线 线帽 大写 平头
+stroke-line-cap-round	描边 笔画 线条 折线 线帽 大写 圆角 圆形
+stroke-line-cap-square	描边 笔画 线条 折线 线帽 大写 方形 正方形 停止
+stroke-line-join-bevel	描边 笔画 线条 折线 拐角 连接 斜角
+stroke-line-join-miter	描边 笔画 线条 折线 拐角 连接 尖角
+stroke-line-join-round	描边 笔画 线条 折线 拐角 连接 圆角 圆形
+stroke-width	描边 笔画 宽度 线宽
+subscript	下标 数字 数位 文本 文字
+summary	摘要 汇总 人工智能 AI 清除格式
+sun	太阳 晴天 浅色 亮度
+sun-dim	太阳 晴天 浅色 亮度 微光 低亮度
+sun-medium	太阳 晴天 浅色 亮度 中等
+sun-moon	太阳 晴天 浅色 亮度 月亮 夜间 深色模式
+sun-snow	太阳 晴天 浅色 亮度 雪 下雪
+sunrise	日出 早晨 时间
+sunset	日落 傍晚 夜晚 时间
+superscript	上标 数字 数位 文本 文字
+swatch-book	色卡 色板 书 阅读
+swiss-franc	瑞士法郎 钞票 现金 钱
+switch-camera	翻转镜头 前后摄像头 切换 开关 翻转 相机 拍照
+sword	长剑 攻击 游戏 骑士 马棋
+swords	双剑 对战 冲突 交叉 游戏
+syringe	注射器 疫苗 取色
+table	表格 数据表 网格 宫格 电子表格 Excel
+table-2	表格 数据表 2
+table-cells-merge	表格 数据表 单元格 合并
+table-cells-split	表格 数据表 单元格 拆分 分屏
+table-columns-split	表格 数据表 分栏 多列 拆分 分屏
+table-of-contents	表格 数据表 的 目录 大纲
+table-properties	表格 数据表 属性 详情
+table-rows-split	表格 数据表 行 多行 拆分 分屏
+table-tennis	表格 数据表 网球 乒乓
+tablet	平板电脑 药片 显示屏 屏幕 共享屏幕
+tablet-smartphone	平板电脑 药片 手机 智能手机
+tablets	药片
+tag	标签 价签 徽章 认证 标记 符号
+tag-plus	标签 价签 加号 添加 新建
+tag-x	标签 价签 关闭 叉号 取消
+tags	多标签 分类 价签
+tally-1	计数 笔画 1
+tally-2	计数 笔画 2
+tally-3	计数 笔画 3
+tally-4	计数 笔画 4
+tally-5	计数 笔画 5
+tangent	切线 正切 圆形 圆圈 曲线 贝尔曲线
+target	目标 靶心
+telescope	望远镜 探索 对焦 专注 空格 空间
+tennis-ball	网球 乒乓 球
+tent	帐篷 露营 美式 印度卢比
+tent-tree	帐篷 露营 树 树木
+terminal	终端 命令行 代码 编程 命令 快捷键
+test-tube	测试 实验 试管 软管
+test-tube-diagonal	测试 实验 试管 软管 对角 斜向
+test-tubes	测试 实验 试管
+text-align-center	文本 文字 正文 对齐 居中 中心
+text-align-end	文本 文字 正文 对齐 末尾 终点 右对齐
+text-align-justify	文本 文字 正文 对齐 两端对齐
+text-align-justify-center	文本 文字 正文 对齐 两端对齐 居中 中心
+text-align-justify-end	文本 文字 正文 对齐 两端对齐 末尾 终点 右对齐
+text-align-justify-start	文本 文字 正文 对齐 两端对齐 开始 起点
+text-align-start	文本 文字 正文 对齐 开始 起点
+text-cursor	文本 文字 正文 光标 输入
+text-cursor-input	文本 文字 正文 光标 输入
+text-initial	文本 文字 正文 首字母
+text-pen	文本 文字 正文 钢笔 编辑 书写
+text-quote	文本 文字 正文 引用 引号
+text-search	文本 文字 正文 搜索 查找 放大镜
+text-wrap	文本 文字 正文 自动换行 环绕
+theater	剧场 舞台 领奖台 讲台
+thermometer	温度计 气温
+thermometer-snowflake	温度计 气温 雪花 寒冷 冬天
+thermometer-sun	温度计 气温 太阳 晴天 浅色 亮度
+thumbs-down	点踩 反对 差评 拇指 点赞 向下 下
+thumbs-up	点赞 赞同 推荐 拇指 向上 上
+tic-tac-toe	井字 井字棋 棋
+ticket	票 门票 优惠券
+ticket-check	票 门票 优惠券 勾选 对勾 完成
+ticket-minus	票 门票 优惠券 减号 移除 减少
+ticket-percent	票 门票 优惠券 百分比 折扣
+ticket-plus	票 门票 优惠券 加号 添加 新建
+ticket-slash	票 门票 优惠券 斜杠 禁用
+ticket-x	票 门票 优惠券 关闭 叉号 取消
+tickets	多张票 虚线 草稿
+tickets-plane	多张票 飞机 航班 飞行
+timeline	时间轴 进度 多标签 分类
+timer	计时器 倒计时 秒表
+timer-off	计时器 倒计时 秒表 关闭 禁用
+timer-reset	计时器 倒计时 秒表 重置 清零
+toggle-left	开关 切换 左 向左
+toggle-right	开关 启用 状态切换 切换 右 向右
+toilet	洗手间 卫生间
+tombstone	墓碑
+tool-case	工具 机箱 大小写 手提箱
+toolbox	工具箱 方框 盒子 施工 建设
+toothbrush	牙刷 洗漱 清洁 打扫 把手
+toothbrush-sparkles	牙刷 洗漱 闪光 星星 特效 AI
+tornado	龙卷风 风 空气
+torus	圆环体 3D 甜点 布丁 甜甜圈 环形图
+touchpad	触控板 光标 输入
+touchpad-off	触控板 关闭 禁用
+towel-rack	毛巾 机架 服务器柜
+tower-control	信号塔 塔 控制
+toy-brick	玩具 小车 砖墙 防火墙
+tractor	拖拉机 农业
+traffic-cone	交通 红绿灯 圆锥 路锥
+trailer	拖车 房车
+train-front	火车 高铁 正面 置顶
+train-front-tunnel	火车 高铁 正面 置顶 隧道
+train-high-speed	火车 高铁 高 速度
+train-track	火车 高铁 轨道 追踪
+tram-front	有轨电车 地铁 正面 置顶
+transgender	跨性别
+trash	垃圾桶 删除 清空
+trash-leaf	垃圾桶 删除 清空 树叶 环保
+trash-off	垃圾桶 删除 清空 关闭 禁用
+tree-deciduous	树 树木 阔叶树
+tree-palm	树 树木 棕榈树 度假
+tree-pine	树 树木 松树 常青树
+trees	森林 树木 公园 停车 树
+trending-down	趋势 涨跌 向下 下
+trending-up	趋势 涨跌 向上 上
+trending-up-down	趋势 涨跌 向上 上 向下 下
+triangle	三角形 金字塔 棱镜
+triangle-dashed	三角形 虚线 草稿
+triangle-exclamation-point	警告 风险 异常 注意 三角形 感叹号 点
+triangle-right	三角形 右 向右
+trophy	奖杯 冠军 成就
+truck	卡车 物流 配送
+truck-electric	卡车 物流 配送 电铃 电力
+tube-lotion	试管 软管 护肤乳 防晒
+turkish-lira	土耳其里拉 里拉货币 钞票 现金 钱
+turntable	黑胶唱机 唱片 剪切 光盘
+turtle	乌龟 慢速 速度
+tv	电视 视频 直播
+tv-minimal	电视 视频 直播 极简
+tv-minimal-play	电视 视频 直播 极简 播放 开始
+type	字体 文字 排版
+type-outline	字体 文字 排版 描边 轮廓
+umbrella	雨伞 防护 下雨 雨
+umbrella-off	雨伞 防护 关闭 禁用
+underline	下划线 文本 文字
+undo	撤销 返回 重做 前进
+undo-2	撤销 撤回 回复 返回 2
+undo-dot	撤销 返回 圆点 未读 标记
+ungroup	取消编组 解组
+university	大学 高校 大楼 建筑 学校 教育
+unplug	拔出 断开
+upload	上传 发布 文件 文档
+usb	U盘 接口 公交 巴士
+usb-c-port	U盘 接口 字母C 端口
+user	用户 个人 账号 头像
+user-check	用户 个人 账号 头像 勾选 对勾 完成
+user-cog	用户 个人 账号 头像 齿轮 设置
+user-exclamation-point	用户 个人 账号 头像 感叹号 警告 注意 点
+user-group	用户 个人 账号 头像 分组 群组
+user-key	用户 个人 账号 头像 钥匙 密钥 密码
+user-lock	用户 个人 账号 头像 锁 锁定 加密 隐私
+user-minus	删除联系人 移除成员 用户 个人 账号 头像 减号 移除 减少
+user-pen	用户 个人 账号 头像 钢笔 编辑 书写
+user-plus	添加联系人 加好友 新用户 用户 个人 账号 头像 加号 添加 新建
+user-round	用户 个人 账号 头像 圆角 圆形
+user-round-arrow-left	用户 个人 账号 头像 圆角 圆形 箭头 左 向左
+user-round-check	用户 个人 账号 头像 圆角 圆形 勾选 对勾 完成
+user-round-clock	用户 个人 账号 头像 圆角 圆形 时钟 时间
+user-round-cog	用户 个人 账号 头像 圆角 圆形 齿轮 设置
+user-round-exclamation-point	用户 个人 账号 头像 圆角 圆形 感叹号 警告 注意 点
+user-round-group	用户 个人 账号 头像 圆角 圆形 分组 群组
+user-round-key	用户 个人 账号 头像 圆角 圆形 钥匙 密钥 密码
+user-round-minus	用户 个人 账号 头像 圆角 圆形 减号 移除 减少
+user-round-pen	用户 个人 账号 头像 圆角 圆形 钢笔 编辑 书写
+user-round-plus	用户 个人 账号 头像 圆角 圆形 加号 添加 新建
+user-round-search	用户 个人 账号 头像 圆角 圆形 搜索 查找 放大镜
+user-round-shield	用户 个人 账号 头像 圆角 圆形 盾牌 安全 防护
+user-round-star	用户 个人 账号 头像 圆角 圆形 星星 星标 收藏 评分
+user-round-x	用户 个人 账号 头像 圆角 圆形 关闭 叉号 取消
+user-search	用户 个人 账号 头像 搜索 查找 放大镜
+user-shield	用户 个人 账号 头像 盾牌 安全 防护
+user-star	用户 个人 账号 头像 星星 星标 收藏 评分
+user-x	用户 个人 账号 头像 关闭 叉号 取消
+users	用户组 群组 联系人 多人
+users-collaboration	用户组 群组 联系人 多人 协作 共享
+users-round	用户组 群组 联系人 多人 圆角 圆形
+users-round-collaboration	用户组 群组 联系人 多人 圆角 圆形 协作 共享
+utensils	餐具 餐厅 美食
+utensils-crossed	餐具 餐厅 美食 交叉
+utility-pole	电线杆 设施 灯杆 柱
+van	面包车 货车 购物车 硬盘 云盘
+variable	变量 参数 方括号 数组 代码 编程
+vault	保险箱 金库 银行 存钱罐
+vector-polygon	矢量 贝塞尔 多边形
+vector-square	矢量 贝塞尔 方形 正方形 停止
+vegan	纯素 植物 文本 文字
+venetian-mask	假面 隐私浏览 面具 遮罩
+venus	女 金星 女性 女人
+venus-and-mars	性别 男女 女 金星 与 男 火星
+vibrate	震动 触感 屏幕 共享屏幕 手机 智能手机
+vibrate-off	震动 触感 关闭 禁用
+video	视频 摄像 录像
+video-off	视频 摄像 录像 关闭 禁用
+videotape	录像带 磁带 录音带 胶片 电影
+view	视图 查看 眼睛
+virus	病毒 细菌 微生物 医疗 医学
+virus-off	病毒 关闭 禁用
+voicemail	语音信箱 录音 音频 声音 磁带 录音带
+volleyball	排球 沙滩 海滩 弹跳 足球
+volume	音量 声音 喇叭
+volume-1	低音量 声音 音量 喇叭 1
+volume-2	高音量 响亮 播报 音量 声音 喇叭 2
+volume-off	音量 声音 喇叭 关闭 禁用
+volume-x	静音 关闭声音 音量 声音 喇叭 关闭 叉号 取消
+vote	投票 选举 勾选 对勾 社交
+wallet	钱包 支付 支付宝 收款
+wallet-cards	钱包 支付 收款 卡片
+wallet-minimal	钱包 支付 收款 极简
+wallpaper	壁纸 背景 图片 照片 锁 锁定
+wand	魔棒 自动美化 人工智能 AI 闪光 星光
+wand-sparkles	魔法棒 特效 智能美化 魔棒 自动美化 闪光 星星 AI
+warehouse	仓库 大楼 建筑
+warehouse-waves	仓库 水波 信号波
+washing-machine	洗衣 洗衣机 机器
+watch	手表 智能表 时钟 时间
+waves-arrow-down	水波 信号波 箭头 向下 下
+waves-arrow-up	水波 信号波 箭头 向上 上
+waves-horizontal	水波 信号波 水平 横向
+waves-ladder	水波 信号波 梯子
+waves-vertical	水波 信号波 垂直 纵向
+waypoints	航点 节点 路径
+webcam	摄像头 相机 拍照
+webcam-off	摄像头 关闭 禁用
+webhook	钩子 回调 推送
+webhook-off	钩子 回调 关闭 禁用
+weight	重量 砝码 摇滚 金属手势
+weight-tilde	重量 砝码 波浪号
+wheat	小麦 粮食 麸质
+wheat-off	小麦 粮食 麸质 关闭 禁用
+whistle	哨子 裁判 提醒 警告 游戏
+whole-word	全音符 整体 词 文档
+wifi	无线网 WiFi 网络
+wifi-cog	无线网 WiFi 网络 齿轮 设置
+wifi-high	无线网 WiFi 网络 高
+wifi-lock	无线网 WiFi 网络 锁 锁定 加密 隐私
+wifi-low	无线网 WiFi 网络 低
+wifi-off	无线网 WiFi 网络 关闭 禁用
+wifi-pen	无线网 WiFi 网络 钢笔 编辑 书写
+wifi-sync	无线网 WiFi 网络 同步
+wifi-zero	无线网 WiFi 网络 零
+wind	风 空气 空调
+wind-arrow-down	风 空气 箭头 向下 下
+wind-arrow-up	风 空气 箭头 向上 上
+wine	红酒 酒杯 柱 横条 玻璃 杯子
+wine-off	红酒 酒杯 关闭 禁用
+workflow	工作流 流程 网络
+worm	蠕虫 电脑 主机 控制 病毒
+wrench	扳手 维修 构建 工具
+wrench-off	扳手 维修 构建 工具 关闭 禁用
+x	关闭 叉号 取消
+x-line-top	关闭 叉号 取消 线条 折线 顶部 上
+zap	闪电 闪光灯 快充 能量
+zap-off	关闭闪光灯 断电 闪电 闪光灯 快充 能量 关闭 禁用
+zodiac-aquarius	星座 水瓶座 空气 空调 符号 标志
+zodiac-aries	星座 白羊座 消防 火焰 符号 标志
+zodiac-cancer	星座 巨蟹座 海螺 命令行 符号 标志
+zodiac-capricorn	星座 摩羯座 地球 世界 高山 户外
+zodiac-gemini	星座 双子座 空气 空调 符号 标志
+zodiac-leo	星座 狮子座 皇冠 会员 消防 火焰
+zodiac-libra	星座 天秤座 空气 空调 符号 标志
+zodiac-ophiuchus	星座 蛇夫座 符号 标志 星星 星标
+zodiac-pisces	星座 双鱼座 鱼 海鲜 符号 标志
+zodiac-sagittarius	星座 射手座 箭头 消防 火焰
+zodiac-scorpio	星座 天蝎座 符号 标志 星星 星标
+zodiac-taurus	星座 金牛座 地球 世界 符号 标志
+zodiac-virgo	星座 处女座 地球 世界 符号 标志
+zoom-in	缩放 变焦 入 进入
+zoom-out	缩放 变焦 出 导出

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026, mochi-compose contributors. SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="mochi_back">Atrás</string>
+    <string name="mochi_search">Buscar</string>
+    <string name="mochi_clear">Borrar</string>
+    <string name="mochi_cancel">Cancelar</string>
+    <string name="mochi_done">Listo</string>
+    <string name="mochi_previous_field">Campo anterior</string>
+    <string name="mochi_next_field">Campo siguiente</string>
+    <string name="mochi_hide_password">Ocultar contraseña</string>
+    <string name="mochi_show_password">Mostrar contraseña</string>
+    <string name="mochi_remove_label">Quitar %1$s</string>
+    <string name="mochi_more_actions">Más acciones</string>
+    <string name="mochi_dismiss_tip">Cerrar sugerencia</string>
+    <string name="mochi_index">Índice</string>
+    <string name="mochi_page_of">Página %1$d de %2$d</string>
+    <string name="mochi_hours">h</string>
+    <string name="mochi_minutes">min</string>
+    <string name="mochi_seconds">s</string>
+    <string name="mochi_color">Color</string>
+    <string name="mochi_custom_theme_color">Color de tema personalizado</string>
+    <string name="mochi_custom_color">Color personalizado</string>
+    <string name="mochi_theme_color">Color del tema</string>
+    <string name="mochi_close">Cerrar</string>
+    <string name="mochi_grid">Cuadrícula</string>
+    <string name="mochi_spectrum">Espectro</string>
+    <string name="mochi_sliders">Reguladores</string>
+    <string name="mochi_opacity">Opacidad</string>
+    <string name="mochi_hue">Matiz</string>
+    <string name="mochi_saturation">Saturación</string>
+    <string name="mochi_chroma">Croma</string>
+    <string name="mochi_lightness">Luminosidad</string>
+    <string name="mochi_red">Rojo</string>
+    <string name="mochi_green">Verde</string>
+    <string name="mochi_blue">Azul</string>
+    <string name="mochi_recent_color">Color reciente</string>
+    <string name="mochi_revert_initial_color">Restaurar color inicial</string>
+    <string name="mochi_hex_color_value">Valor hexadecimal de color</string>
+    <string name="mochi_previous_month">Mes anterior</string>
+    <string name="mochi_next_month">Mes siguiente</string>
+    <string name="mochi_dismiss_toast">Cerrar aviso</string>
+    <string name="mochi_back_one_level">Volver al nivel anterior</string>
+    <string name="mochi_close_radial_menu">Cerrar menú radial</string>
+    <string name="mochi_back_to_parent_menu">Volver al menú anterior</string>
+    <string name="mochi_close_menu">Cerrar menú</string>
+    <string name="mochi_menu">Menú</string>
+    <string name="mochi_submenu">Submenú</string>
+</resources>

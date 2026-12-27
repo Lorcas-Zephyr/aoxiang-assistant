@@ -132,8 +132,7 @@ public class BackgroundSyncService extends Service {
         BackgroundSyncScheduler.schedule(this, RETRY_DELAY_MS);
         startForeground(SERVICE_NOTIFICATION_ID, serviceNotification("正在更新" + label(target)));
         if (BackgroundSyncScheduler.TARGET_BUS_REMINDER.equals(target)) {
-            BusNotifications.notifyDueDepartures(
-                    this, store, BusStorage.load(store), System.currentTimeMillis());
+            CampusReminderScheduler.syncAndSchedule(this);
             BackgroundSyncScheduler.schedule(this);
             finishService();
             return START_NOT_STICKY;
@@ -604,6 +603,7 @@ public class BackgroundSyncService extends Service {
             markCredentialsVerified();
         }
         applyExamUpdate(examRows, examSemesterId);
+        CampusReminderScheduler.syncAndSchedule(this);
         finishAttempt(importedCount > 0 || importedEmptySchedule);
     }
 
@@ -662,6 +662,7 @@ public class BackgroundSyncService extends Service {
                 .putLong(BusStorage.KEY_LAST_SYNC, result.snapshot.updatedAt);
         if (!no.isEmpty()) editor.putString(BusStorage.KEY_NO, no);
         editor.apply();
+        CampusReminderScheduler.syncAndSchedule(this);
         DataUpdateSignal.publish(this, DataUpdateSignal.TARGET_BUS);
         markCredentialsVerified();
         finishAttempt(true);

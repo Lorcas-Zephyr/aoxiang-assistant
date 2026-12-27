@@ -1,4 +1,8 @@
-apply plugin: "com.android.application"
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+    id "org.jetbrains.kotlin.plugin.compose"
+}
 
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -6,8 +10,30 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
-android { namespace "cn.nwpu.campus"; compileSdk 35
-    defaultConfig { applicationId "cn.nwpu.campus"; minSdk 26; targetSdk 35; versionCode 304; versionName "3.0.4" }
+android {
+    namespace "cn.nwpu.campus"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "cn.nwpu.campus"
+        minSdk 26
+        targetSdk 35
+        versionCode 304
+        versionName "3.0.4"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose true
+    }
+
+    androidResources {
+        noCompress += ["wav"]
+    }
 
     signingConfigs {
         release {
@@ -23,35 +49,37 @@ android { namespace "cn.nwpu.campus"; compileSdk 35
     buildTypes {
         release {
             signingConfig signingConfigs.release
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources false
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+}
+
 dependencies {
+    implementation "io.github.feice11:mochi-compose"
+    implementation "io.github.feice11:mochi-icons"
+    implementation "androidx.activity:activity-compose:1.10.1"
+    implementation platform("androidx.compose:compose-bom:2026.02.00")
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.foundation:foundation"
+    implementation "org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.2"
     implementation "com.google.zxing:core:3.5.3"
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.json:json:20240303"
 }
-
-// Package the same uni-app components as HarmonyOS. No remote UI is loaded by the APK.
-def frontend = rootProject.file('uniapp')
-def npmCommand = System.getProperty('os.name').startsWith('Windows') ? 'npm.cmd' : 'npm'
-def installUi = tasks.register('installCampusUi', Exec) {
-    workingDir frontend
-    inputs.files(new File(frontend, 'package.json'), new File(frontend, 'package-lock.json'))
-    outputs.file(new File(frontend, 'node_modules/.package-lock.json'))
-    commandLine npmCommand, 'ci', '--no-audit', '--no-fund'
-    onlyIf { !new File(frontend, 'node_modules/.bin/uni').exists() ||
-        new File(frontend, 'package-lock.json').lastModified() > new File(frontend, 'node_modules/.package-lock.json').lastModified() }
-}
-def buildUi = tasks.register('buildCampusUi', Exec) {
-    dependsOn installUi
-    workingDir frontend
-    inputs.files(fileTree(frontend) { include 'src/**', 'public/**', 'index.html', 'package*.json', 'vite.config.js' })
-    outputs.dir(layout.buildDirectory.dir('generated/campusAssets/campus'))
-    environment 'UNI_OUTPUT_DIR', layout.buildDirectory.dir('generated/campusAssets/campus').get().asFile.absolutePath
-    commandLine npmCommand, 'run', 'build'
-}
-android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/campusAssets'))
-tasks.named('preBuild').configure { dependsOn buildUi }

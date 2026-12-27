@@ -11,6 +11,7 @@ public class BootReceiver extends BroadcastReceiver {
         String action = received.getAction();
         ChecklistReminderScheduler.ensureChannel(context);
         ChecklistReminderScheduler.rescheduleAll(context);
+        CampusReminderScheduler.syncAndSchedule(context);
         if (!Intent.ACTION_BOOT_COMPLETED.equals(action)
                 && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
                 && !Intent.ACTION_TIME_CHANGED.equals(action)

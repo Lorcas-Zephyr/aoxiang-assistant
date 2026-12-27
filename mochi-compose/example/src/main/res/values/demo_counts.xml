@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026, mochi-compose contributors. SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <plurals name="demo_deletions">
+        <item quantity="one">Deleted once</item>
+        <item quantity="other">Deleted %1$d times</item>
+    </plurals>
+    <plurals name="demo_days">
+        <item quantity="one">1 day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+</resources>

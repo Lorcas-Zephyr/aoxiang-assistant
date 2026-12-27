@@ -1,7 +1,7 @@
 package cn.nwpu.campus;
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
@@ -95,7 +95,7 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-public class MainActivity extends Activity {
+public class MainActivity extends ComponentActivity {
     private static final String TAG = "AoxiangAssistant";
     private static final String EDUCATION_SSO = "https://jwxt.nwpu.edu.cn/student/sso-login";
     private static final String STUDENT_PORTRAIT =
@@ -283,6 +283,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle state) {
+        MochiEdgeToEdgeBridge.enable(this);
         super.onCreate(state);
         store = getSharedPreferences("campus_private", MODE_PRIVATE);
         themeColor = ScheduleStorage.loadThemeColor(store);
@@ -297,6 +298,7 @@ public class MainActivity extends Activity {
         checklists = ChecklistStore.load(store);
         ChecklistReminderScheduler.ensureChannel(this);
         ChecklistReminderScheduler.rescheduleAll(this);
+        CampusReminderScheduler.syncAndSchedule(this);
         if (normalizeSemesterSectionTimes() | normalizeSemesterStartDates()) {
             ScheduleStorage.saveSemesters(store, semesters);
         }
@@ -315,10 +317,10 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(backgroundColor());
         setContentView(root);
-        applySystemBarInsets();
         campusShell = new CampusShell(this, store, this::handleCampusAction);
         automationHost = new FrameLayout(this);
         automationHost.setVisibility(View.GONE);
+        applyAutomationHostInsets();
         root.addView(campusShell.view(), new FrameLayout.LayoutParams(-1, -1));
         root.addView(automationHost, new FrameLayout.LayoutParams(-1, -1));
         createNotificationChannel();
@@ -365,6 +367,7 @@ public class MainActivity extends Activity {
         refreshNetworkFeeFromSession();
         ChecklistReminderScheduler.deliverPending(this);
         checkBusDepartureReminders();
+        CampusReminderScheduler.syncAndSchedule(this);
         if (root != null && backgroundPermissionActivityPending) {
             backgroundPermissionActivityPending = false;
             root.postDelayed(this::continueBackgroundPermissionFlow, 350L);
@@ -555,8 +558,12 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (loginPromptVisible) {
-            if (loginDialog != null) loginDialog.cancel();
+        if (loginPromptVisible && loginDialog != null) {
+            loginDialog.cancel();
+            return;
+        }
+        if (campusShell != null && (campusShell.isLoginDialogShowing() || campusShell.isDecisionDialogShowing())) {
+            super.onBackPressed();
             return;
         }
         if (axxtLoginRunning) {
@@ -565,16 +572,6 @@ public class MainActivity extends Activity {
         }
         if (automationWeb != null) {
             dismissPortal();
-            return;
-        }
-        if (campusShell != null && currentTab != TAB_HOME) {
-            showTab(TAB_HOME);
-            return;
-        }
-        if (currentTab == TAB_SETTINGS && !settingsPanel.isEmpty()) {
-            settingsPanel = "";
-            if (currentPage != null) currentPage.scrollTo(0, 0);
-            showTab(TAB_SETTINGS);
             return;
         }
         super.onBackPressed();
@@ -690,6 +687,20 @@ public class MainActivity extends Activity {
                     else startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                             .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
                     break;
+                case "promoted_notifications":
+                    try {
+                        if (Build.VERSION.SDK_INT >= 36) {
+                            startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+                                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                        } else {
+                            startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                        }
+                    } catch (Exception ignored) {
+                        startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    }
+                    break;
                 case "alarm": requestExactAlarmPermission(); break;
                 case "battery": requestBatteryOptimizationPermission(); break;
                 case "startup": requestAutostartSettings(); break;
@@ -732,6 +743,7 @@ public class MainActivity extends Activity {
             else if (!Double.isNaN(electricityBalance)) updateElectricityAlert(electricityBalance);
         }
         ScheduleWidgetUpdater.updateAll(this);
+        CampusReminderScheduler.syncAndSchedule(this);
         if (automationWeb == null) scheduleAllAutomaticUpdates(1500L);
         syncBackgroundService();
     }
@@ -796,6 +808,15 @@ public class MainActivity extends Activity {
         root.addView(automationHost, 1, new FrameLayout.LayoutParams(-1, -1));
         pendingPreviousMainShell = previousMainShell;
         pendingPreviousAutomationHost = previousAutomationHost;
+    }
+
+    private void applyAutomationHostInsets() {
+        if (Build.VERSION.SDK_INT < 21 || automationHost == null) return;
+        automationHost.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        automationHost.requestApplyInsets();
     }
 
     private void applySystemBarInsets() {
@@ -3072,70 +3093,44 @@ public class MainActivity extends Activity {
         if (loginPromptVisible) return;
         loginPromptVisible = true;
         bringAppToFront();
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(0, 0, 0, 0);
-        // The timetable and shuttle identifiers can differ from the portal account.
         String[] saved = sessionOnly ? new String[]{"", ""} : readCredentials();
-        EditText username = new EditText(this);
-        username.setHint(sessionOnly ? "统一认证账号" : "学号");
-        username.setSingleLine(true);
-        username.setInputType(InputType.TYPE_CLASS_TEXT);
-        username.setText(saved[0]);
-        username.setAutofillHints(View.AUTOFILL_HINT_USERNAME);
-        username.setSaveEnabled(false);
-        styleDialogInput(username);
-        form.addView(username, new LinearLayout.LayoutParams(-1, dp(58)));
-        addGap(form, 10);
-        EditText password = new EditText(this);
-        password.setHint("翱翔门户密码");
-        password.setSingleLine(true);
-        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        password.setAutofillHints(View.AUTOFILL_HINT_PASSWORD);
-        password.setText(invalid ? "" : saved[1]);
-        password.setSaveEnabled(false);
-        styleDialogInput(password);
-        form.addView(password, new LinearLayout.LayoutParams(-1, dp(58)));
-        loginDialog = new Dialog(this);
-        Dialog dialog = loginDialog;
         String heading = sessionOnly ? (AxxtSession.hasUsableToken(this, store)
                 ? "刷新长期会话" : "建立长期会话") : "登录翱翔门户";
         String subtitle = invalid ? "账号或密码错误" : "";
-        showLoginActionPanel(dialog, "账号", heading, subtitle,
-                form, dp(354), sessionOnly ? "下一步" : "登录", () -> {
-                String account = username.getText().toString().trim();
-                String secret = password.getText().toString();
-                if (account.isEmpty() || secret.isEmpty()) {
-                    Toast.makeText(this, "请输入账号和密码", Toast.LENGTH_SHORT).show();
-                    return;
+        String usernameHint = sessionOnly ? "统一认证账号" : "学号";
+        String positiveLabel = sessionOnly ? "下一步" : "登录";
+        campusShell.showCredentialsDialog(
+                heading,
+                subtitle,
+                usernameHint,
+                saved[0],
+                invalid ? "" : saved[1],
+                positiveLabel,
+                (account, secret) -> {
+                    loginPromptVisible = false;
+                    if (sessionOnly) {
+                        beginAxxtSessionLogin(new String[]{account, secret});
+                        return;
+                    }
+                    if (!saveCredentials(account, secret)) return;
+                    store.edit().remove(INTERACTIVE_AUTH_REQUIRED)
+                            .remove(INTERACTIVE_AUTH_TARGET).apply();
+                    pendingSmsCode = "";
+                    refreshAccountPageIfVisible();
+                    stopBackgroundService();
+                    CookieManager.getInstance().flush();
+                    openPortal(resumeTarget, resumeInBackground);
+                },
+                () -> {
+                    loginPromptVisible = false;
+                    if (sessionOnly) {
+                        finishLongSessionAttempt();
+                        return;
+                    }
+                    cancelInitialSync();
+                    if (automationWeb != null) cancelAutomation();
                 }
-                if (sessionOnly) {
-                    // A web login has no saved password. Keep this verification native and one-shot.
-                    password.getText().clear();
-                    dismissLoginDialog();
-                    beginAxxtSessionLogin(new String[]{account, secret});
-                    return;
-                }
-                if (!saveCredentials(account, secret)) return;
-                store.edit().remove(INTERACTIVE_AUTH_REQUIRED)
-                        .remove(INTERACTIVE_AUTH_TARGET).apply();
-                pendingSmsCode = "";
-                dismissLoginDialog();
-                refreshAccountPageIfVisible();
-                stopBackgroundService();
-                CookieManager cookies = CookieManager.getInstance();
-                cookies.flush();
-                openPortal(resumeTarget, resumeInBackground);
-            }, () -> {
-            password.getText().clear();
-            loginPromptVisible = false;
-            if (sessionOnly) {
-                finishLongSessionAttempt();
-                return;
-            }
-            cancelInitialSync();
-            if (automationWeb != null) cancelAutomation();
-        });
+        );
     }
 
     private void beginInteractiveLogin(String resumeTarget, boolean resumeAutomatic) {
@@ -3202,6 +3197,7 @@ public class MainActivity extends Activity {
         loginPromptVisible = false;
         if (loginDialog != null) loginDialog.dismiss();
         loginDialog = null;
+        if (campusShell != null) campusShell.dismissLoginDialogs();
     }
 
     private void showSmsDialog(boolean invalid, Runnable submittedAction, Runnable canceledAction) {
@@ -3214,46 +3210,22 @@ public class MainActivity extends Activity {
     }
 
     private final class SmsPrompt {
-        private final EditText code = new EditText(MainActivity.this);
-        private final Dialog dialog = new Dialog(MainActivity.this);
-        private Button confirm;
-
         void show(String hint, java.util.function.Consumer<String> submit, Runnable cancel) {
             loginPromptVisible = true;
-            loginDialog = dialog;
             if (activityVisible) bringAppToFront();
-            code.setHint("短信验证码");
-            code.setInputType(InputType.TYPE_CLASS_NUMBER);
-            code.setSingleLine(true);
-            code.setSaveEnabled(false);
-            styleDialogInput(code);
-            LinearLayout form = new LinearLayout(MainActivity.this);
-            form.addView(code, new LinearLayout.LayoutParams(-1, dp(58)));
-            confirm = showLoginActionPanel(dialog, "安全验证", "输入短信验证码", hint,
-                    form, dp(300), "验证", () -> {
-                String value = code.getText().toString().trim();
-                if (value.length() < 4) {
-                    code.setError("请输入有效验证码");
-                    return;
-                }
-                confirm.setEnabled(false);
-                confirm.setText("验证中…");
-                code.getText().clear();
-                code.setEnabled(false);
-                submit.accept(value);
-            }, () -> {
-                loginPromptVisible = false;
-                code.getText().clear();
-                cancel.run();
-            });
+            campusShell.showSmsDialog(
+                    "输入短信验证码",
+                    hint == null ? "" : hint,
+                    submit,
+                    () -> {
+                        loginPromptVisible = false;
+                        cancel.run();
+                    }
+            );
         }
 
         void retry(String message) {
-            confirm.setEnabled(true);
-            confirm.setText("验证");
-            code.setEnabled(true);
-            code.requestFocus();
-            code.setError(message);
+            campusShell.retrySmsDialog(message == null || message.isEmpty() ? "验证码错误，请重试" : message);
         }
     }
 
@@ -3365,38 +3337,62 @@ public class MainActivity extends Activity {
         boolean hideBrowser = !"bootstrap".equals(target);
         boolean showBrowser = !hideBrowser || !automatic && showCollectionWeb(target);
 
+        int portalBg = backgroundColor();
+        int portalSurface = darkMode ? Color.rgb(24, 27, 34) : Color.rgb(244, 246, 250);
+        int portalInk = darkMode ? Color.rgb(235, 238, 245) : Color.rgb(26, 28, 30);
+        int portalMuted = darkMode ? Color.rgb(170, 176, 190) : Color.rgb(92, 97, 110);
+        int portalPillBg = darkMode ? Color.rgb(42, 47, 58) : Color.rgb(230, 234, 242);
+
         FrameLayout overlay = new FrameLayout(this);
-        overlay.setBackgroundColor(backgroundColor());
+        overlay.setBackgroundColor(portalBg);
         overlay.setClickable(true);
         overlay.setFocusable(true);
 
         LinearLayout shell = new LinearLayout(this);
         shell.setOrientation(LinearLayout.VERTICAL);
-        shell.setBackgroundColor(backgroundColor());
+        shell.setBackgroundColor(portalBg);
         shell.setClickable(true);
         shell.setFocusable(true);
 
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(12), 0, dp(12), 0);
-        TextView back = label("‹", 32, textColor());
-        back.setGravity(Gravity.CENTER);
-        back.setOnClickListener(v -> dismissPortal());
-        bar.addView(back, new LinearLayout.LayoutParams(dp(40), dp(52)));
+        bar.setBackgroundColor(portalSurface);
+        bar.setPadding(dp(12), dp(8), dp(12), dp(8));
+
+        ImageView backBtn = new ImageView(this);
+        backBtn.setImageResource(R.drawable.ic_arrow_back);
+        backBtn.setColorFilter(portalInk);
+        backBtn.setPadding(dp(9), dp(9), dp(9), dp(9));
+        backBtn.setBackground(bg(portalPillBg, 19));
+        backBtn.setContentDescription("返回");
+        backBtn.setOnClickListener(v -> dismissPortal());
+        bar.addView(backBtn, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        addHorizontalGap(bar, 12);
+
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        String targetLabel = "bootstrap".equals(target) ? "统一认证" : automationLabel(target);
+        String targetLabel = "bootstrap".equals(target) ? "统一身份认证" : automationLabel(target);
         String actionLabel = "bootstrap".equals(target) ? "" : "validate".equals(target) ? "验证"
                 : "schedule".equals(target) ? "导入" : "更新";
-        TextView heading = label(actionLabel + targetLabel, 16, textColor());
+        TextView heading = label(actionLabel + targetLabel, 17, portalInk);
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        TextView status = label("正在登录…", 11, mutedColor());
+        TextView status = label("正在连接校方认证页面…", 12, portalMuted);
         titles.addView(heading);
         if (showBrowser) titles.addView(status);
-        bar.addView(titles, new LinearLayout.LayoutParams(0, dp(52), 1));
+        bar.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
+
+        ImageView reloadBtn = new ImageView(this);
+        reloadBtn.setImageResource(R.drawable.ic_sync);
+        reloadBtn.setColorFilter(portalInk);
+        reloadBtn.setPadding(dp(9), dp(9), dp(9), dp(9));
+        reloadBtn.setBackground(bg(portalPillBg, 19));
+        reloadBtn.setContentDescription("刷新页面");
+        bar.addView(reloadBtn, new LinearLayout.LayoutParams(dp(38), dp(38)));
         shell.addView(bar);
 
         ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(primaryColor()));
+        progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(portalPillBg));
         shell.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
 
         WebView web = new WebView(this);
@@ -3407,16 +3403,32 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if ("bootstrap".equals(target)) {
+            web.clearCache(true);
+        }
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         // The unified authentication cookie is set on uis.nwpu.edu.cn and
         // then consumed by JWXT/YKT on another subdomain.
         cookies.setAcceptThirdPartyCookies(web, true);
-        web.setWebViewClient(new SafeClient());
+        web.setWebViewClient(new SafeClient(status));
+        reloadBtn.setOnClickListener(v -> {
+            status.setText("正在重新加载…");
+            if (web.getUrl() != null && !web.getUrl().isEmpty() && !"about:blank".equals(web.getUrl())) {
+                web.reload();
+            } else {
+                String fallbackUrl = "bus".equals(target) ? BUS_SSO
+                        : "electricity".equals(target) ? ELECTRICITY_SSO : EDUCATION_SSO;
+                web.loadUrl("bootstrap".equals(target)
+                        ? fallbackUrl
+                        : AxxtSession.authenticatedServiceUrl(this, store, fallbackUrl));
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 progress.setProgress(newProgress);
+                progress.setVisibility(newProgress >= 100 ? View.INVISIBLE : View.VISIBLE);
             }
 
             @Override
@@ -3440,12 +3452,15 @@ public class MainActivity extends Activity {
         automationHost.removeAllViews();
         automationHost.setVisibility(View.VISIBLE);
         automationHost.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
-        automationHost.setBackgroundColor(Color.TRANSPARENT);
+        automationHost.setBackgroundColor(showBrowser ? portalSurface : Color.TRANSPARENT);
         automationHost.setClickable(showBrowser);
         automationHost.setFocusable(showBrowser);
         if (showBrowser) {
+            automationHost.setAlpha(0f);
             automationHost.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
             automationHost.bringToFront();
+            automationHost.requestApplyInsets();
+            automationHost.animate().alpha(1f).setDuration(180L).start();
         } else {
             // An alpha-zero WebView can still consume swipes and taps. Keep it
             // full-sized for layout, behind the app until collection finishes.
@@ -3458,7 +3473,11 @@ public class MainActivity extends Activity {
         startAutomation(web, status);
         String serviceUrl = "bus".equals(target) ? BUS_SSO
                 : "electricity".equals(target) ? ELECTRICITY_SSO : EDUCATION_SSO;
-        web.loadUrl(AxxtSession.authenticatedServiceUrl(this, store, serviceUrl));
+        // Interactive login ("bootstrap") must always load clean SSO without any stale idToken.
+        String launchUrl = "bootstrap".equals(target)
+                ? serviceUrl
+                : AxxtSession.authenticatedServiceUrl(this, store, serviceUrl);
+        web.loadUrl(launchUrl);
     }
 
     private void startTokenScheduleCollection(boolean automatic) {
@@ -4566,6 +4585,11 @@ public class MainActivity extends Activity {
         if (automationWeb != null) {
             WebView web = automationWeb;
             automationWeb = null;
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null && web.getWindowToken() != null) {
+                imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+            }
             if (web.getParent() instanceof ViewGroup) {
                 ((ViewGroup) web.getParent()).removeView(web);
             }
@@ -5071,7 +5095,13 @@ public class MainActivity extends Activity {
 
     private void switchAccount() {
         signOut();
-        root.postDelayed(() -> beginInteractiveLogin("validate", false), 250L);
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.removeAllCookies(ignored -> {
+            cookies.flush();
+            if (root != null && !isFinishing() && !isDestroyed()) {
+                root.post(() -> beginInteractiveLogin("validate", false));
+            }
+        });
     }
 
     private SecretKey credentialKey() throws Exception {
@@ -5194,7 +5224,8 @@ public class MainActivity extends Activity {
             return;
         }
         if (axxtLoginRunning || loginPromptVisible || automationWeb != null
-                || informationDialog != null && informationDialog.isShowing()) {
+                || (informationDialog != null && informationDialog.isShowing())
+                || (campusShell != null && campusShell.isDecisionDialogShowing())) {
             scheduleBackgroundPermissionPrompt(600L);
             return;
         }
@@ -5434,13 +5465,14 @@ public class MainActivity extends Activity {
     /** 在前台时提示用户账号已被锁定。 */
     private void showAccountLockedDialog() {
         if (!activityVisible || isFinishing()) return;
-        new AlertDialog.Builder(this)
-                .setTitle("账号已被锁定")
-                .setMessage("学校统一认证提示账号锁定。为避免继续触发锁定，成绩、课表、电费和校车自动更新已暂停。\n\n"
+        campusShell.showDecisionDialog(
+                "账号已被锁定",
+                "自动更新已暂停",
+                "学校统一认证提示账号锁定。为避免继续触发锁定，成绩、课表、电费和校车自动更新已暂停。\n\n"
                         + "请先停止本应用，等待至少 6 分钟，再用学校官方 App 登录一次；不要连续重试。"
-                        + "如果仍然锁定，请通过翱翔门户找回密码或联系学校信息化中心。")
-                .setPositiveButton("知道了", null)
-                .show();
+                        + "如果仍然锁定，请通过翱翔门户找回密码或联系学校信息化中心。",
+                "", null, "知道了", null, 0
+        );
     }
 
     private void sendAuthenticationNotification(String message) {
@@ -5461,18 +5493,27 @@ public class MainActivity extends Activity {
     }
 
     private void applyWindowTheme() {
-        if (root != null) root.setBackgroundColor(backgroundColor());
-        if (Build.VERSION.SDK_INT >= 21) getWindow().setStatusBarColor(backgroundColor());
-        if (Build.VERSION.SDK_INT >= 23) {
-            int flags = getWindow().getDecorView().getSystemUiVisibility();
-            if (darkMode) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            getWindow().getDecorView().setSystemUiVisibility(flags);
-        }
+        int bg = backgroundColor();
+        if (root != null) root.setBackgroundColor(bg);
+    }
+
+    private int blendRgb(int base, int tint, float ratio) {
+        int r = Math.round(Color.red(base) * (1f - ratio) + Color.red(tint) * ratio);
+        int g = Math.round(Color.green(base) * (1f - ratio) + Color.green(tint) * ratio);
+        int b = Math.round(Color.blue(base) * (1f - ratio) + Color.blue(tint) * ratio);
+        return Color.rgb(r, g, b);
     }
 
     private int backgroundColor() {
-        return darkMode ? Color.rgb(13, 18, 24) : Color.rgb(242, 247, 251);
+        return darkMode
+                ? blendRgb(Color.rgb(17, 19, 24), primaryColor(), 0.04f)
+                : blendRgb(Color.rgb(248, 250, 253), primaryColor(), 0.03f);
+    }
+
+    private int navigationBarSurfaceColor() {
+        return darkMode
+                ? blendRgb(Color.rgb(30, 34, 42), primaryColor(), 0.08f)
+                : blendRgb(Color.rgb(238, 242, 248), primaryColor(), 0.06f);
     }
 
     private int surfaceColor() {
@@ -5825,7 +5866,9 @@ public class MainActivity extends Activity {
 
     private void showUpdateDialogWhenReady(ReleaseInfo release) {
         if (isFinishing() || isDestroyed()) return;
-        if (loginPromptVisible || automationWeb != null || informationDialog != null && informationDialog.isShowing()) {
+        if (loginPromptVisible || automationWeb != null
+                || (informationDialog != null && informationDialog.isShowing())
+                || (campusShell != null && campusShell.isDecisionDialogShowing())) {
             root.postDelayed(() -> showUpdateDialogWhenReady(release), 600L);
             return;
         }
@@ -5847,6 +5890,19 @@ public class MainActivity extends Activity {
                                     String secondaryText, Runnable secondaryAction,
                                     String primaryText, Runnable primaryAction, int preferredHeight,
                                     int imageResource) {
+        if (campusShell != null) {
+            campusShell.showDecisionDialog(
+                    heading,
+                    subtitle == null ? "" : subtitle,
+                    bodyText == null ? "" : bodyText,
+                    secondaryText == null ? "" : secondaryText,
+                    secondaryAction,
+                    primaryText == null ? "知道了" : primaryText,
+                    primaryAction,
+                    imageResource == R.drawable.support_wechat ? R.drawable.support_qr : imageResource
+            );
+            return;
+        }
         Dialog dialog = new Dialog(this);
         informationDialog = dialog;
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -7284,6 +7340,12 @@ public class MainActivity extends Activity {
     }
 
     private class SafeClient extends WebViewClient {
+        private final TextView statusView;
+
+        SafeClient(TextView statusView) {
+            this.statusView = statusView;
+        }
+
         @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
             unifiedAuthTracker.record(url);
@@ -7304,6 +7366,22 @@ public class MainActivity extends Activity {
         public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
             unifiedAuthTracker.record(url);
             super.doUpdateVisitedHistory(view, url, isReload);
+        }
+
+        @Override
+        public void onReceivedError(WebView view, android.webkit.WebResourceRequest request,
+                                    android.webkit.WebResourceError error) {
+            super.onReceivedError(view, request, error);
+            if (request != null && request.isForMainFrame() && statusView != null) {
+                CharSequence desc = error != null ? error.getDescription() : "";
+                statusView.setText("页面加载失败，可点击右上角刷新" + (desc != null && desc.length() > 0 ? "（" + desc + "）" : ""));
+            }
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+            String url = request != null && request.getUrl() != null ? request.getUrl().toString() : "";
+            return shouldOverrideUrlLoading(view, url);
         }
 
         @Override

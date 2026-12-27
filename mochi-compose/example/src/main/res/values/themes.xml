@@ -1,0 +1,15 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.Mochi" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_bg</item>
+        <!-- 启动画面也铺进刘海区，横屏冷启动时不会先留一条黑边 -->
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="28">shortEdges</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <color name="window_bg">#F5FBF7</color>
+    <color name="ic_bg">#F1DCC9</color>
+    <color name="ic_dango_top">#D97757</color>
+    <color name="ic_dango_mid">#FFF8F0</color>
+    <color name="ic_dango_bottom">#E9BC6E</color>
+    <color name="ic_stick">#B5835A</color>
+</resources>

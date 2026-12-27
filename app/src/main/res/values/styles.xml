@@ -1,9 +1,10 @@
 <resources>
     <style name="Theme.NWPUCampus" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:fontFamily">sans</item>
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:colorAccent">@color/blue_600</item>
-        <item name="android:navigationBarColor">@color/white</item>
-        <item name="android:statusBarColor">@color/blue_050</item>
+        <item name="android:windowBackground">@color/md_surface_bg</item>
+        <item name="android:navigationBarColor">@color/md_nav_surface</item>
+        <item name="android:statusBarColor">@color/md_surface_bg</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>

@@ -2,6 +2,8 @@
     <color name="blue_600">#2F80ED</color>
     <color name="blue_100">#EAF4FF</color>
     <color name="blue_050">#F6FAFF</color>
+    <color name="md_surface_bg">#F8FAFD</color>
+    <color name="md_nav_surface">#EEF2F8</color>
     <color name="ink_900">#19324D</color>
     <color name="ink_600">#5E7185</color>
     <color name="line">#E5EDF5</color>

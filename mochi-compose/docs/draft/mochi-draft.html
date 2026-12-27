@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Mochi 草稿</title>
+<!--
+  Mochi 线框草稿模板（单文件，无依赖）。只改 <script id="draft"> 里的描述，不改渲染代码。
+
+  草稿是用来和用户对齐的决定记录，不是视觉稿，也不是要逐像素复刻的图纸。
+    草稿定下的：有哪些页面、每页的重心、故意不放什么、页面之间怎么跳、哪些地方还待定。
+    草稿不定的：具体尺寸、配色细节、用哪种写法实现。实现时按 Mochi 现有组件、主题和
+    应用接入规范重新判断，按真实数据和内容调整；积木只表示语义，不表示必须用某个组件。
+    示例里的文案、图标和数字都是占位，换成应用的真实内容。
+  画布：拖动平移，滚轮或双指缩放，双击适应全部，键盘 0 适应、1 原始大小。
+  尺寸按真实 dp 画：屏幕 360 × 780，左右边距 16，块间距 12，gap 28，gap stage 36。
+
+  全局设置（写在第一页之前，都可省略）
+    @app 应用名               画布左上角的名字
+    @accent #RRGGBB           主操作颜色；从应用的 MochiTheme 主色取一个相近的值，没有就省略
+    @mode dark|light          画布深浅，跟应用的默认外观走
+
+  语法（一行一个积木，从上往下排）
+    # 页面名                 新页面；加 ~ 表示同一页的某个状态（虚线框）
+    ! 文字                   写在该页下方的设计说明（重心、故意不放什么）
+    ? 文字                   待定项：草稿阶段没定、实现时要和用户确认或按实际情况决定的
+    积木 参数 "文字" "文字"    参数里可写图标名和 center / left
+    -> 页面名 说明            给上一行积木加一根跳转箭头
+
+  积木（按 Mochi 语义命名；组件库新增组件时在 BLOCKS 里加一块）
+    bar [back] [图标...] ["标题"]     顶栏：返回键、居中标题；右侧 1 个图标为单键，2 个以上为栏按钮组
+    largeTitle "标题"                 大标题
+    title "文字" / text "文字"        标题 / 正文；不给文字时画占位线
+    caption "文字" / meta "文字"      次要说明 / 强调状态（橙色）
+    section "小标题"                  列表分组小标题
+    list [tile] [nav] "图标:标题|值"…  列表卡片，每个文字一行；值写 [on] [off] 画开关，[check] 画对勾
+    media square|wide|full ["说明"]   图片、封面或视频
+    metric "25:00" ["说明"]           大字号核心读数
+    hero 图标 [side 左图标 右图标]     主操作大图标按钮，可带两侧次级按钮
+    icons 图标...                     一排图标按钮
+    button primary|secondary [full] "文案"
+    group 图标或"文字"...             语义成对的按钮组
+    segmented [n] "日" "周" "月"      分段控件，n 为选中第几项（默认 1）
+    radio [n] "选项一" "选项二"       单选组
+    tabRow [n] "照片" "视频"           页内标签
+    rail [n] "照片" "视频"             常驻侧栏
+    listDetail [n] "照片" "视频"       双栏，起始侧列表，另一侧显示第 n 项详情
+    editableGrid "相册" "文件"         可编辑网格
+    guideHost "查看下一张照片"          分步引导
+    task 35 "录音.wav" "正在发送"    任务进度卡，进度为百分比
+    marquee "文件名"                   单行溢出文本
+    surface "内容"                     实色容器
+    divider                            分隔线
+    tooltip "提示"                     工具提示
+    log "记录一" "记录二"              等宽日志
+    chips [n] "a" "b"                 芯片，n 同上
+    search "占位" / input "占位"...    搜索框 / 输入框
+    intField "3"                      整数输入
+    suggestions "纸" "信纸" "便签纸"   候选输入
+    verticalSlider "人声" "伴奏"       竖向滑块
+    stream "文字"                     流式文字
+    triState "全选"                   部分选中
+    slider [图标] [图标]              滑块
+    grid 列数 "标签"...               网格卡片
+    avatar "名字" "副标题"             头像行
+    empty 图标 "标题" "说明"           空状态
+    say "文字"                        设计注释（不是界面内容）
+    gap [stage] / spacer              区块大间距 / 把后面的积木推到底部
+    tabs [n] "图标:名称"...           底部标签栏，n 同上
+    toolbar 图标... / fab 图标         底部浮动工具栏 / 浮动按钮
+    sheet "标题" "图标:标题|值"...     底部面板
+
+  图标名见 ICONS：back forward play pause plus x more search share heart timer music user
+  home sliders skip-back skip-forward rotate check moon bell image mic camera send edit trash
+  list chart calendar wave
+-->
+<script type="text/plain" id="draft">
+@app 专注计时
+@accent #8fbf6a
+@mode dark
+
+# 计时
+! 重心：倒计时读数和开始键
+! 不放：统计卡片、推荐内容
+? 时长芯片是否要记住上次的选择
+bar sliders
+gap stage
+metric "25:00" "专注"
+meta center "今天已完成 3 轮"
+gap
+chips center "25 分钟" "45 分钟" "自定义"
+-> 计时·自定义时长 底部面板
+spacer
+hero play side rotate music
+-> 计时·进行中 读数原地计数
+gap
+tabs "timer:计时" "music:声音" "chart:记录"
+
+# 计时·进行中 ~
+bar sliders
+gap stage
+metric "18:42" "专注"
+meta center "第 4 轮，播放雨声"
+spacer
+hero pause side rotate music
+gap
+tabs "timer:计时" "music:声音" "chart:记录"
+
+# 计时·自定义时长 ~
+bar sliders
+gap stage
+metric "25:00" "专注"
+sheet "自定义时长" "15 分钟" "25 分钟|[check]" "45 分钟" "60 分钟"
+
+# 声音
+bar
+largeTitle "声音"
+section "自然声"
+list tile nav "wave:雨声|默认" "wave:海浪" "wave:篝火"
+-> 声音详情 整页变形
+section "播放"
+list "与计时同步开始|[on]" "结束时渐弱|[off]"
+tabs 2 "timer:计时" "music:声音" "chart:记录"
+
+# 声音详情
+bar back heart share "雨声"
+media wide "封面"
+title "雨声"
+text "屋檐下的中雨，没有雷声和人声。"
+caption "循环播放，单次 60 分钟"
+spacer
+button primary "设为默认声音"
+</script>
+<style>
+  :root { --bg:#000; --dot:#262626; --line:#f2f2f2; --dim:#8c8c8c; --faint:#3a3a3a; --body:#c8c8c8; --panel:#0b0b0b; --scrim:rgba(0,0,0,.6); --accent:#ff8a4c; }
+  :root.light { --bg:#f4f4f2; --dot:#d6d6d2; --line:#1c1c1c; --dim:#7a7a7a; --faint:#cfcfcb; --body:#444; --panel:#fff; --scrim:rgba(244,244,242,.65); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body { background: var(--bg); color: var(--line); font: 15px/1.4 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #vp { position: fixed; inset: 0; cursor: grab; background-image: radial-gradient(var(--dot) 1.2px, transparent 1.6px); touch-action: none; user-select: none; }
+  #vp.drag { cursor: grabbing; }
+  #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; gap: 120px; align-items: flex-start; padding: 60px; }
+  #world.anim { transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  #links { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  header { position: fixed; top: 16px; left: 20px; color: var(--dim); font-size: 13px; pointer-events: none; }
+  header b { color: var(--line); font-weight: 600; margin-right: 10px; }
+  header i { display: inline-block; width: 8px; height: 8px; border: 1.5px solid var(--accent); border-radius: 50%; margin: 0 4px 0 10px; }
+  #zoom { position: fixed; right: 16px; bottom: 16px; display: flex; gap: 6px; align-items: center; }
+  #zoom button, #zoom span { height: 32px; min-width: 32px; padding: 0 10px; border: 1px solid var(--faint); border-radius: 16px; background: var(--panel); color: var(--line); font: 13px sans-serif; display: grid; place-items: center; }
+  #zoom button { cursor: pointer; }
+
+  .screen { width: 360px; flex: none; }
+  .frame { position: relative; height: 780px; border: 2px solid var(--line); border-radius: 36px; overflow: hidden; display: flex; flex-direction: column; }
+  .frame.state { border-style: dashed; border-color: var(--dim); }
+  .status { height: 36px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 14px; font-weight: 600; }
+  .status span { display: flex; gap: 5px; align-items: center; }
+  .body { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 24px; min-height: 0; }
+  .cap { margin-top: 16px; padding: 0 4px; }
+  .cap b { font-size: 16px; font-weight: 600; }
+  .cap p { color: var(--dim); font-size: 14px; }
+
+  .row { display: flex; align-items: center; }
+  .btn { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--faint); display: grid; place-items: center; flex: none; }
+  .cap-pill { border: 1.5px solid var(--faint); border-radius: 999px; display: flex; align-items: center; }
+  .t-large { font-size: 34px; font-weight: 700; letter-spacing: .3px; }
+  .t-title { font-size: 22px; font-weight: 600; }
+  .t-bar { font-size: 17px; font-weight: 600; }
+  .t-body { font-size: 15px; color: var(--body); line-height: 1.55; }
+  .t-cap { font-size: 13px; color: var(--dim); }
+  .ph { height: 3px; border-radius: 2px; background: var(--faint); }
+  .card { border: 1.5px solid var(--faint); border-radius: 26px; overflow: hidden; }
+  .li { position: relative; height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 16px; }
+  .li .v { margin-left: auto; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+  .sep { position: absolute; top: 0; right: 0; height: 1px; background: var(--faint); }
+  .tile { width: 28px; height: 28px; border-radius: 8px; border: 1.5px solid var(--dim); display: grid; place-items: center; flex: none; }
+  .sw { width: 46px; height: 28px; border-radius: 14px; border: 1.5px solid var(--dim); position: relative; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; border: 1.5px solid var(--dim); }
+  .sw.on { border-color: var(--accent); } .sw.on::after { left: 20px; border-color: var(--accent); }
+  .sec { font-size: 13px; color: var(--dim); padding: 6px 16px 0; margin-bottom: -4px; }
+  .say { font-size: 12px; color: var(--accent); opacity: .75; border-left: 1.5px dashed var(--accent); padding-left: 8px; }
+  .abs { position: absolute; }
+  .dimmer { position: absolute; inset: 0; background: var(--scrim); }
+  .cap .todo { color: var(--accent); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; border: 1.5px solid var(--line); border-bottom: 0; border-radius: 32px 32px 0 0; background: var(--panel); padding: 8px 16px 28px; display: flex; flex-direction: column; gap: 12px; }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--faint); align-self: center; }
+  .bad { color: #ff5a5a; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="vp"><div id="world"><svg id="links"></svg></div></div>
+<header><b id="name"></b>草稿：只定结构和取舍，不是视觉稿<i></i>主操作</header>
+<div id="zoom"><button data-z="out">−</button><span id="zl">100%</span><button data-z="in">+</button><button data-z="fit">适应</button></div>
+<script>
+// ---------- 图标（线条风格，取自 Lucide 的形状） ----------
+const ICONS = {
+  back: '<path d="m15 18-6-6 6-6"/>', forward: '<path d="m9 18 6-6-6-6"/>',
+  play: '<path d="M7 4.5v15l12-7.5z"/>', pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  share: '<path d="M12 3v12M16 7l-4-4-4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
+  heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
+  timer: '<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  home: '<path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  'skip-back': '<path d="M19 20 9 12l10-8zM5 19V5"/>', 'skip-forward': '<path d="m5 4 10 8-10 8zM19 5v14"/>',
+  rotate: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>', check: '<path d="M20 6 9 17l-5-5"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3-3a2 2 0 0 0-3 0l-9 9"/>',
+  mic: '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/>', edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  chart: '<path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/>',
+  calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  wave: '<path d="M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4"/>',
+};
+const ic = (n, size = 22, color = 'currentColor') =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || '<circle cx="12" cy="12" r="8"/>'}</svg>`;
+
+// ---------- 积木 ----------
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const icons = a => a.filter(x => ICONS[x]);
+const sel = a => (+(a.find(x => /^\d+$/.test(x)) || 1)) - 1; // 选中第几项，从 1 数
+const ph = (w, extra = '') => `<div class="ph" style="width:${w};${extra}"></div>`;
+const circle = (n, size, cls = '', style = '') => `<div class="btn ${cls}" style="width:${size}px;height:${size}px;${style}">${ic(n, Math.round(size * .46))}</div>`;
+const splitRow = s => { const [head, val] = s.split('|'); const m = head.match(/^([\w-]+):(.*)$/);
+  return m && ICONS[m[1]] ? { icon: m[1], label: m[2], val } : { label: head, val }; };
+const value = v => v === '[on]' ? '<div class="sw on"></div>' : v === '[off]' ? '<div class="sw"></div>'
+  : v === '[check]' ? ic('check', 20, 'var(--accent)') : v ? esc(v) : '';
+const rows = (texts, a) => texts.map((s, i) => { const r = splitRow(s), tile = a.includes('tile');
+  const lead = r.icon ? (tile ? `<div class="tile">${ic(r.icon, 17)}</div>` : ic(r.icon, 22, 'var(--dim)')) : '';
+  const inset = 16 + (r.icon ? (tile ? 28 : 22) + 12 : 0);
+  return `<div class="li">${i ? `<div class="sep" style="left:${inset}px"></div>` : ''}${lead}<span>${esc(r.label)}</span>` +
+    `<span class="v">${value(r.val)}${a.includes('nav') ? ic('forward', 18, 'var(--faint)') : ''}</span></div>`; }).join('');
+
+const CENTER = new Set(['metric', 'hero', 'icons', 'button', 'empty', 'group']);
+const BLOCKS = {
+  bar: (a, t) => { const ics = icons(a).filter(x => x !== 'back');
+    const right = ics.length > 1
+      ? `<div class="cap-pill" style="height:44px;padding:0 4px">${ics.map(n => `<div style="width:40px;display:grid;place-items:center">${ic(n, 20)}</div>`).join('')}</div>`
+      : ics.length ? circle(ics[0], 44) : '<span></span>';
+    return `<div class="row" style="position:relative;height:44px;justify-content:space-between;margin-bottom:4px">` +
+      (a.includes('back') ? circle('back', 44) : '<span></span>') +
+      (t[0] ? `<div class="t-bar abs" style="left:50%;transform:translateX(-50%)">${esc(t[0])}</div>` : '') + right + '</div>'; },
+  largeTitle: (a, t) => t[0] ? `<div class="t-large">${esc(t[0])}</div>` : ph('55%', 'height:8px;margin:8px 0'),
+  title: (a, t) => t[0] ? `<div class="t-title">${esc(t[0])}</div>` : ph('40%', 'height:5px;margin:6px 0;background:var(--line)'),
+  text: (a, t) => t.length ? t.map(s => `<p class="t-body">${esc(s)}</p>`).join('')
+    : `<div style="display:flex;flex-direction:column;gap:10px">${ph('94%')}${ph('90%')}${ph('62%')}</div>`,
+  caption: (a, t) => `<div class="t-cap">${esc(t[0] || '')}</div>`,
+  meta: (a, t) => `<div class="row" style="gap:8px;color:var(--accent);font-size:14px"><div style="width:7px;height:7px;border-radius:50%;background:var(--accent)"></div>${esc(t[0] || '')}</div>`,
+  section: (a, t) => `<div class="sec">${esc(t[0] || '')}</div>`,
+  list: (a, t) => `<div class="card">${rows(t.length ? t : ['', '', ''], a)}</div>`,
+  media: (a, t) => { const ar = a.includes('wide') ? '16/10' : '1', w = a.includes('square') ? '56%' : '100%';
+    return `<div style="width:${w};aspect-ratio:${ar};border:1.5px solid var(--dim);border-radius:24px;display:grid;place-items:center;align-self:center;color:var(--dim)">` +
+      `<div style="display:grid;justify-items:center;gap:6px">${ic('image', 28)}<span class="t-cap">${esc(t[0] || '')}</span></div></div>`; },
+  metric: (a, t) => `<div style="text-align:center"><div style="font:200 88px/1 -apple-system,'Helvetica Neue','Segoe UI Light',sans-serif;letter-spacing:-2px">${esc(t[0] || '128')}</div>` +
+    (t[1] ? `<div class="t-cap" style="margin-top:6px;font-size:15px">${esc(t[1])}</div>` : '') + '</div>',
+  hero: (a) => { const i = a.indexOf('side'), main = icons(i < 0 ? a : a.slice(0, i))[0] || 'play', side = i < 0 ? [] : icons(a.slice(i + 1));
+    return `<div class="row" style="gap:32px">${side[0] ? circle(side[0], 48) : ''}` +
+      `<div class="btn" style="width:72px;height:72px;border-color:var(--accent);color:var(--accent)">${ic(main, 30)}</div>${side[1] ? circle(side[1], 48) : ''}</div>`; },
+  icons: (a) => `<div class="row" style="gap:20px">${icons(a).map(n => circle(n, 48)).join('')}</div>`,
+  button: (a, t) => { const p = a.includes('primary');
+    return `<div class="cap-pill" style="height:48px;padding:0 28px;justify-content:center;font-size:16px;font-weight:500;` +
+      `${p ? 'border-color:var(--accent);color:var(--accent)' : ''}">${esc(t[0] || '按钮')}</div>`; },
+  group: (a, t) => { const parts = [...icons(a).map(n => ic(n, 20)), ...t.map(esc)];
+    return `<div class="cap-pill" style="height:44px">${parts.map((p, i) =>
+      `<div style="min-width:52px;padding:0 12px;display:grid;place-items:center;${i ? 'border-left:1.5px solid var(--faint)' : ''}">${p}</div>`).join('')}</div>`; },
+  segmented: (a, t) => `<div class="cap-pill" style="height:36px;padding:3px">${t.map((s, i) =>
+    `<div style="flex:1;height:28px;border-radius:14px;display:grid;place-items:center;font-size:14px;${i !== sel(a) ? 'color:var(--dim)' : 'border:1.5px solid var(--line)'}">${esc(s)}</div>`).join('')}</div>`,
+  radio: (a, t) => t.map((s, i) =>
+    `<div class="row" style="min-height:44px;gap:12px"><span style="font-size:22px">${i === sel(a) ? '◉' : '○'}</span>${esc(s)}</div>`).join(''),
+  tabRow: (a, t) => `<div class="row">${t.map((s, i) =>
+    `<div style="flex:1;text-align:center;line-height:44px;${i === sel(a) ? 'border-bottom:3px solid currentColor' : 'color:var(--dim)'}">${esc(s)}</div>`).join('')}</div>`,
+  listDetail: (a, t) => {
+    const active = Math.max(0, Math.min(sel(a), t.length - 1));
+    const list = t.map((s, i) => `<div style="padding:12px 8px;border-radius:12px;${i === active ? 'background:var(--faint)' : ''}">${esc(s)}</div>`).join('');
+    return `<div style="display:grid;grid-template-columns:2fr 3fr;gap:16px;overflow-wrap:anywhere"><div>${list}</div>` +
+      `<div style="display:grid;align-content:start;gap:12px;padding:12px 0"><b>${esc(t[active] || '')}</b>${ph('90%')}${ph('65%')}</div></div>`;
+  },
+  rail: (a, t) => `<div style="width:88px;border-right:1px solid var(--faint)">${t.map((s, i) =>
+    `<div style="padding:16px 4px;text-align:center;border-radius:16px;${i === sel(a) ? 'background:var(--faint)' : ''}">${esc(s)}</div>`).join('')}</div>`,
+  editableGrid: (a, t) => '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' +
+    t.map(s => '<div class="card" style="min-height:104px;padding:16px">' + esc(s) + '</div>').join('') + '</div>',
+  guideHost: (a, t) => BLOCKS.tooltip(a, t),
+  task: (a, t) => {
+    const progress = Math.max(0, Math.min(100, Number(a[0]) || 0));
+    return `<div class="card" style="padding:16px"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t[0] || '')}</div>` +
+      `<div style="color:var(--dim);margin:8px 0">${esc(t[1] || '')}</div><div style="height:4px;background:var(--faint)"><div style="height:4px;background:var(--line);width:${progress}%"></div></div></div>`;
+  },
+  marquee: (a, t) => `<div style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc(t[0] || '')}</div>`,
+  surface: (a, t) => `<div style="border:1px solid var(--faint);border-radius:16px;padding:16px">${esc(t[0] || '')}</div>`,
+  divider: () => '<div style="border-top:1px solid var(--faint)"></div>',
+  tooltip: (a, t) => `<div style="align-self:center;background:var(--line);color:var(--bg);border-radius:12px;padding:8px 12px">${esc(t[0] || '')}</div>`,
+  log: (a, t) => `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px">${t.map(esc).join('\n')}</pre>`,
+  chips: (a, t) => `<div class="row" style="gap:8px;flex-wrap:wrap;${a.includes('center') ? 'justify-content:center' : ''}">${t.map((s, i) =>
+    `<div class="cap-pill" style="height:34px;padding:0 14px;font-size:14px;${i !== sel(a) ? 'color:var(--dim)' : 'border-color:var(--line)'}">${esc(s)}</div>`).join('')}</div>`,
+  search: (a, t) => `<div class="cap-pill" style="height:40px;padding:0 14px;gap:8px;color:var(--dim)">${ic('search', 18)}<span style="font-size:15px">${esc(t[0] || '搜索')}</span></div>`,
+  input: (a, t) => (t.length ? t : ['']).map(s => `<div style="height:48px;border:1.5px solid var(--faint);border-radius:14px;display:flex;align-items:center;padding:0 14px;color:var(--dim)">${esc(s)}</div>`).join(''),
+  intField: (a, t) => BLOCKS.input(a, t.slice(0, 1)),
+  suggestions: (a, t) => BLOCKS.input(a, t.slice(0, 1)) +
+    (t.length > 1 ? `<div class="card">${t.slice(1).map(s => `<div style="padding:12px 16px">${esc(s)}</div>`).join('')}</div>` : ''),
+  stream: (a, t) => BLOCKS.marquee(a, t),
+  triState: (a, t) => `<div class="row" style="gap:10px"><span class="btn" style="width:22px;height:22px">−</span>${esc(t[0] || '')}</div>`,
+  verticalSlider: (a, t) => `<div class="row" style="justify-content:space-evenly">${(t.length ? t : ['']).map(label =>
+    `<div style="display:grid;justify-items:center;gap:8px"><div style="height:130px;width:4px;border-radius:2px;background:var(--faint)">` +
+    `<div class="btn" style="width:20px;height:32px;margin:48px 0 0 -8px;background:var(--bg)"></div></div>${esc(label)}</div>`).join('')}</div>`,
+  slider: (a) => { const [l, r] = icons(a);
+    return `<div class="row" style="gap:12px;color:var(--dim)">${l ? ic(l, 20) : ''}<div class="row" style="flex:1;height:28px">` +
+      `<div style="flex:4;height:4px;border-radius:2px;background:var(--line)"></div><div style="width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);margin:0 -2px;background:var(--bg)"></div>` +
+      `<div style="flex:6;height:4px;border-radius:2px;background:var(--faint)"></div></div>${r ? ic(r, 20) : ''}</div>`; },
+  grid: (a, t) => { const c = +(a.find(x => /^\d+$/.test(x)) || 2), cells = t.length ? t : Array(c * 2).fill('');
+    return `<div style="display:grid;grid-template-columns:repeat(${c},1fr);gap:12px">${cells.map(s =>
+      `<div style="aspect-ratio:1;border:1.5px solid var(--faint);border-radius:20px;padding:12px;display:flex;align-items:flex-end;font-size:14px">${esc(s)}</div>`).join('')}</div>`; },
+  avatar: (a, t) => `<div class="row" style="gap:12px"><div class="btn" style="width:44px;height:44px">${ic('user', 22, 'var(--dim)')}</div>` +
+    `<div><div style="font-size:16px">${esc(t[0] || '名字')}</div><div class="t-cap">${esc(t[1] || '')}</div></div></div>`,
+  empty: (a, t) => `<div style="margin:auto 0;display:grid;justify-items:center;gap:8px;text-align:center;max-width:260px;color:var(--dim)">` +
+    `${ic(icons(a)[0] || 'list', 44)}<div class="t-bar" style="color:var(--line);margin-top:8px">${esc(t[0] || '')}</div><div class="t-body" style="color:var(--dim)">${esc(t[1] || '')}</div></div>`,
+  say: (a, t) => `<div class="say">${esc(t[0] || '')}</div>`,
+  gap: (a) => `<div style="height:${a.includes('stage') ? 24 : 16}px"></div>`,
+  spacer: () => '<div style="flex:1"></div>',
+  // 贴底的积木
+  tabs: (a, t) => `<div class="cap-pill abs" style="left:16px;right:16px;bottom:24px;height:64px;justify-content:space-around">${t.map((s, i) => { const r = splitRow(s);
+    return `<div style="display:grid;justify-items:center;gap:2px;font-size:11px;${i !== sel(a) ? 'color:var(--dim)' : 'color:var(--accent)'}">${ic(r.icon, 24)}${esc(r.label)}</div>`; }).join('')}</div>`,
+  toolbar: (a) => `<div class="cap-pill abs" style="left:50%;transform:translateX(-50%);bottom:24px;height:52px;padding:0 6px">${icons(a).map(n =>
+    `<div style="width:44px;display:grid;place-items:center">${ic(n, 22)}</div>`).join('')}</div>`,
+  fab: (a, t, sc) => `<div class="btn abs" style="right:16px;bottom:${sc.hasBar ? 104 : 24}px;width:56px;height:56px;border-color:var(--accent);color:var(--accent)">${ic(icons(a)[0] || 'plus', 26)}</div>`,
+  sheet: (a, t) => `<div class="dimmer"></div><div class="sheet"><div class="grab"></div><div class="t-bar" style="text-align:center;margin-bottom:4px">${esc(t[0] || '')}</div>` +
+    `<div class="card">${rows(t.slice(1), a)}</div></div>`,
+};
+const BOTTOM = new Set(['tabs', 'toolbar', 'fab', 'sheet']);
+
+// ---------- 解析与渲染 ----------
+function parse(src) {
+  const screens = [], cfg = {}; let cur, last;
+  for (const raw of src.split('\n')) {
+    const s = raw.trim(); if (!s) continue;
+    if (s[0] === '#') { cur = { name: s.slice(1).replace('~', '').trim(), state: s.includes('~'), notes: [], todo: [], items: [] }; screens.push(cur); last = null; continue; }
+    if (s[0] === '@') { const [k, ...v] = s.slice(1).split(/\s+/); cfg[k] = v.join(' '); continue; }
+    if (!cur) continue;
+    if (s[0] === '?') { cur.todo.push(s.slice(1).trim()); continue; }
+    if (s[0] === '!') { cur.notes.push(s.slice(1).trim()); continue; }
+    if (s.startsWith('->')) { const [to, ...n] = s.slice(2).trim().split(/\s+/); if (last) last.link = { to, note: n.join(' ') }; continue; }
+    const texts = [...s.matchAll(/"([^"]*)"/g)].map(m => m[1]);
+    const [kind, ...args] = s.replace(/"[^"]*"/g, ' ').trim().split(/\s+/);
+    last = { kind, args, texts }; cur.items.push(last);
+  }
+  return { cfg, screens };
+}
+
+const world = document.getElementById('world');
+const links = [];
+const { cfg, screens } = parse(document.getElementById('draft').textContent);
+if (/^#[0-9a-f]{3,8}$/i.test(cfg.accent || '')) document.documentElement.style.setProperty('--accent', cfg.accent);
+document.documentElement.classList.toggle('light', cfg.mode === 'light');
+document.getElementById('name').textContent = cfg.app || 'Mochi';
+screens.forEach((sc, si) => {
+  sc.hasBar = sc.items.some(it => it.kind === 'tabs' || it.kind === 'toolbar');
+  let body = '', bottom = '';
+  sc.items.forEach((it, ii) => {
+    const f = BLOCKS[it.kind], key = `${si}-${ii}`;
+    const html = f ? f(it.args, it.texts, sc) : `<div class="bad">未知积木：${esc(it.kind)}</div>`;
+    if (BOTTOM.has(it.kind)) bottom += `<div data-k="${key}" style="display:contents">${html}</div>`;
+    else {
+      const center = it.args.includes('center') || (CENTER.has(it.kind) && !it.args.includes('left'));
+      body += `<div data-k="${key}" style="align-self:${center ? 'center' : 'stretch'};${it.kind === 'spacer' ? 'flex:1' : ''}">${html}</div>`;
+    }
+    if (it.link) links.push({ from: key, si, ...it.link });
+  });
+  const el = document.createElement('div');
+  el.className = 'screen'; el.dataset.name = sc.name;
+  el.innerHTML = `<div class="frame${sc.state ? ' state' : ''}">` +
+    `<div class="status">9:41<span>${ic('wave', 14)}<svg width="24" height="12"><rect x=".75" y=".75" width="20" height="10.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="3" y="3" width="13" height="6" rx="1.5" fill="currentColor"/></svg></span></div>` +
+    `<div class="body" style="${sc.hasBar ? 'padding-bottom:100px' : ''}">${body}</div>${bottom}</div>` +
+    `<div class="cap"><b>${esc(sc.name)}</b>${sc.notes.map(n => `<p>${esc(n)}</p>`).join('')}${sc.todo.map(n => `<p class="todo">待定：${esc(n)}</p>`).join('')}</div>`;
+  world.appendChild(el);
+});
+
+function drawLinks() {
+  const svg = document.getElementById('links'), w = world.getBoundingClientRect();
+  const frames = [...world.querySelectorAll('.screen')];
+  let out = '<defs><marker id="m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 1L9 5L0 9z" fill="#9a9a9a"/></marker></defs>';
+  for (const l of links) {
+    const holder = world.querySelector(`[data-k="${l.from}"]`);
+    const src = holder && (getComputedStyle(holder).display === 'contents' ? holder.lastElementChild : holder);
+    const ti = frames.findIndex(f => f.dataset.name === l.to);
+    if (!src || ti < 0) { console.warn('箭头目标不存在：', l.to); continue; }
+    const a = src.getBoundingClientRect(), b = frames[ti].querySelector('.frame').getBoundingClientRect();
+    const fwd = ti > l.si;
+    const x1 = (fwd ? a.right + 8 : a.left - 8) - w.left, y1 = a.top + a.height / 2 - w.top;
+    const x2 = (fwd ? b.left - 6 : b.right + 6) - w.left, y2 = b.top + 140 - w.top;
+    const far = Math.abs(ti - l.si) > 1, top = 30;
+    const d = far ? `M${x1} ${y1}C${x1 + (fwd ? 80 : -80)} ${top} ${x2 + (fwd ? -80 : 80)} ${top} ${x2} ${y2}`
+      : `M${x1} ${y1}C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
+    out += `<path d="${d}" fill="none" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="5 5" marker-end="url(#m)"/>`;
+    if (l.note) out += `<text x="${(x1 + x2) / 2}" y="${far ? top + 10 : (y1 + y2) / 2 - 10}" style="fill:var(--dim);stroke:var(--bg)" font-size="13" text-anchor="middle" stroke-width="5" paint-order="stroke">${esc(l.note)}</text>`;
+  }
+  svg.innerHTML = out;
+}
+
+// ---------- 平移与缩放 ----------
+const vp = document.getElementById('vp'), zl = document.getElementById('zl');
+let s = 1, tx = 0, ty = 0;
+const apply = (anim) => { world.classList.toggle('anim', !!anim); world.style.transform = `translate(${tx}px,${ty}px) scale(${s})`;
+  vp.style.backgroundSize = `${24 * s}px ${24 * s}px`; vp.style.backgroundPosition = `${tx}px ${ty}px`; zl.textContent = Math.round(s * 100) + '%'; };
+function zoomAt(ns, cx, cy, anim) { ns = Math.min(3, Math.max(.08, ns)); tx = cx - (cx - tx) * ns / s; ty = cy - (cy - ty) * ns / s; s = ns; apply(anim); }
+function fit(anim) {
+  const W = world.offsetWidth, H = world.offsetHeight;
+  s = Math.min((innerWidth - 40) / W, (innerHeight - 90) / H, 1);
+  tx = (innerWidth - W * s) / 2; ty = Math.max(40, (innerHeight - H * s) / 2); apply(anim);
+}
+vp.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), e.clientX, e.clientY); }, { passive: false });
+const pts = new Map(); let pinch = null;
+vp.addEventListener('pointerdown', e => { vp.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); vp.classList.add('drag'); pinch = null; });
+vp.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1) { tx += e.clientX - prev[0]; ty += e.clientY - prev[1]; apply(); return; }
+  const [p, q] = [...pts.values()], dist = Math.hypot(p[0] - q[0], p[1] - q[1]), mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+  if (pinch) { tx += mx - pinch.mx; ty += my - pinch.my; zoomAt(s * dist / pinch.dist, mx, my); }
+  pinch = { dist, mx, my };
+});
+const up = e => { pts.delete(e.pointerId); pinch = null; if (!pts.size) vp.classList.remove('drag'); };
+vp.addEventListener('pointerup', up); vp.addEventListener('pointercancel', up);
+vp.addEventListener('dblclick', () => fit(true));
+document.getElementById('zoom').addEventListener('click', e => { const z = e.target.dataset.z;
+  if (z === 'fit') fit(true); else if (z) zoomAt(s * (z === 'in' ? 1.25 : .8), innerWidth / 2, innerHeight / 2, true); });
+addEventListener('keydown', e => { if (e.key === '0') fit(true); if (e.key === '1') zoomAt(1, innerWidth / 2, innerHeight / 2, true);
+  if (e.key === '=' || e.key === '+') zoomAt(s * 1.25, innerWidth / 2, innerHeight / 2, true); if (e.key === '-') zoomAt(s * .8, innerWidth / 2, innerHeight / 2, true); });
+
+// 先在原始尺寸下画箭头（箭头和画布同在 world 里，缩放时一起变），再适应窗口
+requestAnimationFrame(() => { drawLinks(); fit(); });
+</script>
+</body>
+</html>

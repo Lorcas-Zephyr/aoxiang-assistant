@@ -18,9 +18,14 @@ final class BusReminderPolicy {
 
     /** 出发时刻落在 [now, now+30min] 之间时应当提醒。 */
     static boolean shouldRemindDeparture(LocalDateTime departure, long now) {
+        return shouldRemindDeparture(departure, now, DEPARTURE_LEAD_MS);
+    }
+
+    /** 出发时刻落在 [now, now+leadMs] 之间时应当提醒。 */
+    static boolean shouldRemindDeparture(LocalDateTime departure, long now, long leadMs) {
         if (departure == null) return false;
         long at = departure.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
-        return at >= now && at - now <= DEPARTURE_LEAD_MS;
+        return at >= now && at - now <= Math.max(60_000L, leadMs);
     }
 
     /** 还有多少分钟发车；已过点返回负数。 */

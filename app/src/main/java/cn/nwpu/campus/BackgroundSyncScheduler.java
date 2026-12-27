@@ -112,7 +112,9 @@ final class BackgroundSyncScheduler {
             if (departureAt < now) continue;
             String key = BusReminderPolicy.departureKey(reservation);
             if (BusStorage.isReminded(store, key)) continue;
-            long dueAt = Math.max(now, departureAt - BusReminderPolicy.DEPARTURE_LEAD_MS);
+            long leadMs = Math.max(1, store.getInt("bus_departure_reminder_minutes",
+                    CampusReminderPolicy.DEFAULT_BUS_LEAD_MINUTES)) * 60_000L;
+            long dueAt = Math.max(now, departureAt - leadMs);
             if (dueAt < next) next = dueAt;
         }
         return next == Long.MAX_VALUE ? -1L : next;

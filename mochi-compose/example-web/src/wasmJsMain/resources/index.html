@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Mochi 组件示例</title>
+  <meta name="description" content="在浏览器里直接试用 Mochi Compose 的组件、转场和主题。">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="mochi-icon.png">
+  <style>
+    html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #edf1ee; }
+    #mochi { width: 100%; height: 100%; touch-action: none; }
+    #loading {
+      position: fixed; inset: 0; z-index: 1; background: #edf1ee; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+      font: 15px/1.6 system-ui, sans-serif; color: #454a47; text-align: center; padding: 24px;
+    }
+    #loading img { width: 72px; height: 72px; }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #101412; }
+      #loading { background: #101412; color: #c4cbc6; }
+    }
+  </style>
+</head>
+<body>
+  <div id="mochi"></div>
+  <div id="loading" role="status"><img src="mochi-icon.png" alt=""><span id="message">正在加载</span></div>
+  <script>
+    const zh = navigator.language.startsWith('zh');
+    const say = (cn, en) => {
+      const message = document.getElementById('message');
+      if (message) message.textContent = zh ? cn : en;
+    };
+    if (!zh) { document.documentElement.lang = 'en'; document.title = 'Mochi component demo'; }
+    say('正在加载', 'Loading');
+    window.addEventListener('error', () => say('打不开示例。请用新版 Chrome、Edge、Firefox 或 Safari 重试。', 'The demo could not start. Try a recent version of Chrome, Edge, Firefox or Safari.'));
+    window.addEventListener('unhandledrejection', () => say('示例没有加载成功，请刷新重试。', 'The demo did not finish loading. Refresh to try again.'));
+  </script>
+  <script src="mochi-demo.js"></script>
+</body>
+</html>
