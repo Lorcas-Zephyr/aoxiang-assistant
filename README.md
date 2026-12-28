@@ -6,7 +6,7 @@
 
 | 平台 | 当前可用范围 |
 | --- | --- |
-| HarmonyOS NEXT | 登录学校门户后可同步课表、考试和成绩，查询宿舍电量、校园网费、校车班次及已有预约。也支持本地课表、日程与清单。 |
+| HarmonyOS NEXT | 登录学校门户后可同步课表、考试和成绩，查询空闲教室、宿舍电量、校园网费、校车班次及已有预约。也支持本地课表、日程与清单。 |
 | H5 | 可管理课表、导入和导出 JSON、记录日程与清单。加 `?demo=1` 可查看成绩、余额和校车示例。 |
 | Android | 支持本地课表、日程和清单，以及教务课表、考试、成绩、宿舍电量、校园网费与校车查询。提供教务统一账号登录、本机加密保存和会话复用。已在 MuMu 验证真实账号登录及冷启动后同步课表。 |
 | iOS | 共用页面、本地数据逻辑与教务课表、考试同步入口。安装包和真机验收待交付。 |
@@ -16,7 +16,7 @@
 ## 下载
 
 - [Android v3.0.4 正式版 APK](https://github.com/Lorcas-Zephyr/aoxiang-assistant/releases/download/v3.0.4/aoxiang-assistant-v3.0.4.apk) 使用 `cn.nwpu.campus` 和原正式版签名，可覆盖安装翱翔助手 v3.0.3。本仓库的 Android v1.0.1 内测版使用另一包名，两者可并存。
-- [HarmonyOS NEXT HAP](https://github.com/valuelesser/aoxiangAssistant-UNI/releases/tag/v3.0.1-harmony.1000027) 为未签名包，真机安装前需使用自己的调试证书及包含目标设备的调试 Profile 签名。 [华为真机签名说明](https://developer.huawei.com/consumer/cn/doc/app/agc-help-debug-overview-0000001955332054/)
+- HarmonyOS NEXT v3.0.4（1000034）未签名 HAP 可从 [GitHub](https://github.com/valuelesser/aoxiangAssistant-UNI/releases/tag/v3.0.4-harmony.1000034) 或 [AtomGit](https://atomgit.com/valuelesser/aoxiangAssistant-UNI/releases) 下载。真机安装前需使用自己的调试证书及包含目标设备的调试 Profile 签名。 [华为真机签名说明](https://developer.huawei.com/consumer/cn/doc/app/agc-help-debug-overview-0000001955332054/)
 
 ## 本地开发
 

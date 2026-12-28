@@ -6,7 +6,7 @@ import { webview } from '@kit.ArkWeb'
 import { getAbilityContext } from '@dcloudio/uni-app-runtime'
 
 import { preferences } from '@kit.ArkData'
-import { updateCards } from './cards'
+import { changeSnapshot, updateCards } from './cards'
 
 let delayId = -1
 function releaseDelay(): void {
@@ -87,6 +87,7 @@ async function perform(action: string, value: string): Promise<string> {
       break
     case 'open': await ctx.startAbility({ action:'ohos.want.action.viewData', uri:value }); break
     case 'clear':
+      await changeSnapshot(ctx.filesDir, () => ({ gpa:'—', weighted:'—', electricity:'—', network:'—', days:[] }))
       await webview.WebCookieManager.clearAllCookies()
       webview.WebStorage.deleteAllData()
       const legacyAccount = preferences.getPreferencesSync(ctx, { name: 'education-account' })

@@ -23,7 +23,7 @@
                 <view v-for="(day,i) in panel.days" :key="day.key" class="column">
                   <view class="head" :class="{current:day.key===todayKey}"><text>{{weekdays[i]}}</text><text>{{day.date.getDate()}}</text></view>
                   <view class="grid-body">
-                    <view v-for="n in sectionCount" :key="n" class="tick"/>
+                    <view v-for="n in sectionCount" :key="n" class="tick" @longpress="findRoom(day.key,n)" @tap="chooseRoom(day.key,n)"/>
                     <view v-for="(item,j) in day.blocks" :key="j" class="block" :style="blockStyle(item)" @tap.stop="openBlock(item)">
                       <text class="block-name">{{item.name}}</text><text v-if="item.group.length>1" class="more">＋{{item.group.length-1}}</text><text v-else-if="item.location" class="place">{{item.location}}</text>
                     </view>
@@ -69,6 +69,16 @@ import {dateKey,mondayOf,shiftDate,selectedSemester,semesterWeek,entriesForDate,
 import {WEEK_PAGER_CENTER,shiftPagerWeek,weekPagerSwipe} from '../services/weekPager.js'
 const props=defineProps({state:Object})
 const emit=defineEmits(['open','preference'])
+let lastRoomPress = 0
+function findRoom(date,unit) {
+  lastRoomPress = Date.now()
+  emit('open','classroom',{date,unit})
+}
+function chooseRoom(date,unit) {
+  if (Date.now()-lastRoomPress<800) return
+  showGlassModal({title:'查询空闲教室',content:date+' · 第 '+unit+' 节',confirmText:'查询',
+    success:({confirm})=>{if(confirm)findRoom(date,unit)}})
+}
 const modes=[['week','周课表'],['month','月历'],['all','全部课程']]
 const weekdays=[...'一二三四五六日']
 const mode=computed(()=>props.state.preferences.scheduleView || 'week')

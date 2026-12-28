@@ -16,7 +16,10 @@ export function snapshotSignature(rows, fields) {
 const gradeKey = row => String(row?.course || row?.name || '').trim().replace(/\s+/g, ' ').toLowerCase()
 const finiteValue = n => n == null || String(n).trim() === '' || !Number.isFinite(+n) ? null : +n
 const numeric = n => finiteValue(n) == null ? null : Number((+n).toFixed(6))
-const fields = row => [numeric(row.credits) ?? 0, numeric(row.point), numeric(row.score)]
+const fields = (row, harmony) => [
+  numeric(row.credits) ?? 0, numeric(row.point),
+  numeric(row.score) ?? (harmony ? String(row.score ?? '').trim() || null : null),
+]
 
 export function bestGrades(rows = []) {
   const best = new Map()
@@ -31,12 +34,12 @@ export function bestGrades(rows = []) {
   return [...best.values()]
 }
 
-function gradeMap(rows) {
-  return new Map(bestGrades(rows).map(row => [gradeKey(row), JSON.stringify(fields(row))]))
+function gradeMap(rows, harmony = false) {
+  return new Map(bestGrades(rows).map(row => [gradeKey(row), JSON.stringify(fields(row, harmony))]))
 }
 
-export function gradeSnapshotSignature(rows) {
-  return JSON.stringify([...gradeMap(rows)].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
+export function gradeSnapshotSignature(rows, harmony = false) {
+  return JSON.stringify([...gradeMap(rows, harmony)].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
 }
 
 export function missingGrades(previous, next) {
@@ -47,18 +50,18 @@ export function missingGrades(previous, next) {
 export function applyTranscript(state, result, now = Date.now()) {
   const next = bestGrades(result.grades)
   if (!next.length || result.complete === false || (result.pageOnly && missingGrades(state.grades, next))) return []
-  const before = gradeMap(state.grades)
+  const before = gradeMap(state.grades, result.harmony)
   const changed = []
   if (before.size && state.preferences.gradeNotices && (state.sync.gradeBaselineReady || state.sync.grades)) {
     for (const row of next) {
-      if (before.get(gradeKey(row)) !== JSON.stringify(fields(row))) changed.push(row.course || row.name)
+      if (before.get(gradeKey(row)) !== JSON.stringify(fields(row, result.harmony))) changed.push(row.course || row.name)
     }
   }
   state.grades = mergeGradeChronology(bestGrades(state.grades), next, now)
   if (!state.profile || typeof state.profile !== 'object') state.profile = {}
   if (result.profileName && !state.profile.name) state.profile.name = result.profileName
   if (/^[A-Za-z0-9_-]{3,40}$/.test(String(result.studentId || ''))) state.profile.studentId = String(result.studentId)
-  state.sync.gradeBaselineSignature = gradeSnapshotSignature(next)
+  state.sync.gradeBaselineSignature = gradeSnapshotSignature(next, result.harmony)
   state.sync.gradeBaselineReady = true
   if (result.gpa != null) state.profile.gpa = result.gpa
   if (result.gradeRanks) state.gradeRanks = { ...state.gradeRanks, ...result.gradeRanks }
@@ -71,15 +74,18 @@ export function applyHarmonyTranscript(state, book, now) {
   const sameOwner = state.profile.gradeOwner === book.owner
   const available = new Set(updated.map(term => term.id))
   const previous = sameOwner ? state.grades : []
-  const grades = updated.flatMap(term => term.grades).concat(
-    previous.filter(row => !available.has(row.semesterId)),
-  )
+  const fresh = updated.flatMap(term => term.grades)
+  const freshCourses = new Set(fresh.map(gradeKey))
+  // Page results and older API snapshots have no semester ID. A matching
+  // fresh grade supersedes them, even when the corrected score is lower.
+  const grades = fresh.concat(previous.filter(row => row.semesterId
+    ? !available.has(String(row.semesterId)) : !freshCourses.has(gradeKey(row))))
   if (!sameOwner) {
     state.grades = []
     state.gradeRanks = {}
     state.profile.gpa = null
   }
-  const changed = applyTranscript(state, { grades, gpa: book.portraitGpa }, now)
+  const changed = applyTranscript(state, { grades, gpa: book.portraitGpa, harmony:true }, now)
   if (!grades.length) {
     state.grades = []
     state.sync.gradeBaselineSignature = gradeSnapshotSignature([])
@@ -89,6 +95,10 @@ export function applyHarmonyTranscript(state, book, now) {
   state.profile.gradeOwner = book.owner
   state.gradeRanks = Object.fromEntries(grades.filter(row => row.rank).map(row => [row.id, row.rank]))
   return changed
+}
+
+export function gradeRank(ranks, row) {
+  return ranks[row.courseId || row.id]
 }
 
 export function applyHarmonyBus(previous, snapshot) {

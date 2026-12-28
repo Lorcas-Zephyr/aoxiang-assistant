@@ -164,6 +164,7 @@ public class MainActivity extends Activity {
 
     private SharedPreferences store;
     private CampusShell campusShell;
+    private ClassroomPortal classroom;
     private FrameLayout root;
     private FrameLayout content;
     private FrameLayout automationHost;
@@ -441,6 +442,7 @@ public class MainActivity extends Activity {
         cancelAutomation();
         if (informationDialog != null) informationDialog.dismiss();
         activityVisible = false;
+        if (classroom != null) classroom.close();
         if (campusShell != null) campusShell.destroy();
         super.onDestroy();
     }
@@ -555,6 +557,14 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (classroom != null) {
+            classroom.cancel();
+            return;
+        }
+        if (classroomPage) {
+            campusShell.dispatch("classroomBack", "");
+            return;
+        }
         if (loginPromptVisible) {
             if (loginDialog != null) loginDialog.cancel();
             return;
@@ -650,9 +660,25 @@ public class MainActivity extends Activity {
         busIntervalUnit = loadIntervalUnit("bus_interval_unit", UNIT_MINUTES);
     }
 
+    private boolean classroomPage;
     private void handleCampusAction(String action, String value) {
         try {
             switch (action) {
+                case "classroomPage": classroomPage = "open".equals(value); break;
+                case "classroomOpen":
+                    if (classroom != null) classroom.close();
+                    classroom = new ClassroomPortal(root, campusShell, loadAsset("campus/static/idleQuery.js"));
+                    break;
+                case "classroomQuery": if (classroom != null) classroom.query(value); break;
+                case "classroomShow": if (classroom != null) classroom.show(true); break;
+                case "classroomHide": if (classroom != null) classroom.show(false); break;
+                case "classroomClose":
+                    if (classroom != null) classroom.close();
+                    classroom = null;
+                    break;
+                case "classroomSite":
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(ClassroomPortal.URL)));
+                    break;
                 case "tab": currentTab = "6".equals(value) ? TAB_COUNT : validTab(Integer.parseInt(value)); break;
                 case "save": saveCampusChanges(new JSONObject(value)); break;
                 case "login": beginInteractiveLogin("validate", false); break;

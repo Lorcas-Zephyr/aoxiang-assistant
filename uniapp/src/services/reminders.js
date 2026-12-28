@@ -40,7 +40,8 @@ function manualEventReminders(events, now) {
     for (let week = 0; week < weeks; week++) {
       const date = dateKey(shiftDate(firstDate, week * 7))
       const start = Date.parse(`${date}T${event.startTime}`)
-      if (!Number.isFinite(start) || start < now) continue
+      // Allow a delayed foreground tick after a failed system registration.
+      if (!Number.isFinite(start) || start + 90000 < now) continue
       entries.push({
         key: `aoxiang.event.reminded.${event.id}.${week}`,
         at: start - minutes * 60000,

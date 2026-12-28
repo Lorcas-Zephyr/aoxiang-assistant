@@ -30,10 +30,10 @@
     <view class="between"><text class="section-title">校园服务</text><text v-if="nextTrip" class="muted cut" @tap="$emit('open','bus')">{{ nextTrip.departTime }}　{{ nextTrip.routeName }}</text></view>
     <view class="services">
       <GlassCard v-for="[id,label,value,unit] in services" :key="id">
-        <view class="service stack" @tap="id==='bus'?$emit('open','bus'):$emit('sync',id)">
+        <view class="service stack" @tap="id==='bus'||id==='classroom'?$emit('open',id):$emit('sync',id)">
           <view class="row"><LineIcon :name="id"/><text class="muted">{{ label }}</text></view>
           <view class="cut"><text class="value">{{ value ?? '—' }}</text> <text class="unit">{{ unit }}</text></view>
-          <text v-if="state[id].updatedAt" class="muted">{{ updateTime(state[id].updatedAt) }}</text>
+          <text v-if="state[id]?.updatedAt" class="muted">{{ updateTime(state[id].updatedAt) }}</text>
         </view>
       </GlassCard>
     </view>
@@ -75,10 +75,10 @@ const metrics=computed(()=>{
 const pending=computed(()=>props.state.checklists.reduce((n,l)=>n+l.items.filter(x=>!x.done).length,0))
 const bookings=computed(()=>props.state.bus.reservations.filter(x=>!x.date||x.date>=key.value).filter(x=>!/取消|拒绝|失效|驳回/.test(x.status)))
 const nextTrip=computed(()=>bookings.value.slice().sort((a,b)=>`${a.date}${a.departTime}`.localeCompare(`${b.date}${b.departTime}`))[0])
-const services=computed(()=>[['electricity','电量',props.state.electricity.balance,'度'],['networkFee','网费',props.state.networkFee.balance,'元'],['bus','校车',bookings.value.length,'预约']])
+const services=computed(()=>[['electricity','电量',props.state.electricity.balance,'度'],['networkFee','网费',props.state.networkFee.balance,'元'],['bus','校车',bookings.value.length,'预约'],['classroom','空闲教室','查询','›']])
 function updateTime(value){const d=new Date(value);return dateKey(d)===key.value?`${pad(d.getHours())}:${pad(d.getMinutes())}`:`${d.getMonth()+1}月${d.getDate()}日`}
 </script>
 <style scoped>
 .refresh{width:84rpx;height:84rpx;font-size:42rpx;padding:0}.flight{position:relative;display:flex;align-items:flex-end;justify-content:space-between;background:linear-gradient(130deg,var(--accent),#417ce8 62%,#4e9be0);color:white;min-height:295rpx;padding:38rpx;overflow:hidden}.flight-art{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}.flight-copy{position:relative;display:flex;flex-direction:column;gap:12rpx;font-size:25rpx}.term{max-width:370rpx;font-weight:550}.big{font-size:58rpx;font-weight:790;letter-spacing:-2rpx;line-height:1.3}.divider{opacity:.5}.go-week{position:relative;border:1px solid #ffffff72;background:#eaf5ff35;padding:10rpx 22rpx;border-radius:50rpx;backdrop-filter:blur(16px);font-size:24rpx}
-.metrics{display:flex;padding:30rpx 0}.metric{flex:1;text-align:center;border-right:1px solid var(--line)}.metric:last-child{border:0}.value{font-size:41rpx;line-height:1.2;font-weight:750;letter-spacing:-1rpx}.empty{padding:22rpx 28rpx}.agenda{margin:0 26rpx;padding:20rpx 0;border-bottom:1px solid var(--line)}.agenda:last-child{border:0}.name,.times{font-weight:650}.times{font-size:25rpx}.bar{width:7rpx;height:65rpx;border-radius:9rpx}.services{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15rpx}.service{padding:26rpx 20rpx;gap:16rpx}.service .row{font-size:34rpx;gap:10rpx;color:var(--link)}.service .value{font-size:34rpx}.unit{font-size:21rpx;color:var(--muted)}
+.metrics{display:flex;padding:30rpx 0}.metric{flex:1;text-align:center;border-right:1px solid var(--line)}.metric:last-child{border:0}.value{font-size:41rpx;line-height:1.2;font-weight:750;letter-spacing:-1rpx}.empty{padding:22rpx 28rpx}.agenda{margin:0 26rpx;padding:20rpx 0;border-bottom:1px solid var(--line)}.agenda:last-child{border:0}.name,.times{font-weight:650}.times{font-size:25rpx}.bar{width:7rpx;height:65rpx;border-radius:9rpx}.services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15rpx}.service{padding:23rpx 28rpx;gap:9rpx}.service .row{font-size:34rpx;gap:10rpx;color:var(--link)}.service .value{font-size:34rpx}.unit{font-size:21rpx;color:var(--muted)}
 </style>

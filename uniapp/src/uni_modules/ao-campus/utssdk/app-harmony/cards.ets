@@ -10,7 +10,16 @@ interface Day {
   date: string
   lines: string[]
 }
-interface Snapshot {
+interface Job {
+  target: string
+  minutes: number
+  synced: number
+  fetched: number
+  attempted?: number
+}
+export interface Snapshot {
+  jobs?: Job[]
+  calendar?: string
   gpa: string
   weighted: string
   electricity: string
@@ -55,8 +64,83 @@ export function cardData(snapshot: Snapshot, kind: string, dimension: number): f
   return formBindingData.createFormBindingData(content)
 }
 
-export async function updateCards(filesDir: string, value: string): Promise<void> {
-  const snapshot = JSON.parse(value) as Snapshot
+function visible(kind: string, target: string): boolean {
+  if (kind === 'Overview') return true
+  if (kind === 'Combined') return target === 'grades' || target === 'electricity'
+  if (kind === 'Gpa') return target === 'grades'
+  if (kind === 'Electricity') return target === 'electricity'
+  return (kind === 'Schedule' || kind === 'TwoDays') && target === 'schedule'
+}
+
+function remaining(job: Job, now: number): number {
+  const delay = Math.max(job.synced, job.attempted || job.fetched) + job.minutes * 60000 - now
+  const campus = new Date(now + 8 * 3600000)
+  if (job.target === 'electricity' && campus.getUTCHours() === 0) {
+    return Math.max(delay, 3600000 - campus.getTime() % 3600000)
+  }
+  return delay
+}
+
+export function dueTargets(snapshot: Snapshot, kind: string, now: number): string[] {
+  return (snapshot.jobs ?? []).filter(job => visible(kind, job.target) && remaining(job, now) <= 0)
+    .sort((a, b) => (a.attempted || a.synced) - (b.attempted || b.synced))
+    .map(job => job.target)
+}
+
+export function planRefresh(id: string, kind: string, snapshot: Snapshot): void {
+  const now = Date.now()
+  let delay = Infinity
+  for (const job of snapshot.jobs ?? []) {
+    if (visible(kind, job.target)) delay = Math.min(delay, remaining(job, now))
+  }
+  if (!Number.isFinite(delay)) return
+  const minutes = Math.max(5, Math.ceil(delay / 60000))
+  try {
+    formProvider.setFormNextRefreshTime(id, minutes).catch((error: BusinessError) => {
+      hilog.warn(0x0001, TAG, 'Next refresh unavailable: %{public}d', error.code ?? 0)
+    })
+  } catch {
+    hilog.warn(0x0001, TAG, 'Cannot schedule form')
+  }
+}
+
+// Reopening the app must not replace a newer background result with stale UI data.
+export function preserveFresh(previous: Snapshot, next: Snapshot): void {
+  for (const job of next.jobs ?? []) {
+    const old = previous.jobs?.find(item => item.target === job.target)
+    if (!old || old.synced !== job.synced) continue
+    job.attempted = old.attempted
+    if (old.fetched <= job.synced) continue
+    if (job.target === 'schedule') {
+      if (previous.calendar !== next.calendar || !previous.days.some(day => day.date === next.days[0]?.date)) continue
+      next.days = previous.days
+    } else if (job.target === 'grades') {
+      next.gpa = previous.gpa
+      next.weighted = previous.weighted
+    } else if (job.target === 'electricity') next.electricity = previous.electricity
+    else if (job.target === 'networkFee') next.network = previous.network
+    job.fetched = old.fetched
+  }
+}
+
+// The UI and the extension can run in different processes. Lock the stable
+// sidecar (not the replaced file) and never hold the lock across a request.
+export async function changeSnapshot(filesDir: string,
+  change: (previous: Snapshot) => Snapshot | undefined): Promise<boolean> {
+  const lock = fs.openSync(filesDir + '/' + SNAPSHOT + '.lock', fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE)
+  try {
+    await lock.lock(true)
+    const next = change(readCardSnapshot(filesDir))
+    if (!next) return false
+    writeCardSnapshot(filesDir, next)
+    return true
+  } finally {
+    fs.closeSync(lock)
+  }
+}
+
+function writeCardSnapshot(filesDir: string, snapshot: Snapshot): void {
+  const value = JSON.stringify(snapshot)
   const path = filesDir + '/' + SNAPSHOT
   const temporary = path + '.tmp'
   const file = fs.openSync(temporary, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC)
@@ -67,6 +151,14 @@ export async function updateCards(filesDir: string, value: string): Promise<void
   }
   // The form extension can read the old or the new complete snapshot during a write.
   fs.renameSync(temporary, path)
+}
+
+export async function updateCards(filesDir: string, value: string): Promise<void> {
+  const snapshot = JSON.parse(value) as Snapshot
+  await changeSnapshot(filesDir, previous => {
+    preserveFresh(previous, snapshot)
+    return snapshot
+  })
   const forms = await formProvider.getPublishedRunningFormInfos()
   let updated = 0
   let attempted = 0
@@ -74,7 +166,9 @@ export async function updateCards(filesDir: string, value: string): Promise<void
     if (form.abilityName !== 'CampusFormAbility') continue
     attempted++
     try {
-      await formProvider.updateForm(form.formId, cardData(snapshot, form.formName, form.dimension))
+      const current = readCardSnapshot(filesDir)
+      planRefresh(form.formId, form.formName, current)
+      await formProvider.updateForm(form.formId, cardData(current, form.formName, form.dimension))
       updated++
     } catch (error) {
       hilog.warn(0x0001, TAG, 'Widget update failed: %{public}d', (error as BusinessError).code ?? 0)

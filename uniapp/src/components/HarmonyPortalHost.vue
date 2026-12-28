@@ -6,6 +6,7 @@
       <view class="portal-reload" @tap="context?.reload?.()">↻</view>
     </view>
     <web-view
+      :key="session.id"
       id="aoxiang-portal-webview"
       class="portal-webview"
       :src="source"
@@ -37,6 +38,7 @@ onMounted(() => {
     evalJS: (script) => context.value?.evalJS?.(script),
     loadURL,
     show,
+    hide: () => { if (session.value) session.value.visible = false },
     close,
   })
 })

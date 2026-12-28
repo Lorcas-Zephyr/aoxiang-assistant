@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import JSON5 from 'json5'
+import { buildSync } from 'esbuild'
 
 const project = fileURLToPath(new URL('../', import.meta.url))
 const definition = {
@@ -22,6 +23,10 @@ export function registerHarmony(root) {
   const ability = mod?.mainElement || mod?.abilities?.[0]?.name
   if (!ability || !mod.abilities?.some(a => a.name === ability)) throw new Error('未找到 entry 主入口')
   mod.extensionAbilities ??= []
+  mod.requestPermissions ??= []
+  if (!mod.requestPermissions.some(item => item.name === 'ohos.permission.INTERNET')) {
+    mod.requestPermissions.push({ name:'ohos.permission.INTERNET' })
+  }
   const old = mod.extensionAbilities.find(a => a.name === definition.name)
   if (old && old.srcEntry !== definition.srcEntry) throw new Error('已存在同名卡片扩展')
   const hasOtherForm = mod.extensionAbilities.some(a => a.type === 'form' && a !== old)
@@ -39,6 +44,14 @@ export function registerHarmony(root) {
   const source = readFileSync(join(project, 'harmony/CampusCard.ets'), 'utf8')
   writeFileSync(join(dir, 'CampusCard.ets'), source.replace("'__MAIN_ABILITY__'", () => JSON.stringify(ability)))
   copyFileSync(join(project, 'harmony/CampusFormAbility.ets'), join(dir, 'CampusFormAbility.ets'))
+  for (const file of ['CardPortal.ets','cardData.d.ts']) copyFileSync(join(project,'harmony',file), join(dir,file))
+  const script = name => JSON.stringify(readFileSync(join(project,'../src/model',name + '.js'),'utf8'))
+  buildSync({
+    entryPoints:[join(project, 'harmony/cardData.js')], outfile:join(dir,'cardData.js'),
+    bundle:true, format:'esm', target:'es2020', charset:'utf8',
+    define:{ GRADES_SOURCE:script('portal-grades-page'), SCHEDULE_SOURCE:script('portal-schedule-page'),
+      BALANCE_SOURCE:script('campus-balance-page') },
+  })
   copyFileSync(join(project, 'src/uni_modules/ao-campus/utssdk/app-harmony/cards.ets'), join(dir, 'cards.ets'))
   writeFileSync(join(resources, 'ao_forms.json'), JSON.stringify({ forms }, null, 2) + '\n')
   writeFileSync(file, JSON.stringify(config, null, 2) + '\n')

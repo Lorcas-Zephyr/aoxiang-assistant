@@ -26,6 +26,9 @@
     </GlassCard>
 
     <view class="section-line"><text class="section-title">自动同步</text></view>
+    <!-- #ifdef APP-HARMONY -->
+    <text class="profile-sub">桌面卡片按下方开关和间隔联网刷新。每张卡片每天最多定时刷新 50 次，系统可能延迟。登录过期后请打开应用重新同步。</text>
+    <!-- #endif -->
     <GlassCard>
       <SettingRow v-for="item in autoItems" :key="item.key" :title="item.title" icon="↻" tone="blue">
         <view class="row-actions"><text class="interval" @tap="$emit('interval',item.key)">{{ intervalLabel(item.key) }}　⌄</text><switch :checked="p[item.enabled]" color="#667fe8" @change="change(item.enabled,$event)" /></view>

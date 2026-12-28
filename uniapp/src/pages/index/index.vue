@@ -6,7 +6,11 @@
     <HarmonyPortalHost />
     <!-- #endif -->
     <view v-if="syncStatus" class="sync-status" @tap="cancelSync">{{ syncStatus }}　×</view>
-    <scroll-view :scroll-top="scroll" @scroll="position=$event.detail.scrollTop" :key="activeTab" class="page-scroll" scroll-y :show-scrollbar="false" enable-back-to-top>
+    <scroll-view v-if="roomSeed" class="page-scroll" scroll-y :show-scrollbar="false">
+      <IdleClassroomPage ref="roomPage" :seed="roomSeed" @close="closeRooms" />
+      <view class="scroll-tail"></view>
+    </scroll-view>
+    <scroll-view v-show="!roomSeed" :scroll-top="scroll" @scroll="position=$event.detail.scrollTop" :key="activeTab" class="page-scroll" scroll-y :show-scrollbar="false" enable-back-to-top>
       <component
         :is="currentComponent"
         :key="activeTab"
@@ -50,7 +54,8 @@ import { computed, ref, onUnmounted, nextTick, watch } from 'vue'
 import { onBackPress, onHide, onShow } from '@dcloudio/uni-app'
 import LineIcon from '../../components/LineIcon.vue'
 import GlassDialogHost from '../../components/GlassDialogHost.vue'
-import { showGlassModal, showGlassActionSheet } from '../../services/dialogs.js'
+import { showGlassModal, showGlassActionSheet, dialogState, finishGlassDialog } from '../../services/dialogs.js'
+import IdleClassroomPage from '../../components/IdleClassroomPage.vue'
 import BusPage from '../../components/BusPage.vue'
 import HomeDashboard from '../../components/HomeDashboard.vue'
 import SchedulePage from '../../components/SchedulePage.vue'
@@ -59,7 +64,7 @@ import MattersPage from '../../components/MattersPage.vue'
 import ManagePage from '../../components/ManagePage.vue'
 import SettingsPage from '../../components/SettingsPage.vue'
 // #ifdef APP-HARMONY
-import { cardSnapshot } from '../../services/cardSnapshot.js'
+import { cardPayload } from '../../services/cardSnapshot.js'
 import { dateKey } from '../../services/scheduleMath.js'
 import HarmonyPortalHost from '../../components/HarmonyPortalHost.vue'
 import { collectHarmonyCampus, hasHarmonyCampusCollection } from '../../services/harmonyCampus.js'
@@ -85,6 +90,17 @@ uni.$on('top', top)
 onUnmounted(()=>uni.$off('top', top))
 const state = appState
 const activeTab = ref('home')
+const roomSeed = ref(null)
+const roomPage = ref(null)
+function closeRooms() {
+  if (dialogState.current) finishGlassDialog(false)
+  roomSeed.value = null
+  sendNative('classroomPage','close')
+}
+function roomBack() {
+  if (dialogState.current) finishGlassDialog(false)
+  else if (!roomPage.value?.cancelLogin()) closeRooms()
+}
 const syncStatus = ref('')
 const pages = { bus: BusPage, home: HomeDashboard, schedule: SchedulePage, grades: GradesPage, matters: MattersPage, manage: ManagePage, settings: SettingsPage }
 const metadata = [
@@ -109,13 +125,15 @@ function updateCards(snapshot) {
   cardWrites = cardWrites.then(() => harmonyCommand('cards', snapshot))
     .catch(error => console.warn('卡片更新失败', error))
 }
-const currentCardSnapshot = computed(() => cardSnapshot(state, new Date(`${cardDate.value}T00:00:00`)))
+const currentCardSnapshot = computed(() => cardPayload(state, new Date(`${cardDate.value}T00:00:00`)))
 watch(currentCardSnapshot, updateCards)
 function finishSync() { harmonyCommand('finishSync').catch(() => {}) }
 // #endif
 
 if (nativeShell) {
   window.campusEvent = (event, value) => {
+    if (event === 'classroomBack') return roomBack()
+    if (event === 'classroomResult' || event === 'classroomCancel') return uni.$emit(event, value)
     if (event === 'tab') go(androidTabs[Number(value)])
     if (event === 'import') importData(value)
     if (event === 'refresh') refreshNative()
@@ -134,6 +152,10 @@ function cancelSync() {
 // #ifdef APP-HARMONY
 const backStack = []
 onBackPress(() => {
+  if (roomSeed.value) {
+    roomBack()
+    return true
+  }
   if (hasActivePortalCollection()) {
     cancelSync()
     return true
@@ -188,7 +210,19 @@ onHide(() => {
   // #endif
 })
 
-function go(id) {
+function go(id, seed = {}) {
+  if (id === 'classroom') {
+    if (roomSeed.value) return
+    if (automaticQueueRunning) cancelSync()
+    if (manualSync || hasActivePortalCollection() || syncStatus.value) {
+      uni.showToast({ title:'请等待校园同步完成', icon:'none' })
+      return
+    }
+    roomSeed.value = seed
+    sendNative('classroomPage','open')
+    return
+  }
+  if (roomSeed.value) closeRooms()
   if (id === 'matters' && !state.preferences.mattersEnabled) return
   if (!pages[id] || id === activeTab.value) return
   // #ifdef APP-HARMONY
@@ -470,6 +504,7 @@ function intervalMs(target) {
   return amount * (unit === '天' ? 86400000 : unit === '小时' ? 3600000 : 60000)
 }
 async function runDueSyncs() {
+  if (roomSeed.value) return
   if (manualSync || automaticQueueRunning || hasActivePortalCollection() || !state.profile.signedIn || !foreground) return
   // #ifdef APP-HARMONY
   if (hasHarmonyCampusCollection()) return

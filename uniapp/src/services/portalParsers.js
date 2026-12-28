@@ -41,7 +41,13 @@ function findProfileName(value, depth=0, studentContext=false, seen=new Set()) {
   return ''
 }
 
-function gradeRows(responses = []) {
+function gradeScore(value, harmony) {
+  if (!harmony) return number(value)
+  const raw = text(value)
+  return raw && Number.isFinite(Number(raw)) ? Number(raw) : raw || null
+}
+
+function gradeRows(responses = [], harmony = false) {
   const rows = []
   for (const response of responses || []) {
     const semesters = response?.semesterId2studentGrades || {}
@@ -49,13 +55,14 @@ function gradeRows(responses = []) {
       for (const grade of Array.isArray(grades) ? grades : []) {
         if (!grade) continue
         const point = number(grade.gp)
-        const score = number(grade.gaGrade)
-        if (grade.published === false && point == null && score == null) continue
+        const score = gradeScore(grade.gaGrade, harmony)
+        if (grade.published === false && point == null && (score == null || typeof score === 'string')) continue
         const course = grade.course || {}
         const name = text(course.nameZh || grade.lessonNameZh)
         if (!name) continue
         rows.push({
           course: name,
+          ...(harmony ? { semesterId:termId } : {}),
           credits: number(course.credits) || 0,
           point,
           score,
@@ -144,7 +151,7 @@ function scheduleFromPage(data) {
   return parseSchedule({semester:{...term,id},studentId:data.studentId,printData:{activities},examRows:data.exams})
 }
 
-function parseSchedule(raw) {
+function parseSchedule(raw, harmony = false) {
   const semester = raw?.semester || {}
   const printData = raw?.printData || {}
   const studentTable = printData?.studentTableVm
@@ -157,8 +164,15 @@ function parseSchedule(raw) {
     const name = text(activity.courseName)
     const weekday = Number(activity.weekday)
     const start = Number(activity.startUnit)
-    const end = Number(activity.endUnit || start)
-    if (!name || ![weekday,start,end].every(Number.isInteger) || weekday < 1 || weekday > 7 || start < 1 || end < start || end > 24) continue
+    const end = Number(harmony ? activity.endUnit : activity.endUnit || start)
+    if (!name || ![weekday,start,end].every(Number.isInteger) || weekday < 1 || weekday > 7 || start < 1 || end < start || end > 24) {
+      if (harmony) throw new Error('课表时段无效，已保留原课表')
+      continue
+    }
+    if (harmony && activity.weekIndexes != null && (!Array.isArray(activity.weekIndexes) ||
+      activity.weekIndexes.some(week => !Number.isInteger(+week) || +week < 1 || +week > 53))) {
+      throw new Error('课表周次无效，已保留原课表')
+    }
     const location = [activity.campus, activity.building, activity.room].map(text).filter((item, i, all) => item && all.indexOf(item) === i).join(' ')
     if (/网课|线上|在线/.test(`${name} ${location}`)) continue
     const teachers = (activity.teachers || []).map((item) => text(typeof item === 'object' ? item.nameZh || item.name || item.teacherName : item)).filter(Boolean)
@@ -276,17 +290,18 @@ const phaseTargets = {
   grade_api_raw: 'grades', data: 'grades', schedule_api_raw: 'schedule', schedule_data: 'schedule',
   electricity_api_raw: 'electricity', electricity_data: 'electricity', bus_api_raw: 'bus', network_fee_data: 'networkFee',
 }
-export function parsePortalResult(target, payload) {
+export function parsePortalResult(target, payload, harmony = false) {
   const expected = phaseTargets[payload?.phase]
   if (expected && target !== expected) return null
   switch (payload?.phase) {
     case 'grade_api_raw': {
       if (payload.complete === false || payload.failedSemesterCount > 0) throw new Error('成绩数据暂不完整')
-      const grades = gradeRows(payload.gradeResponses)
+      const grades = gradeRows(payload.gradeResponses, harmony)
       if (!grades.length) throw new Error('未读取到成绩')
       return {
         target,
         grades,
+        ...(harmony ? { harmony:true } : {}),
         gpa: findGpa(payload.gpaResponse?.stdGpaRankDto) ?? findGpa(payload.gpaResponse),
         gradeRanks: classRanks(payload.rankResponse),
         profileName: findProfileName(payload.studentProfile,0,true) || findProfileName(payload.gradeResponses) || findProfileName(payload.gpaResponse),
@@ -294,11 +309,11 @@ export function parsePortalResult(target, payload) {
       }
     }
     case 'data': {
-      const grades = (payload.rows || []).map((row) => Array.isArray(row) ? ({ course: text(row[0]), credits: number(row[1]) || 0, point: number(row[2]), score: number(row[3]), category: '课程', detail: text(row[4]), courseId: text(row[5]), publishedAt: publicationValue({ publishedAt: row[6] }) }) : row)
-      return { target, grades: bestGrades(grades), profileName: cleanStudentName(payload.profileName), pageOnly: true }
+      const grades = (payload.rows || []).map((row) => Array.isArray(row) ? ({ course: text(row[0]), credits: number(row[1]) || 0, point: number(row[2]), score: gradeScore(row[3], harmony), category: '课程', detail: text(row[4]), courseId: text(row[5]), publishedAt: publicationValue({ publishedAt: row[6] }) }) : row)
+      return { target, grades: bestGrades(grades), profileName: cleanStudentName(payload.profileName), pageOnly: true, ...(harmony ? { harmony:true } : {}) }
     }
     case 'schedule_api_raw': {
-      const result = parseSchedule(payload)
+      const result = parseSchedule(payload, harmony)
       return { target, ...result }
     }
     case 'schedule_data': {

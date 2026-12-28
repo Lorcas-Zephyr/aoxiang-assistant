@@ -488,7 +488,8 @@
     const credit = Number.parseFloat(row[1]);
     const point = Number.parseFloat(row[2]);
     const score = Number.parseFloat(row[3]);
-    const passFail = /^(P|NP|通过|不通过|优秀|良好|中等|及格|不及格)$/i.test(row[3] || "");
+    const passFail = /^(P|NP|通过|不通过|优秀|良好|中等|及格|不及格)$/i.test(row[3] || "") ||
+      (__HARMONY__ && /^(合格|不合格)$/.test(row[3] || ""));
     if (row.length >= 4 && row[0] && Number.isFinite(credit) &&
         (Number.isFinite(point) || Number.isFinite(score) || passFail)) {
       const dateIndex = table.headers.findIndex((header) => /(成绩|公布|发布|录入|出分).*(时间|日期)|(时间|日期).*(成绩|公布|发布|录入|出分)/.test(header));

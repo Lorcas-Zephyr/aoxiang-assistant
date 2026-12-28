@@ -21,6 +21,29 @@ export function registerHarmonyPortalHost(host) {
   harmonyHost = host
 }
 
+// The classroom page keeps one authenticated WebView for its read-only queries.
+export function openClassroomHost(url, receive, cancel) {
+  if (active || !harmonyHost) throw new Error('校园服务窗口忙，请稍后重试')
+  const id = 'rooms-' + ++sequence
+  const host = harmonyHost
+  function close() {
+    if (active?.id !== id) return
+    active = null
+    host.close()
+  }
+  active = { id, cancel }
+  host.start({
+    id, url, visible: false,
+    onMessage: raw => { if (active?.id === id) receive(messageValue(raw)) },
+    onError: () => cancel('学校页面加载失败'),
+    onClose: () => cancel(),
+  })
+  return {
+    poll: script => host.evalJS(bridgeScript(script, true)),
+    show: host.show, hide: host.hide, close,
+  }
+}
+
 function appRuntime() {
   return typeof plus !== 'undefined' && plus.webview && typeof plus.webview.create === 'function'
 }
@@ -127,7 +150,7 @@ export function startPortalCollection({ target, state, onStatus, onResult, autom
     if (['page', 'clicked', 'credentials_valid'].includes(phase)) stage = 'api'
     if (phase === 'account_locked') return finish(new Error(payload.message || '账号已锁定'))
     try {
-      const result = parsePortalResult(target, payload)
+      const result = parsePortalResult(target, payload, !nativeApp)
       if (!result) return
       if (target === 'grades') {
         if (result.pageOnly) {
@@ -166,7 +189,7 @@ export function startPortalCollection({ target, state, onStatus, onResult, autom
         webview.evalJS(bridgeScript(networkScript, !nativeApp))
         return
       }
-      const source = collectorSource(stage === 'api' ? apiTemplate : pageTemplate, target, allowNavigation, busNo, !state.profile.name)
+      const source = collectorSource(stage === 'api' ? apiTemplate : pageTemplate, target, allowNavigation, busNo, !state.profile.name, !nativeApp)
       webview.evalJS(bridgeScript(source, !nativeApp))
     }
     pollTimer = setInterval(poll, 850)
