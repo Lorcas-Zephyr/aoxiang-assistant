@@ -186,7 +186,8 @@ public class BackgroundSyncService extends Service {
             return;
         }
         if ("schedule".equals(target) && !tokenScheduleAttempted
-                && AxxtSession.hasUsableToken(this, store)) {
+                && AxxtSession.hasUsableToken(this, store)
+                && !ExamStorage.needsWebRefresh(store, System.currentTimeMillis())) {
             tokenScheduleAttempted = true;
             ScheduleModels.Semester localSemester = null;
             List<ScheduleModels.Semester> savedSemesters = ScheduleStorage.loadSemesters(store);
@@ -415,10 +416,19 @@ public class BackgroundSyncService extends Service {
                             }
                         } else if ("schedule_api_raw".equals(phase) && "schedule".equals(target)) {
                             JSONObject semester = payload.optJSONObject("semester");
+                            JSONArray examRows = payload.optJSONArray("examRows");
+                            String examSemesterId = "";
+                            if (semester != null) {
+                                examSemesterId = semester.optString("id", "").trim();
+                                if (examSemesterId.isEmpty()) examSemesterId = semester.optString("code", "").trim();
+                            }
+                            if (examSemesterId.isEmpty()) examSemesterId = "current";
+                            Log.i(TAG, "Background schedule sync exams="
+                                    + (examRows == null ? "null" : examRows.length())
+                                    + " diag=" + payload.optString("examDiag", ""));
                             saveSchedule(PortalApiParsers.schedulePayload(
                                     semester, payload.optJSONObject("printData")),
-                                    payload.optJSONArray("examRows"),
-                                    semester == null ? "" : semester.optString("id"), false);
+                                    examRows, examSemesterId, false);
                             return;
                         } else if ("electricity_api_raw".equals(phase) && "electricity".equals(target)) {
                             double balance = PortalApiParsers.electricityBalance(payload.optJSONObject("response"));

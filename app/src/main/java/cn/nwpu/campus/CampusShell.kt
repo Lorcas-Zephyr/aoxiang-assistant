@@ -21,6 +21,21 @@ internal class CampusShell(
         fun run(action: String, value: String)
     }
 
+    companion object {
+        @Volatile
+        private var pendingToastMessage: String? = null
+        @Volatile
+        private var pendingToastLong: Boolean = false
+
+        @JvmStatic
+        fun enqueuePendingToast(message: String?, longDuration: Boolean) {
+            val cleaned = message?.trim().orEmpty()
+            if (cleaned.isEmpty()) return
+            pendingToastMessage = cleaned
+            pendingToastLong = longDuration
+        }
+    }
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private var closed = false
     private val uiController = CampusUiController(
@@ -75,6 +90,24 @@ internal class CampusShell(
         mainHandler.post {
             if (!closed) uiController.setLongSessionBusy(busy)
         }
+    }
+
+    fun showToast(message: String?, longDuration: Boolean) {
+        val cleaned = message?.trim().orEmpty()
+        if (cleaned.isEmpty()) return
+        mainHandler.post {
+            if (!closed && !activity.isFinishing) {
+                uiController.notifyToast(cleaned, longDuration)
+            }
+        }
+    }
+
+    fun flushPendingToasts() {
+        val msg = pendingToastMessage ?: return
+        val longDur = pendingToastLong
+        pendingToastMessage = null
+        pendingToastLong = false
+        showToast(msg, longDur)
     }
 
     fun dispatch(event: String, value: String) {

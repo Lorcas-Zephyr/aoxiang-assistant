@@ -15,6 +15,8 @@
 -keep class cn.nwpu.campus.PortalSessionPolicy { *; }
 -keep class cn.nwpu.campus.PortalApiParsers { *; }
 -keep class cn.nwpu.campus.BusApiParsers { *; }
+-keep class cn.nwpu.campus.ExamStorage { *; }
+-keep class cn.nwpu.campus.ScheduleModels$Exam { *; }
 -keep class cn.nwpu.campus.NetworkFeeSync** { *; }
 -keep class cn.nwpu.campus.NetworkFeeSession { *; }
 -keep class cn.nwpu.campus.CampusSnapshot { *; }

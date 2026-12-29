@@ -1,23 +1,40 @@
 package cn.nwpu.campus
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
-import ui.feice.mochi.basic.MochiAvatar
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -36,6 +53,7 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
+import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.theme.MochiTheme
 import java.util.Locale
 
@@ -63,6 +81,26 @@ fun GradesScreen(ui: CampusUiController) {
             GradeSortMode.Date -> CampusFormatters.newestGradesFirst(base)
         }
     }
+
+    val indicatorDisabled = snapshot.prefs.gradeIndicatorDisabled
+    val hasTopTier = remember(filtered, indicatorDisabled) {
+        !indicatorDisabled && filtered.any { (it.score ?: Double.NaN) >= 95.0 }
+    }
+    val rainbowPhase: State<Float> = if (hasTopTier) {
+        val transition = rememberInfiniteTransition(label = "gradeRainbow")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "gradeRainbowPhase",
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
+    val cs = MochiTheme.colorScheme
 
     MochiLazyCompactTitleScaffold(
         title = "成绩",
@@ -165,9 +203,12 @@ fun GradesScreen(ui: CampusUiController) {
                         subtitle = meta,
                         value = grade.pointText,
                         leading = {
-                            MochiAvatar(
-                                initials = grade.course.take(1).ifEmpty { "课" },
-                                size = 34.dp,
+                            GradeScoreIndicatorBar(
+                                score = grade.score,
+                                disabled = indicatorDisabled,
+                                isDark = cs.isDark,
+                                mutedColor = cs.outlineVariant,
+                                rainbowPhase = rainbowPhase,
                             )
                         },
                         chevron = true,
@@ -197,4 +238,61 @@ fun GradesScreen(ui: CampusUiController) {
         ),
         dismissOnOutsideTap = true,
     )
+}
+
+private val GRADE_RAINBOW_COLORS = listOf(
+    Color(0xFFFF4D6D),
+    Color(0xFFFFB703),
+    Color(0xFF2EC4B6),
+    Color(0xFF3A86FF),
+    Color(0xFF9B5DE5),
+    Color(0xFFFF4D6D),
+)
+
+@Composable
+private fun GradeScoreIndicatorBar(
+    score: Double?,
+    disabled: Boolean,
+    isDark: Boolean,
+    mutedColor: Color,
+    rainbowPhase: State<Float>,
+) {
+    val barModifier = Modifier
+        .width(4.dp)
+        .height(28.dp)
+
+    if (disabled || score == null || !score.isFinite()) {
+        Box(modifier = barModifier.background(mutedColor, MochiCapsule))
+        return
+    }
+
+    if (score >= 95.0) {
+        Box(
+            modifier = barModifier
+                .clip(MochiCapsule)
+                .drawBehind {
+                    val vx = size.width * 3f
+                    val vy = size.height * 0.95f
+                    val p = rainbowPhase.value
+                    val ox = vx * p
+                    val oy = vy * p
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = GRADE_RAINBOW_COLORS,
+                            start = Offset(ox - vx, oy - vy),
+                            end = Offset(ox, oy),
+                            tileMode = TileMode.Repeated,
+                        ),
+                    )
+                },
+        )
+        return
+    }
+
+    val tierColor = when {
+        score < 60.0 -> if (isDark) Color(0xFFEF5350) else Color(0xFFE53935)
+        score < 80.0 -> if (isDark) Color(0xFFFBBF24) else Color(0xFFF59E0B)
+        else -> if (isDark) Color(0xFF34D399) else Color(0xFF22A06B)
+    }
+    Box(modifier = barModifier.background(tierColor, MochiCapsule))
 }

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiBarIconDropdown
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonDefaults
@@ -55,15 +56,13 @@ import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiCompactTitleScaffold
-import ui.feice.mochi.picker.MochiCalendar
-import ui.feice.mochi.picker.MochiDate
-import ui.feice.mochi.picker.MochiDateSelection
 import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.emphasized
 import ui.feice.mochi.theme.prominent
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 private const val WEEK_PAGER_BASE = 500
@@ -89,9 +88,13 @@ fun ScheduleScreen(
 ) {
     val snapshot = ui.snapshot
     val semester = snapshot.activeSemester
-    val mode = snapshot.prefs.scheduleView
+    val mode = when (snapshot.prefs.scheduleView) {
+        "month", "exam" -> "exam"
+        "all" -> "all"
+        else -> "week"
+    }
     val modeIndex = when (mode) {
-        "month" -> 1
+        "exam" -> 1
         "all" -> 2
         else -> 0
     }
@@ -177,10 +180,34 @@ fun ScheduleScreen(
         showDetail = true
     }
 
+    fun showExamDetail(exam: ScheduleModels.Exam) {
+        detailTitle = exam.name.orEmpty().ifBlank { "考试安排" }
+        val timeRange = listOf(exam.startTime.orEmpty(), exam.endTime.orEmpty())
+            .filter { it.isNotBlank() }
+            .joinToString("–")
+        val lines = mutableListOf<String>()
+        val dateLine = listOf(exam.date.orEmpty(), timeRange)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        if (dateLine.isNotBlank()) lines.add("时间：$dateLine")
+        if (!exam.type.isNullOrBlank()) lines.add("类型：${exam.type}")
+        if (!exam.location.isNullOrBlank()) lines.add("考场：${exam.location}")
+        if (!exam.seat.isNullOrBlank()) lines.add("座位：${exam.seat}")
+        detailMessage = lines.joinToString("\n")
+        showDetail = true
+    }
+
     MochiCompactTitleScaffold(
         title = "课表",
         subtitle = semester?.name,
         actions = {
+            MochiBarIconButton(
+                onClick = { ui.sendAction("sync", "schedule") },
+                navId = "schedule.sync",
+                contentKey = "sync",
+            ) {
+                MochiLucideIcon("refresh-cw", contentDescription = "同步课表与考试")
+            }
             if (semesterItems.isNotEmpty()) {
                 MochiBarIconDropdown(
                     expanded = semesterMenuOpen,
@@ -203,13 +230,13 @@ fun ScheduleScreen(
             selectedIndex = modeIndex,
             onSelect = { idx ->
                 val next = when (idx) {
-                    1 -> "month"
+                    1 -> "exam"
                     2 -> "all"
                     else -> "week"
                 }
                 ui.updatePreference("schedule_view" to next)
             },
-            items = persistentListOf("周课表", "月历", "全部课程"),
+            items = persistentListOf("周课表", "考试", "全部课程"),
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -299,53 +326,88 @@ fun ScheduleScreen(
                     }
                 }
 
-                "month" -> {
-                    val dayEntries = remember(snapshot, selectedDate, semester) {
-                        CampusFormatters.entriesForDate(snapshot, selectedDate, semester)
+                "exam" -> {
+                    val now = remember(snapshot.exams) { LocalDateTime.now() }
+                    val sortedExams = remember(snapshot.exams) {
+                        ExamStorage.sorted(snapshot.exams)
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        MochiListCard {
-                            MochiCalendar(
-                                selection = MochiDateSelection.Single(
-                                    MochiDate(selectedDate.year, selectedDate.monthValue, selectedDate.dayOfMonth)
-                                ),
-                                onSelectionChange = { sel ->
-                                    if (sel is MochiDateSelection.Single && sel.date != null) {
-                                        val d = sel.date!!
-                                        selectedDate = LocalDate.of(d.year, d.month, d.day)
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(8.dp),
-                            )
-                        }
-                        MochiListSection(
-                            header = "${selectedDate.monthValue}月${selectedDate.dayOfMonth}日安排",
-                        ) {
-                            if (dayEntries.isEmpty()) {
-                                MochiListRow(title = "当日暂无安排")
-                            } else {
-                                dayEntries.forEach { entry ->
-                                    val sub = listOf(entry.location, entry.teacher, entry.seat, entry.note)
-                                        .filter { it.isNotBlank() }
-                                        .joinToString(" ")
-                                    MochiListRow(
-                                        title = entry.name,
-                                        subtitle = sub.ifEmpty { entry.kind },
-                                        value = listOf(entry.startTime, entry.endTime)
+                    val upcomingExams = remember(sortedExams, now) {
+                        sortedExams.filterNot { ExamStorage.isFinished(it, now) }
+                    }
+                    val finishedExams = remember(sortedExams, now) {
+                        sortedExams.filter { ExamStorage.isFinished(it, now) }.reversed()
+                    }
+                    val examAccent = remember { parseHexColor(ExamStorage.EXAM_COLOR, Color(0xFFE53935)) }
+                    val cs = MochiTheme.colorScheme
+                    if (sortedExams.isEmpty()) {
+                        MochiEmptyState(
+                            title = "暂无考试安排",
+                            message = "点击右上角刷新同步课表与考试安排",
+                            icon = { MochiLucideIcon("graduation-cap", size = 36.dp) },
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                            if (upcomingExams.isNotEmpty()) {
+                                MochiListSection(header = "待考（${upcomingExams.size}）") {
+                                    upcomingExams.forEach { exam ->
+                                        val timeRange = listOf(exam.startTime.orEmpty(), exam.endTime.orEmpty())
                                             .filter { it.isNotBlank() }
-                                            .joinToString("–"),
-                                        chevron = true,
-                                        onClick = { showEntryDetail(entry) },
-                                    )
+                                            .joinToString("–")
+                                        val dateDisplay = formatExamDateLabel(exam.date.orEmpty())
+                                        val loc = CampusReminderPolicy.compactLocation(exam.location.orEmpty())
+                                        val seatText = exam.seat.orEmpty().takeIf { it.isNotBlank() }?.let { "座位 $it" }.orEmpty()
+                                        val subtitle = listOf(dateDisplay, timeRange, loc, seatText)
+                                            .filter { it.isNotBlank() }
+                                            .joinToString("  ")
+                                        val badge = examCountdownLabel(exam.date.orEmpty(), today)
+                                            .ifBlank { exam.type.orEmpty().ifBlank { "待考" } }
+                                        MochiListRow(
+                                            title = exam.name.orEmpty().ifBlank { "考试" },
+                                            subtitle = subtitle.takeIf { it.isNotBlank() },
+                                            value = badge,
+                                            leading = {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(4.dp)
+                                                        .height(28.dp)
+                                                        .background(examAccent, MochiCapsule),
+                                                )
+                                            },
+                                            chevron = true,
+                                            onClick = { showExamDetail(exam) },
+                                        )
+                                    }
                                 }
                             }
-                            MochiListRow(
-                                title = "管理学期与课表",
-                                chevron = true,
-                                onClick = onOpenManage,
-                            )
+                            if (finishedExams.isNotEmpty()) {
+                                MochiListSection(header = "已结束（${finishedExams.size}）") {
+                                    finishedExams.forEach { exam ->
+                                        val timeRange = listOf(exam.startTime.orEmpty(), exam.endTime.orEmpty())
+                                            .filter { it.isNotBlank() }
+                                            .joinToString("–")
+                                        val dateDisplay = formatExamDateLabel(exam.date.orEmpty())
+                                        val loc = CampusReminderPolicy.compactLocation(exam.location.orEmpty())
+                                        val subtitle = listOf(dateDisplay, timeRange, loc)
+                                            .filter { it.isNotBlank() }
+                                            .joinToString("  ")
+                                        MochiListRow(
+                                            title = exam.name.orEmpty().ifBlank { "考试" },
+                                            subtitle = subtitle.takeIf { it.isNotBlank() },
+                                            value = "已结束",
+                                            leading = {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(4.dp)
+                                                        .height(28.dp)
+                                                        .background(cs.outlineVariant, MochiCapsule),
+                                                )
+                                            },
+                                            chevron = true,
+                                            onClick = { showExamDetail(exam) },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -370,6 +432,11 @@ fun ScheduleScreen(
                                     onClick = { showCourseDetail(course) },
                                 )
                             }
+                            MochiListRow(
+                                title = "管理学期与课表",
+                                chevron = true,
+                                onClick = onOpenManage,
+                            )
                         }
                     }
                 }
@@ -641,5 +708,23 @@ private fun WeekTimetablePage(
                 }
             }
         }
+    }
+}
+
+private fun formatExamDateLabel(rawDate: String): String {
+    val parsed = runCatching { LocalDate.parse(rawDate.trim()) }.getOrNull() ?: return rawDate.trim()
+    val weekdays = arrayOf("", "周一", "周二", "周三", "周四", "周五", "周六", "周日")
+    return "${parsed.monthValue}月${parsed.dayOfMonth}日 ${weekdays[parsed.dayOfWeek.value]}"
+}
+
+private fun examCountdownLabel(rawDate: String, today: LocalDate): String {
+    val parsed = runCatching { LocalDate.parse(rawDate.trim()) }.getOrNull() ?: return ""
+    val days = ChronoUnit.DAYS.between(today, parsed)
+    return when {
+        days < 0L -> "已结束"
+        days == 0L -> "今天"
+        days == 1L -> "明天"
+        days == 2L -> "后天"
+        else -> "${days}天后"
     }
 }

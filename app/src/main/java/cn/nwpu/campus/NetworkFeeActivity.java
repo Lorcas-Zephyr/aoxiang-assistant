@@ -27,7 +27,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
 import androidx.core.graphics.Insets;
@@ -56,6 +55,8 @@ public class NetworkFeeActivity extends ComponentActivity {
         }
     };
     private WebView web;
+    private TextView topToastView;
+    private Runnable hideTopToastTask;
     private SharedPreferences prefs;
     private int captureAttempts;
     private boolean completed;
@@ -153,7 +154,7 @@ public class NetworkFeeActivity extends ComponentActivity {
             captureAttempts = 0;
             handler.removeCallbacks(captureTask);
             handler.post(captureTask);
-            Toast.makeText(this, "正在读取当前页面余额…", Toast.LENGTH_SHORT).show();
+            showTopCapsuleToast("正在读取当前页面余额…");
         });
         bar.addView(sync, new LinearLayout.LayoutParams(-2, dp(38)));
         root.addView(bar);
@@ -241,15 +242,33 @@ public class NetworkFeeActivity extends ComponentActivity {
         hint.setPadding(dp(16), dp(8), dp(16), dp(10));
         root.addView(hint);
 
-        setContentView(root);
-        ViewCompat.setOnApplyWindowInsetsListener(root, (view, windowInsets) -> {
+        FrameLayout container = new FrameLayout(this);
+        container.addView(root, new FrameLayout.LayoutParams(-1, -1));
+
+        topToastView = new TextView(this);
+        topToastView.setTextSize(14);
+        topToastView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        topToastView.setTextColor(dark ? Color.rgb(26, 28, 30) : Color.WHITE);
+        topToastView.setBackground(pill(dark ? Color.rgb(235, 238, 245) : Color.rgb(28, 31, 38), 22));
+        topToastView.setPadding(dp(20), dp(10), dp(20), dp(10));
+        topToastView.setElevation(dp(8));
+        topToastView.setVisibility(View.GONE);
+        topToastView.setAlpha(0f);
+        FrameLayout.LayoutParams toastLp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        container.addView(topToastView, toastLp);
+
+        setContentView(container);
+        ViewCompat.setOnApplyWindowInsetsListener(container, (view, windowInsets) -> {
             Insets bars = windowInsets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
-            view.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+            root.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) topToastView.getLayoutParams();
+            lp.topMargin = bars.top + dp(8);
+            topToastView.setLayoutParams(lp);
             return windowInsets;
         });
-        ViewCompat.requestApplyInsets(root);
+        ViewCompat.requestApplyInsets(container);
 
         if (prefs.getBoolean(NetworkFeeSync.KEY_READY, false)) {
             web.setVisibility(View.INVISIBLE);
@@ -392,8 +411,35 @@ public class NetworkFeeActivity extends ComponentActivity {
         handler.removeCallbacks(captureTask);
         NetworkFeeSync.save(this, prefs, value);
         BackgroundSyncScheduler.schedule(this);
-        Toast.makeText(this, "网费余额已同步：" + value + " 元", Toast.LENGTH_SHORT).show();
+        CampusShell.enqueuePendingToast("网费余额已同步：" + value + " 元", false);
         finish();
+    }
+
+    private void showTopCapsuleToast(String message) {
+        if (topToastView == null || message == null || message.trim().isEmpty()) return;
+        if (hideTopToastTask != null) handler.removeCallbacks(hideTopToastTask);
+        topToastView.animate().cancel();
+        topToastView.setText(message.trim());
+        topToastView.setVisibility(View.VISIBLE);
+        topToastView.setTranslationY(-dp(24));
+        topToastView.setAlpha(0f);
+        topToastView.animate()
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(220L)
+                .start();
+        hideTopToastTask = () -> {
+            if (topToastView == null) return;
+            topToastView.animate()
+                    .translationY(-dp(20))
+                    .alpha(0f)
+                    .setDuration(180L)
+                    .withEndAction(() -> {
+                        if (topToastView != null) topToastView.setVisibility(View.GONE);
+                    })
+                    .start();
+        };
+        handler.postDelayed(hideTopToastTask, 2200L);
     }
 
     @Override

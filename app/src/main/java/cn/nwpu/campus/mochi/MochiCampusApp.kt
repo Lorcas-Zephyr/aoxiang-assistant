@@ -132,8 +132,12 @@ fun MochiCampusApp(ui: CampusUiController) {
         }
 
         LaunchedEffect(ui.toastMessage) {
-            ui.toastMessage?.let { (_, msg) ->
-                toast.show(msg)
+            ui.toastMessage?.let { event ->
+                toast.show(
+                    title = event.title,
+                    subtitle = event.subtitle,
+                    durationMillis = event.durationMillis,
+                )
             }
         }
 

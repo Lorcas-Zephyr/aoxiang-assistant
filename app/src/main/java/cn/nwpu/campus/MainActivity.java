@@ -58,7 +58,6 @@ import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -360,7 +359,10 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (campusShell != null) campusShell.scheduleRefresh();
+        if (campusShell != null) {
+            campusShell.scheduleRefresh();
+            campusShell.flushPendingToasts();
+        }
         if (!silentBoot && root != null) root.postDelayed(this::openRequiredInteractiveLogin, 250L);
         refreshAutomaticUpdatePanelIfVisible();
         refreshCustomData();
@@ -408,7 +410,7 @@ public class MainActivity extends ComponentActivity {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 startQrImport();
             } else {
-                Toast.makeText(this, "未授予相机权限，无法扫码导入", Toast.LENGTH_LONG).show();
+                showToast("未授予相机权限，无法扫码导入", true);
             }
         }
     }
@@ -660,7 +662,7 @@ public class MainActivity extends ComponentActivity {
                     if (axxtLoginRunning || loginPromptVisible) break;
                     if ("networkFee".equals(value)) { openNetworkFee(); break; }
                     if (initialSyncInProgress || automationWeb != null) {
-                        Toast.makeText(this, "正在同步", Toast.LENGTH_SHORT).show();
+                        showToast("正在同步");
                     } else if ("all".equals(value)) {
                         if (hasCredentials()) {
                             handleCredentialsValidated();
@@ -708,7 +710,7 @@ public class MainActivity extends ComponentActivity {
             }
         } catch (Exception error) {
             campusShell.scheduleRefresh();
-            Toast.makeText(this, "操作失败", Toast.LENGTH_SHORT).show();
+            showToast("操作失败");
         }
     }
 
@@ -2761,9 +2763,22 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
+    private void showToast(String message) {
+        showToast(message, false);
+    }
+
+    private void showToast(String message, boolean longDuration) {
+        if (message == null || message.trim().isEmpty()) return;
+        if (campusShell != null) {
+            campusShell.showToast(message, longDuration);
+        } else {
+            CampusShell.enqueuePendingToast(message, longDuration);
+        }
+    }
+
     private void showSemesterPicker(String title, SemesterCallback callback) {
         if (semesters.isEmpty()) {
-            Toast.makeText(this, "还没有学期", Toast.LENGTH_SHORT).show();
+            showToast("还没有学期");
             return;
         }
         String[] names = new String[semesters.size()];
@@ -2820,7 +2835,7 @@ public class MainActivity extends ComponentActivity {
             int weekCount = parseInt(weekCountInput.getText().toString().trim(), 17);
             int sectionCount = parseInt(sectionCountInput.getText().toString().trim(), 13);
             if (name.isEmpty()) {
-                Toast.makeText(this, "请输入学期名称", Toast.LENGTH_SHORT).show();
+                showToast("请输入学期名称");
                 return;
             }
             chosenDate[0] = normalizeSemesterStartDate(chosenDate[0]);
@@ -2834,7 +2849,7 @@ public class MainActivity extends ComponentActivity {
                     ScheduleModels.buildDefaultSectionTimes(Math.max(1, sectionCount))
             );
             if (hasSemesterOverlap(semester, isEdit ? base.id : null)) {
-                Toast.makeText(this, "学期时间范围与现有学期重叠", Toast.LENGTH_LONG).show();
+                showToast("学期时间范围与现有学期重叠", true);
                 return;
             }
             saveSemester(semester, isEdit);
@@ -2847,7 +2862,7 @@ public class MainActivity extends ComponentActivity {
     private void showCourseDialog(ScheduleModels.Course editing) {
         ScheduleModels.Semester semester = selectedSemester();
         if (semester == null) {
-            Toast.makeText(this, "请先新增或选择学期", Toast.LENGTH_SHORT).show();
+            showToast("请先新增或选择学期");
             return;
         }
         final boolean isEdit = editing != null;
@@ -2896,12 +2911,12 @@ public class MainActivity extends ComponentActivity {
         dialog.setOnShowListener(view -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String name = nameInput.getText().toString().trim();
             if (name.isEmpty()) {
-                Toast.makeText(this, "请输入课程名称", Toast.LENGTH_SHORT).show();
+                showToast("请输入课程名称");
                 return;
             }
             List<ScheduleModels.TimeSlot> timeSlots = parseManualSlots(slotInput.getText().toString());
             if (timeSlots.isEmpty()) {
-                Toast.makeText(this, "请至少输入一条上课时间", Toast.LENGTH_LONG).show();
+                showToast("请至少输入一条上课时间", true);
                 return;
             }
             ScheduleModels.Course course = new ScheduleModels.Course(
@@ -2923,7 +2938,7 @@ public class MainActivity extends ComponentActivity {
             course.color = chosenColor[0];
             String conflict = ScheduleUtils.findConflictDescription(course, courses, isEdit ? base.id : null);
             if (conflict != null) {
-                Toast.makeText(this, conflict, Toast.LENGTH_LONG).show();
+                showToast(conflict, true);
                 return;
             }
             saveCourse(course, isEdit);
@@ -3178,7 +3193,7 @@ public class MainActivity extends ComponentActivity {
             cancelAutomaticAttempt(target);
             return;
         }
-        Toast.makeText(this, "请在统一认证页完成登录", Toast.LENGTH_LONG).show();
+        showToast("请在统一认证页完成登录", true);
         beginInteractiveLogin(target, automaticRun || initialSyncInProgress);
     }
 
@@ -3295,7 +3310,7 @@ public class MainActivity extends ComponentActivity {
         if (!"electricity".equals(target)
                 || !SyncTimePolicy.isElectricitySettlementTime(System.currentTimeMillis())) return false;
         if (!automatic) {
-            Toast.makeText(this, "电费系统正在结算，请在 1:00 后更新", Toast.LENGTH_LONG).show();
+            showToast("电费系统正在结算，请在 1:00 后更新", true);
         }
         if (initialSyncInProgress) {
             initialElectricityDeferred = true;
@@ -3330,7 +3345,8 @@ public class MainActivity extends ComponentActivity {
         if (automatic) showAutomaticUpdateNotification("正在更新" + automationLabel(target));
         unifiedAuthTracker.reset();
         if (allowTokenSchedule && automatic && !activityVisible && "schedule".equals(target)
-                && AxxtSession.hasUsableToken(this, store)) {
+                && AxxtSession.hasUsableToken(this, store)
+                && !ExamStorage.needsWebRefresh(store, System.currentTimeMillis())) {
             startTokenScheduleCollection(automatic);
             return;
         }
@@ -3586,7 +3602,7 @@ public class MainActivity extends ComponentActivity {
                 }
                 if (++attempts[0] > 180) {
                     boolean wasAutomatic = automaticRun;
-                    if (!wasAutomatic) Toast.makeText(MainActivity.this, "自动采集超时，请稍后重试", Toast.LENGTH_LONG).show();
+                    if (!wasAutomatic) showToast("自动采集超时，请稍后重试", true);
                     cancelAutomation();
                     if (initialSyncInProgress) {
                         finishInitialSyncStep(target, false);
@@ -3661,8 +3677,7 @@ public class MainActivity extends ComponentActivity {
                             int failureCount = rejected ? recordCredentialFailure() : 0;
                             if (failureCount >= 2) {
                                 status.setText("需要重新通过统一认证");
-                                Toast.makeText(MainActivity.this,
-                                        "连续两次登录失败，请先完成统一认证", Toast.LENGTH_LONG).show();
+                                showToast("连续两次登录失败，请先完成统一认证", true);
                                 beginInteractiveLogin(target, automaticRun || initialSyncInProgress);
                                 return;
                             }
@@ -3675,9 +3690,9 @@ public class MainActivity extends ComponentActivity {
                             }
                             status.setText(rejected ? "账号或翱翔门户密码错误" : "需要教务账号");
                             if (!loginPromptVisible) {
-                                Toast.makeText(MainActivity.this, rejected
+                                showToast(rejected
                                         ? "账号或翱翔门户密码错误"
-                                        : "登录信息已失效，请重新登录", Toast.LENGTH_LONG).show();
+                                        : "登录信息已失效，请重新登录", true);
                                 showCredentialsDialog(rejected, false);
                             }
                         } else if ("credentials_submitting".equals(phase)) {
@@ -3701,7 +3716,7 @@ public class MainActivity extends ComponentActivity {
                             }
                             status.setText("验证码错误或已失效");
                             if (!loginPromptVisible) {
-                                Toast.makeText(MainActivity.this, "验证码错误或已失效", Toast.LENGTH_LONG).show();
+                                showToast("验证码错误或已失效", true);
                                 showSmsDialog(true, () -> smsSubmitted[0] = false, MainActivity.this::dismissPortal);
                             }
                         } else if ("sms_submitting".equals(phase)) {
@@ -3729,7 +3744,7 @@ public class MainActivity extends ComponentActivity {
                             status.setText(message);
                             cancelAutomation();
                             showTab(currentTab);
-                            Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                            showToast(message, true);
                         } else if ("credentials_valid".equals(phase) && "validate".equals(target)) {
                             handleCredentialsValidated();
                             return;
@@ -3757,8 +3772,7 @@ public class MainActivity extends ComponentActivity {
                                 }
                                 if (!wasAutomatic) {
                                     showTab(currentTab);
-                                    Toast.makeText(MainActivity.this,
-                                            "成绩数据暂时不完整，本次未更新，请稍后重试", Toast.LENGTH_LONG).show();
+                                    showToast("成绩数据暂时不完整，本次未更新，请稍后重试", true);
                                 }
                                 return;
                             }
@@ -3787,12 +3801,22 @@ public class MainActivity extends ComponentActivity {
                                 return;
                             }
                         } else if ("schedule_api_raw".equals(phase) && "schedule".equals(target)) {
+                            JSONObject semester = payload.optJSONObject("semester");
                             JSONObject schedulePayload = PortalApiParsers.schedulePayload(
-                                    payload.optJSONObject("semester"), payload.optJSONObject("printData"));
-                            applyExamUpdate(payload.optJSONArray("examRows"),
-                                    payload.optJSONObject("semester") == null ? ""
-                                            : payload.optJSONObject("semester").optString("id"));
-                            handleCollectedSchedule(schedulePayload, false);
+                                    semester, payload.optJSONObject("printData"));
+                            JSONArray examRows = payload.optJSONArray("examRows");
+                            String examSemesterId = "";
+                            if (semester != null) {
+                                examSemesterId = semester.optString("id", "").trim();
+                                if (examSemesterId.isEmpty()) examSemesterId = semester.optString("code", "").trim();
+                            }
+                            if (examSemesterId.isEmpty()) examSemesterId = "current";
+                            Log.i(TAG, "Schedule sync exams="
+                                    + (examRows == null ? "null" : examRows.length())
+                                    + " diag=" + payload.optString("examDiag", ""));
+                            applyExamUpdate(examRows, examSemesterId);
+                            handleCollectedSchedule(schedulePayload, false,
+                                    examRows == null ? -1 : examRows.length());
                             return;
                         } else if ("electricity_api_raw".equals(phase) && "electricity".equals(target)) {
                             double balance = PortalApiParsers.electricityBalance(payload.optJSONObject("response"));
@@ -3815,7 +3839,7 @@ public class MainActivity extends ComponentActivity {
                             }
                             if (!wasAutomatic) {
                                 showTab(currentTab);
-                                Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                                showToast(message, true);
                             }
                             recordAutomaticAttempt("bus", wasAutomatic);
                             return;
@@ -3832,7 +3856,7 @@ public class MainActivity extends ComponentActivity {
                                         cancelAutomation();
                                         if (initial) finishInitialSyncStep("grades", false);
                                         else if (auto) recordAutomaticAttempt("grades", true);
-                                        else Toast.makeText(MainActivity.this, "成绩数据暂不完整", Toast.LENGTH_SHORT).show();
+                                        else showToast("成绩数据暂不完整");
                                         return;
                                     }
                                     collectedGradeRows[0] = rows;
@@ -3936,12 +3960,16 @@ public class MainActivity extends ComponentActivity {
         } else {
             String message = "已更新 " + out.size() + " 门成绩";
             if (!gpaUpdated) message += "，GPA 读取失败，已保留原数据";
-            Toast.makeText(this, message, gpaUpdated ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
+            showToast(message, !gpaUpdated);
         }
         recordSuccessfulSync("grades", wasAutomatic);
     }
 
     private void handleCollectedSchedule(JSONObject payload, boolean pageOnly) {
+        handleCollectedSchedule(payload, pageOnly, -1);
+    }
+
+    private void handleCollectedSchedule(JSONObject payload, boolean pageOnly, int syncedExams) {
         if (payload == null) return;
         boolean wasAutomatic = automaticRun;
         markCredentialsVerified();
@@ -4005,7 +4033,7 @@ public class MainActivity extends ComponentActivity {
             }
             if (!wasAutomatic) {
                 showTab(currentTab);
-                Toast.makeText(this, "没有解析到课表数据，请进入“全部课程”页面后重试", Toast.LENGTH_LONG).show();
+                showToast("没有解析到课表数据，请进入“全部课程”页面后重试", true);
             }
             recordAutomaticAttempt("schedule", wasAutomatic);
             return;
@@ -4019,6 +4047,7 @@ public class MainActivity extends ComponentActivity {
                 previousItems, UpdateDiff.scheduleItems(courses));
         if (!firstImportedId.isEmpty()) selectedSemesterId = firstImportedId;
         saveScheduleState();
+        CampusReminderScheduler.syncAndSchedule(this);
         scheduleShowMonth = false;
         scheduleWeekOffset = 0;
         refreshDataPage("schedule");
@@ -4035,7 +4064,8 @@ public class MainActivity extends ComponentActivity {
             String message = importedEmptySchedule
                     ? "当前课表为空，已更新学期信息"
                     : "已导入 " + importedCount + " 门课程";
-            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            if (syncedExams > 0) message += "，" + syncedExams + " 场考试";
+            showToast(message, true);
         }
         recordSuccessfulSync("schedule", wasAutomatic);
     }
@@ -4057,7 +4087,7 @@ public class MainActivity extends ComponentActivity {
             finishInitialSyncStep("electricity", true);
             return;
         }
-        if (!wasAutomatic) Toast.makeText(this, "剩余电费 " + scoreDf.format(balance) + " 度", Toast.LENGTH_LONG).show();
+        if (!wasAutomatic) showToast("剩余电费 " + scoreDf.format(balance) + " 度");
         recordSuccessfulSync("electricity", wasAutomatic);
     }
 
@@ -4096,7 +4126,7 @@ public class MainActivity extends ComponentActivity {
         if (!wasAutomatic) {
             String message = reservationError.isEmpty()
                     ? busSummaryText() : "校车系统：" + reservationError;
-            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            showToast(message, true);
         }
         recordSuccessfulSync("bus", wasAutomatic);
         return true;
@@ -4451,6 +4481,10 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void refreshDataPage(String target) {
+        if (campusShell != null) {
+            campusShell.scheduleRefresh();
+            return;
+        }
         boolean visible = currentTab == TAB_HOME
                 || ("grades".equals(target) && currentTab == TAB_GRADES)
                 || ("schedule".equals(target)
@@ -4473,7 +4507,7 @@ public class MainActivity extends ComponentActivity {
         initialSyncTargets.add(needsProfile ? "grades" : "schedule");
         initialSyncTargets.add("electricity");
         initialSyncTargets.add("bus");
-        Toast.makeText(this, "登录验证成功，正在后台同步全部信息", Toast.LENGTH_SHORT).show();
+        showToast("登录验证成功，正在后台同步全部信息");
         openNextInitialSyncTarget();
     }
 
@@ -4554,7 +4588,7 @@ public class MainActivity extends ComponentActivity {
             message = "登录成功，以下信息同步失败：" + String.join("、", initialSyncFailures);
             if (initialElectricityDeferred) message += "；电费将在 1:00 后自动更新";
         }
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        showToast(message, true);
         initialSyncFailures.clear();
         initialElectricityDeferred = false;
     }
@@ -4719,7 +4753,7 @@ public class MainActivity extends ComponentActivity {
             intent.putExtra(Intent.EXTRA_TITLE, "soaring-schedule-" + LocalDate.now() + ".json");
             startActivityForResult(intent, REQUEST_EXPORT_JSON);
         } catch (Exception e) {
-            Toast.makeText(this, "导出失败", Toast.LENGTH_SHORT).show();
+            showToast("导出失败");
         }
     }
 
@@ -4728,9 +4762,9 @@ public class MainActivity extends ComponentActivity {
             if (stream == null) throw new IllegalStateException();
             stream.write(pendingExportJson.getBytes(StandardCharsets.UTF_8));
             stream.flush();
-            Toast.makeText(this, "导出成功", Toast.LENGTH_SHORT).show();
+            showToast("导出成功");
         } catch (Exception e) {
-            Toast.makeText(this, "导出失败", Toast.LENGTH_SHORT).show();
+            showToast("导出失败");
         }
     }
 
@@ -4749,7 +4783,7 @@ public class MainActivity extends ComponentActivity {
             while ((line = reader.readLine()) != null) builder.append(line).append('\n');
             campusShell.dispatch("import", builder.toString());
         } catch (Exception e) {
-            Toast.makeText(this, "导入失败", Toast.LENGTH_LONG).show();
+            showToast("导入失败", true);
         }
     }
 
@@ -4769,7 +4803,7 @@ public class MainActivity extends ComponentActivity {
             }
             applyBackupJson(new JSONObject(text));
         } catch (Exception e) {
-            Toast.makeText(this, "无法识别的课表二维码", Toast.LENGTH_LONG).show();
+            showToast("无法识别的课表二维码", true);
         }
     }
 
@@ -4818,9 +4852,9 @@ public class MainActivity extends ComponentActivity {
             saveScheduleState();
             applyWindowTheme();
             showTab(TAB_SETTINGS, true);
-            Toast.makeText(this, "导入成功", Toast.LENGTH_SHORT).show();
+            showToast("导入成功");
         } catch (Exception e) {
-            Toast.makeText(this, "导入失败", Toast.LENGTH_LONG).show();
+            showToast("导入失败", true);
         }
     }
 
@@ -4997,14 +5031,13 @@ public class MainActivity extends ComponentActivity {
         settingsPanel = "account";
         tabScrollPositions[TAB_SETTINGS] = 0;
         showTab(TAB_SETTINGS);
-        Toast.makeText(this, "已退出登录并清除成绩、课表、电费和校车数据",
-                Toast.LENGTH_SHORT).show();
+        showToast("已退出登录并清除成绩、课表、电费和校车数据");
     }
 
     private void requestLongSession() {
         if (axxtLoginRunning || loginPromptVisible) return;
         if (automationWeb != null && !(automaticRun && isCollectionTarget(automationTarget))) {
-            Toast.makeText(this, "正在同步，请稍后重试", Toast.LENGTH_SHORT).show();
+            showToast("正在同步，请稍后重试");
             return;
         }
         if (!hasCredentials()) {
@@ -5067,7 +5100,7 @@ public class MainActivity extends ComponentActivity {
                     message = result.error.isEmpty() ? "长期会话验证失败" : result.error;
                 }
                 finishLongSessionAttempt();
-                Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                showToast(message, true);
             });
         }, "AoxiangAxxtLogin");
         axxtLoginTask.start();
@@ -5131,11 +5164,11 @@ public class MainActivity extends ComponentActivity {
                     .remove(INTERACTIVE_AUTH_TARGET)
                     .commit();
             if (!saved) {
-                Toast.makeText(this, "无法安全保存账号，请重试", Toast.LENGTH_LONG).show();
+                showToast("无法安全保存账号，请重试", true);
             }
             return saved;
         } catch (Exception error) {
-            Toast.makeText(this, "无法安全保存账号，请重试", Toast.LENGTH_LONG).show();
+            showToast("无法安全保存账号，请重试", true);
             return false;
         }
     }
@@ -5324,9 +5357,8 @@ public class MainActivity extends ComponentActivity {
         Intent intent = BackgroundPermissionUtils.autostartSettingsIntent(this);
         if (startBackgroundPermissionActivity(intent, REQUEST_AUTOSTART_SETTINGS)) {
             store.edit().putBoolean(AUTOSTART_SETTINGS_REQUESTED, true).apply();
-            Toast.makeText(this, BackgroundPermissionUtils.hasDedicatedAutostartSettings(this)
-                    ? "请允许翱翔助手自启动和后台启动" : "请允许后台运行并取消电池限制",
-                    Toast.LENGTH_LONG).show();
+            showToast(BackgroundPermissionUtils.hasDedicatedAutostartSettings(this)
+                    ? "请允许翱翔助手自启动和后台启动" : "请允许后台运行并取消电池限制", true);
         }
     }
 
@@ -5334,10 +5366,9 @@ public class MainActivity extends ComponentActivity {
         Intent intent = BackgroundPermissionUtils.backgroundPowerSettingsIntent(this);
         if (startBackgroundPermissionActivity(intent, REQUEST_BACKGROUND_POWER_SETTINGS)) {
             store.edit().putBoolean(BACKGROUND_POWER_SETTINGS_REQUESTED, true).apply();
-            Toast.makeText(this, BackgroundPermissionUtils.hasDedicatedBackgroundPowerSettings(this)
+            showToast(BackgroundPermissionUtils.hasDedicatedBackgroundPowerSettings(this)
                     ? "请选择翱翔助手，并设为允许后台耗电"
-                    : "请允许后台运行并取消电池限制",
-                    Toast.LENGTH_LONG).show();
+                    : "请允许后台运行并取消电池限制", true);
         }
     }
 
@@ -5353,7 +5384,7 @@ public class MainActivity extends ComponentActivity {
                 backgroundPermissionActivityPending = true;
                 return true;
             } catch (Exception unavailable) {
-                Toast.makeText(this, "无法打开系统权限设置", Toast.LENGTH_LONG).show();
+                showToast("无法打开系统权限设置", true);
                 return false;
             }
         }
@@ -5796,7 +5827,7 @@ public class MainActivity extends ComponentActivity {
     private void checkForUpdates(boolean manual) {
         if (isFinishing() || !manual && silentBoot) return;
         if (updateCheckRunning) {
-            if (manual) Toast.makeText(this, "正在检查更新", Toast.LENGTH_SHORT).show();
+            if (manual) showToast("正在检查更新");
             return;
         }
         updateCheckRunning = true;
@@ -5813,13 +5844,13 @@ public class MainActivity extends ComponentActivity {
             runOnUiThread(() -> {
                 updateCheckRunning = false;
                 if (result == null) {
-                    if (manual) Toast.makeText(this, requestFailed
+                    if (manual) showToast(requestFailed
                             ? "检查更新失败，请检查网络后重试"
-                            : "暂未读取到 GitCode 发布版本", Toast.LENGTH_LONG).show();
+                            : "暂未读取到 GitCode 发布版本", true);
                     return;
                 }
                 if (!VersionUtils.isNewer(result.version, appVersionName())) {
-                    if (manual) Toast.makeText(this, "当前已是最新版本", Toast.LENGTH_SHORT).show();
+                    if (manual) showToast("当前已是最新版本");
                     return;
                 }
                 if (!manual && result.version.equals(store.getString("update_skipped_version", ""))) return;
@@ -6701,6 +6732,8 @@ public class MainActivity extends ComponentActivity {
     private void applyExamUpdate(org.json.JSONArray examRows, String semesterId) {
         if (examRows == null) return;
         ExamStorage.saveRows(store, examRows, semesterId);
+        ScheduleWidgetUpdater.updateAll(this);
+        CampusReminderScheduler.syncAndSchedule(this);
     }
 
     /**
@@ -7179,7 +7212,7 @@ public class MainActivity extends ComponentActivity {
         }
         if (parsed < 1 || parsed > 999) {
             input.setText(String.valueOf(intervalValue(target)));
-            if (showError) Toast.makeText(this, "更新间隔请输入 1 到 999", Toast.LENGTH_SHORT).show();
+            if (showError) showToast("更新间隔请输入 1 到 999");
             return;
         }
         input.setText(String.valueOf(parsed));
@@ -7277,13 +7310,13 @@ public class MainActivity extends ComponentActivity {
     private void saveElectricityThreshold(EditText input) {
         Double parsed = parseDoubleOrNull(input.getText().toString());
         if (parsed == null || parsed < 0) {
-            Toast.makeText(this, "请输入有效报警余量", Toast.LENGTH_SHORT).show();
+            showToast("请输入有效报警余量");
             return;
         }
         electricityAlertThreshold = parsed;
         store.edit().putString("electricity_alert_threshold", Double.toString(parsed))
                 .putBoolean("electricity_alert_active", false).apply();
-        Toast.makeText(this, "报警余量已保存", Toast.LENGTH_SHORT).show();
+        showToast("报警余量已保存");
         if (!Double.isNaN(electricityBalance)) updateElectricityAlert(electricityBalance);
     }
 
@@ -7392,7 +7425,7 @@ public class MainActivity extends ComponentActivity {
                 if (host != null && (host.equals("nwpu.edu.cn") || host.endsWith(".nwpu.edu.cn"))) return false;
             } catch (Exception ignored) {}
             if (!automaticRun && !"bus".equals(automationTarget)) {
-                Toast.makeText(MainActivity.this, "已拦截非西工大页面", Toast.LENGTH_SHORT).show();
+                showToast("已拦截非西工大页面");
             }
             return true;
         }

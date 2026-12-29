@@ -36,6 +36,14 @@ fun <T> rememberRetained(value: T?): T? {
 }
 
 @Immutable
+data class CampusToastEvent(
+    val seq: Int,
+    val title: String,
+    val subtitle: String? = null,
+    val durationMillis: Long = 2200L,
+)
+
+@Immutable
 data class NativeDecisionModal(
     val title: String,
     val subtitle: String,
@@ -129,6 +137,7 @@ data class CampusPreferencesUi(
     val mattersEnabled: Boolean = true,
     val darkMode: Boolean = false,
     val monetEnabled: Boolean = false,
+    val gradeIndicatorDisabled: Boolean = false,
     val liquidGlass: Boolean = false,
     val themeColor: String = ScheduleModels.DEFAULT_THEME_COLOR,
     val scheduleShowExams: Boolean = true,
@@ -241,7 +250,7 @@ class CampusUiController(
         private set
     var openBusNonce by mutableIntStateOf(0)
         private set
-    var toastMessage by mutableStateOf<Pair<Int, String>?>(null)
+    var toastMessage by mutableStateOf<CampusToastEvent?>(null)
         private set
     var decisionModal by mutableStateOf<NativeDecisionModal?>(null)
         private set
@@ -303,9 +312,33 @@ class CampusUiController(
         }
     }
 
-    fun notifyToast(message: String) {
+    fun notifyToast(message: String, longDuration: Boolean = false) {
+        val cleaned = message.trim()
+        if (cleaned.isEmpty()) return
+        val (title, subtitle) = splitToastMessage(cleaned)
+        val duration = if (longDuration || subtitle != null) 3200L else 2200L
         toastSeq++
-        toastMessage = toastSeq to message
+        toastMessage = CampusToastEvent(
+            seq = toastSeq,
+            title = title,
+            subtitle = subtitle,
+            durationMillis = duration,
+        )
+    }
+
+    private fun splitToastMessage(message: String): Pair<String, String?> {
+        if (message.length <= 18) return message to null
+        val delimiters = charArrayOf('，', '；', '：', ',', ';')
+        val splitIndex = delimiters
+            .map { message.indexOf(it, startIndex = 4) }
+            .filter { it in 4..20 }
+            .minOrNull()
+        if (splitIndex != null && splitIndex + 1 < message.length) {
+            val head = message.substring(0, splitIndex).trim()
+            val tail = message.substring(splitIndex + 1).trim()
+            if (head.isNotEmpty() && tail.isNotEmpty()) return head to tail
+        }
+        return message to null
     }
 
     fun sendAction(action: String, value: String = "") {
@@ -569,6 +602,7 @@ class CampusUiController(
             mattersEnabled = store.getBoolean("matters_enabled", true),
             darkMode = ScheduleStorage.loadDarkMode(store),
             monetEnabled = store.getBoolean("mochi_monet_enabled", false),
+            gradeIndicatorDisabled = store.getBoolean("grade_indicator_disabled", false),
             liquidGlass = store.getBoolean("mochi_liquid_glass", false),
             themeColor = ScheduleStorage.loadThemeColor(store),
             scheduleShowExams = ExamStorage.showExams(store),

@@ -14,7 +14,7 @@ final class CampusSnapshot {
     private static final Set<String> ARRAYS = fields("schedule_semesters schedule_courses schedule_exams grades manual_events_v1 checklists_v1");
     private static final Set<String> OBJECTS = fields("grade_class_ranks bus_snapshot");
     private static final Set<String> TEXT = fields("schedule_selected_semester schedule_theme_color schedule_view portrait_gpa electricity_alert_threshold electricity_balance net_fee_balance");
-    private static final Set<String> FLAGS = fields("schedule_dark_mode mochi_monet_enabled matters_enabled schedule_show_exams boot_auto_start grade_update_notification_enabled schedule_update_notification_enabled electricity_alert_enabled bus_status_reminder_enabled bus_departure_reminder_enabled bus_notices bus_pref_departure bus_pref_status course_reminder_enabled exam_reminder_enabled");
+    private static final Set<String> FLAGS = fields("schedule_dark_mode mochi_monet_enabled grade_indicator_disabled matters_enabled schedule_show_exams boot_auto_start grade_update_notification_enabled schedule_update_notification_enabled electricity_alert_enabled bus_status_reminder_enabled bus_departure_reminder_enabled bus_notices bus_pref_departure bus_pref_status course_reminder_enabled exam_reminder_enabled");
     private static final Set<String> TIMES = fields("auto_last_grades auto_last_schedule auto_last_electricity auto_last_network_fee auto_last_bus last_success_grades last_success_schedule last_success_electricity last_success_network_fee last_success_bus net_fee_updated bus_last_sync");
     private static final Set<String> NUMBERS = fields("startup_tab course_reminder_minutes exam_reminder_minutes bus_departure_reminder_minutes");
     static {

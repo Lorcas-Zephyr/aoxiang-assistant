@@ -254,6 +254,16 @@ fun SettingsAppearancePage(
                         )
                     },
                 )
+                MochiListRow(
+                    title = "关闭成绩指示",
+                    leading = { MochiLucideIcon("chart-bar") },
+                    trailing = {
+                        MochiSwitch(
+                            checked = prefs.gradeIndicatorDisabled,
+                            onCheckedChange = { ui.updatePreference("grade_indicator_disabled" to it) },
+                        )
+                    },
+                )
                 MochiListPickerRow(
                     title = "打开时进入",
                     options = startupLabels,

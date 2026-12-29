@@ -32,7 +32,6 @@ import android.view.Window;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import com.google.zxing.BinaryBitmap;
 import com.google.zxing.DecodeHintType;
@@ -163,7 +162,7 @@ public class QrScanActivity extends Activity {
                 }
             }
             if (cameraId == null || characteristics == null) {
-                Toast.makeText(this, "未找到可用的后置摄像头", Toast.LENGTH_LONG).show();
+                CampusShell.enqueuePendingToast("未找到可用的后置摄像头", true);
                 finishWithResult(null);
                 return;
             }
@@ -189,12 +188,12 @@ public class QrScanActivity extends Activity {
 
                 @Override public void onError(CameraDevice device, int error) {
                     device.close();
-                    Toast.makeText(QrScanActivity.this, "相机启动失败", Toast.LENGTH_LONG).show();
+                    CampusShell.enqueuePendingToast("相机启动失败", true);
                     finishWithResult(null);
                 }
             }, decodeHandler);
         } catch (Exception error) {
-            Toast.makeText(this, "相机启动失败", Toast.LENGTH_LONG).show();
+            CampusShell.enqueuePendingToast("相机启动失败", true);
             finishWithResult(null);
         }
     }
@@ -239,8 +238,8 @@ public class QrScanActivity extends Activity {
                         }
 
                         @Override public void onConfigureFailed(CameraCaptureSession session) {
-                            Toast.makeText(QrScanActivity.this, "相机预览失败",
-                                    Toast.LENGTH_LONG).show();
+                            CampusShell.enqueuePendingToast("相机预览失败", true);
+                            finishWithResult(null);
                         }
                     }, decodeHandler);
         } catch (Exception ignored) {

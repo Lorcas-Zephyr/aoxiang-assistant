@@ -51,16 +51,21 @@
   }
 
   const fetchResponse = async (url, options) => {
+    const opts = options || {};
+    const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : FETCH_TIMEOUT_MS;
     const controller = typeof AbortController === "function" ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
-      const request = Object.assign({}, options || {}, {
+      const omitSharedToken = !!opts.omitSharedToken;
+      const request = Object.assign({}, opts, {
         credentials: "include",
         cache: "no-store",
         signal: controller ? controller.signal : undefined
       });
+      delete request.omitSharedToken;
+      delete request.timeoutMs;
       const target = new URL(url, location.href);
-      if (SHARED_TOKEN && /(?:^|\.)nwpu\.edu\.cn$/i.test(target.hostname)) {
+      if (!omitSharedToken && SHARED_TOKEN && /(?:^|\.)nwpu\.edu\.cn$/i.test(target.hostname)) {
         request.headers = Object.assign({}, request.headers || {}, {
           "x-cas-token": SHARED_TOKEN
         });
@@ -71,18 +76,18 @@
     }
   };
 
-  const fetchText = async (url) => {
-    const response = await fetchResponse(url);
+  const fetchText = async (url, options) => {
+    const response = await fetchResponse(url, options);
     const content = await response.text();
     if (isLockText(content)) throw accountLockedError();
     if (!response.ok) throw new Error("HTTP " + response.status + " " + url);
     return content;
   };
 
-  const fetchJson = async (url) => {
-    const response = await fetchResponse(url, {
-      headers: { Accept: "application/json" }
-    });
+  const fetchJson = async (url, options) => {
+    const opts = Object.assign({}, options || {});
+    opts.headers = Object.assign({ Accept: "application/json" }, opts.headers || {});
+    const response = await fetchResponse(url, opts);
     const content = await response.text();
     if (isLockText(content)) throw accountLockedError();
     if (!response.ok) throw new Error("HTTP " + response.status + " " + url);
@@ -279,8 +284,6 @@
     const choice = chooseInitialSemester(extractSemesters(pageHtml),
       localDateString(new Date()));
     const today = localDateString(new Date());
-    const exams = fetchText("/student/for-std/exam-arrange/info/" + encodeURIComponent(studentId))
-      .then(collectExamRows).catch(() => null);
     let index = choice.index;
     let semester;
     let printData;
@@ -298,58 +301,327 @@
       if (!effectiveEnd || today <= effectiveEnd || index >= choice.sorted.length - 1) break;
       index++;
     }
-    // 考试安排与课表同源，搭车一次读取；失败只影响考试数据，不影响课表更新。
-    // 数据来自考试信息页面（HTML 表格，与成绩/课表页面的采集方式一致），
-    // URL 为 /student/for-std/exam-arrange/info/{studentId}。请求失败时保持
-    // null，原生层据此保留旧数据；成功但无考试时为空数组。
-    const examRows = await exams;
-    return { phase: "schedule_api_raw", semester, printData, examRows, studentId };
+    // 考试安排在课表读取完成后顺序拉取，避免与课表接口并发触发教务风控；
+    // 依次尝试 exam-arrange/info/{studentId}、无扩展头重试、exam-arrange 入口页
+    // 以及学生画像 getExamInfos 接口。失败时保持 null，原生层据此保留旧数据；
+    // 确认页面有效且确实无考试时返回空数组。
+    const examResult = await collectExams(studentId);
+    return {
+      phase: "schedule_api_raw",
+      semester,
+      printData,
+      examRows: examResult.rows,
+      examDiag: examResult.diag,
+      studentId
+    };
+  };
+
+  const padClock = (value) => {
+    const match = String(value == null ? "" : value).trim().match(/^(\d{1,2}):(\d{2})/);
+    if (!match) return "";
+    return match[1].padStart(2, "0") + ":" + match[2];
+  };
+
+  const normalizeExamDate = (value) => {
+    const match = String(value == null ? "" : value).trim().match(/(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+    if (!match) return "";
+    return match[1] + "-" + match[2].padStart(2, "0") + "-" + match[3].padStart(2, "0");
+  };
+
+  const parseExamTimeSpan = (value) => {
+    const source = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+    const match = source.match(
+      /(\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2})日?\s*(?:\([^)]*\)|（[^）]*）)?\s*(\d{1,2}:\d{2})\s*[~\-–—至]\s*(\d{1,2}:\d{2})/
+    );
+    if (!match) return null;
+    const date = normalizeExamDate(match[1]);
+    const startTime = padClock(match[2]);
+    const endTime = padClock(match[3]);
+    return date && startTime ? { date, startTime, endTime } : null;
+  };
+
+  const normalizeExamRecord = (item) => {
+    if (!item || typeof item !== "object") return null;
+    const courseObj = item.course && typeof item.course === "object" ? item.course : null;
+    const lessonObj = item.lesson && typeof item.lesson === "object" ? item.lesson : null;
+    const roomObj = item.room && typeof item.room === "object" ? item.room : null;
+    const name = String(
+      item.name || item.courseNameZh || item.courseName ||
+      (courseObj && (courseObj.nameZh || courseObj.name)) ||
+      (lessonObj && (lessonObj.courseNameZh || lessonObj.courseName || lessonObj.nameZh || lessonObj.name)) ||
+      item.lessonNameZh || item.lessonName || ""
+    ).trim();
+    let date = normalizeExamDate(item.date || item.examDate || item.startDate);
+    let startTime = padClock(item.startTime || item.beginTime || item.examStartTime);
+    let endTime = padClock(item.endTime || item.finishTime || item.examEndTime);
+    const combinedTime = item.examTime || item.time || item.examTimeStr || item.dateTime || "";
+    const parsedSpan = parseExamTimeSpan(combinedTime);
+    if (parsedSpan) {
+      if (!date) date = parsedSpan.date;
+      if (!startTime) startTime = parsedSpan.startTime;
+      if (!endTime) endTime = parsedSpan.endTime;
+    } else if (!date || !startTime) {
+      const startDt = String(item.startDateTime || item.examBeginTime || item.startTime || "").trim();
+      const endDt = String(item.endDateTime || item.examEndTime || item.endTime || "").trim();
+      const startMatch = startDt.match(/(\d{4}[-/.]\d{1,2}[-/.]\d{1,2})[T\s]+(\d{1,2}:\d{2})/);
+      if (startMatch) {
+        if (!date) date = normalizeExamDate(startMatch[1]);
+        if (!startTime) startTime = padClock(startMatch[2]);
+      }
+      const endMatch = endDt.match(/(\d{1,2}:\d{2})/);
+      if (endMatch && !endTime) endTime = padClock(endMatch[1]);
+    }
+    if (!name || !date) return null;
+    const locParts = [];
+    const pushLoc = (val) => {
+      const cleaned = String(val == null ? "" : val).replace(/\s+/g, " ").trim();
+      if (cleaned && cleaned !== "null" && cleaned !== "undefined" && !locParts.includes(cleaned)) {
+        locParts.push(cleaned);
+      }
+    };
+    if (typeof item.location === "string" && item.location.trim()) {
+      pushLoc(item.location);
+    } else {
+      pushLoc(item.campusName || item.campus || (roomObj && roomObj.campusName));
+      pushLoc(item.buildingName || item.building || (roomObj && roomObj.buildingName));
+      pushLoc(item.examRoomName || item.examRoom || item.roomName ||
+        (typeof item.room === "string" ? item.room : roomObj && (roomObj.nameZh || roomObj.name)) ||
+        item.place || item.address);
+    }
+    const seat = String(item.seat || item.seatNo || item.seatNumber || "").trim();
+    const type = String(item.type || item.examTypeName || item.examType || item.examBatchName || "").trim();
+    return {
+      name,
+      date,
+      startTime,
+      endTime,
+      location: locParts.join(" "),
+      seat: seat === "null" || seat === "undefined" ? "" : seat,
+      type: type === "null" || type === "undefined" ? "" : type,
+      finished: !!item.finished
+    };
+  };
+
+  const extractScriptExamRows = (html) => {
+    const source = String(html || "");
+    const patterns = [
+      /(?:var|const|let)\s+studentExamList\s*=\s*JSON\.parse\(\s*'([\s\S]*?)'\s*\)/,
+      /(?:var|const|let)\s+studentExamList\s*=\s*(\[[\s\S]*?\])\s*;/,
+      /studentExamList\s*[:=]\s*(\[[\s\S]*?\])\s*[;,}\n]/
+    ];
+    for (const pattern of patterns) {
+      const match = source.match(pattern);
+      if (!match || !match[1]) continue;
+      try {
+        const rawText = pattern === patterns[0] ? decodeJavascriptString(match[1]) : match[1];
+        const parsed = JSON.parse(rawText);
+        if (Array.isArray(parsed)) {
+          return parsed.map(normalizeExamRecord).filter(Boolean);
+        }
+      } catch (ignored) {}
+    }
+    return null;
   };
 
   // 解析考试信息页面 #exams 表格：每行的 .time 为 "yyyy-MM-dd HH:mm~HH:mm"，
   // 第一个 td 内其余 span 是校区/楼栋/教室，第二个 td 是课程名与考试类型标签，
-  // 行 class finished/unfinished 标记是否已结束。座位号由页面脚本另行渲染，
-  // 原始 HTML 中不可得，保持为空。
+  // 行 class finished/unfinished 标记是否已结束。页面不是合法考试页时返回 null，
+  // 防止重定向或异常响应清空本地已保存的考试数据。
   const collectExamRows = (html) => {
-    const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+    const source = String(html || "");
+    const doc = new DOMParser().parseFromString(source, "text/html");
+    if (doc.querySelector('input[type="password"]')) return null;
+    const examTable = doc.querySelector("#exams");
+    const pageText = String(doc.body ? doc.body.textContent : "");
+    const hasExamMarkers = !!examTable ||
+      /studentExamList|exam-arrange|考试安排|我的考试|暂无考试|考试信息/.test(source) ||
+      /考试安排|我的考试|暂无考试/.test(pageText);
+    if (!hasExamMarkers) return null;
+
     const rows = [];
-    doc.querySelectorAll("#exams tbody tr").forEach((tr) => {
+    const trList = examTable
+      ? examTable.querySelectorAll("tbody tr, tr")
+      : doc.querySelectorAll("table tbody tr");
+    trList.forEach((tr) => {
+      if (tr.querySelector("th")) return;
       const timeEl = tr.querySelector(".time");
-      if (!timeEl) return;
-      const match = String(timeEl.textContent || "").trim()
-        .match(/(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2})\s*~\s*(\d{1,2}:\d{2})/);
-      if (!match) return;
+      let span = timeEl ? parseExamTimeSpan(timeEl.textContent) : null;
+      if (!span) {
+        const cells = tr.querySelectorAll("td");
+        for (const cell of cells) {
+          span = parseExamTimeSpan(cell.textContent);
+          if (span) break;
+        }
+      }
+      if (!span) return;
       let location = "";
-      const firstCell = timeEl.parentElement;
+      let seat = "";
+      const firstCell = (timeEl && timeEl.parentElement) || tr.querySelector("td:first-child");
       if (firstCell) {
         const parts = [];
-        firstCell.querySelectorAll("div:not(.time) span").forEach((span) => {
-          const text = String(span.textContent || "").trim();
-          if (text) parts.push(text);
+        firstCell.querySelectorAll("div:not(.time) span").forEach((el) => {
+          const t = String(el.textContent || "").trim();
+          if (t && !parts.includes(t)) parts.push(t);
         });
+        if (!parts.length) {
+          firstCell.querySelectorAll("div:not(.time), p:not(.time)").forEach((el) => {
+            const t = String(el.textContent || "").replace(/\s+/g, " ").trim();
+            if (t && !parseExamTimeSpan(t) && !parts.includes(t)) parts.push(t);
+          });
+        }
         location = parts.join(" ");
+      }
+      const seatEl = tr.querySelector(".seat, [class*='seat']");
+      if (seatEl) {
+        seat = String(seatEl.textContent || "").replace(/^座位[号]?[：:\s]*/, "").trim();
+      } else {
+        const seatMatch = String(tr.textContent || "").match(/座位[号]?[：:\s]*([A-Za-z0-9-]{1,12})/);
+        if (seatMatch) seat = seatMatch[1].trim();
       }
       let name = "";
       let type = "";
       const nameCell = tr.querySelector("td:nth-child(2)");
       if (nameCell) {
-        name = String(nameCell.querySelector("span")
-          && nameCell.querySelector("span").textContent || "").trim();
-        type = String(nameCell.querySelector(".tag-span")
-          && nameCell.querySelector(".tag-span").textContent || "").trim();
+        const tagEl = nameCell.querySelector(".tag-span, .tag, .badge, .label");
+        type = String(tagEl && tagEl.textContent || "").trim();
+        const firstSpan = nameCell.querySelector("span:not(.tag-span)");
+        name = String(firstSpan && firstSpan.textContent || "").trim();
+        if (!name) {
+          const clone = nameCell.cloneNode(true);
+          clone.querySelectorAll(".tag-span, .tag, .badge, .label").forEach((el) => el.remove());
+          name = String(clone.textContent || "").replace(/\s+/g, " ").trim();
+        }
       }
       if (!name) return;
       rows.push({
         name,
-        date: match[1],
-        startTime: match[2],
-        endTime: match[3],
+        date: span.date,
+        startTime: span.startTime,
+        endTime: span.endTime,
         location,
+        seat,
         type,
         finished: tr.classList.contains("finished")
       });
     });
+
+    const scriptRows = extractScriptExamRows(source);
+    if (!rows.length && scriptRows && scriptRows.length) {
+      return scriptRows;
+    }
+    if (rows.length && scriptRows && scriptRows.length) {
+      rows.forEach((row) => {
+        const match = scriptRows.find((candidate) =>
+          candidate.name === row.name && candidate.date === row.date);
+        if (!match) return;
+        if (!row.seat && match.seat) row.seat = match.seat;
+        if (!row.location && match.location) row.location = match.location;
+        if (!row.type && match.type) row.type = match.type;
+      });
+    }
     return rows;
+  };
+
+  const findExamArrays = (value, depth, seen, out) => {
+    if (!value || typeof value !== "object" || depth > 5 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      if (value.length === 0 || value.some((item) => item && typeof item === "object" && !Array.isArray(item))) {
+        out.push(value);
+      }
+      return;
+    }
+    for (const key of Object.keys(value)) {
+      findExamArrays(value[key], depth + 1, seen, out);
+    }
+  };
+
+  const describeShape = (value, depth) => {
+    if (value == null) return "null";
+    if (Array.isArray(value)) {
+      if (!value.length) return "[]";
+      return "[" + value.length + ":" + (depth < 2 ? describeShape(value[0], depth + 1) : typeof value[0]) + "]";
+    }
+    if (typeof value === "object") {
+      const keys = Object.keys(value).slice(0, 10);
+      if (depth >= 2) return "{" + keys.join(",") + "}";
+      return "{" + keys.map((k) => k + ":" + describeShape(value[k], depth + 1)).join(",") + "}";
+    }
+    return typeof value;
+  };
+
+  const shortErrorTag = (error) => {
+    const msg = String(error && error.message || error || "");
+    const http = msg.match(/HTTP\s+(\d+)/);
+    if (http) return "http" + http[1];
+    if (error && error.name === "AbortError" || /abort/i.test(msg)) return "timeout";
+    return String(error && error.name || "err").slice(0, 18);
+  };
+
+  const extractPortraitExamRows = (payload) => {
+    if (!payload) return null;
+    const arrays = [];
+    findExamArrays(payload, 0, new Set(), arrays);
+    if (!arrays.length) return null;
+    const out = [];
+    for (const arr of arrays) {
+      const normalized = arr.map(normalizeExamRecord).filter(Boolean);
+      if (normalized.length) out.push(...normalized);
+    }
+    return out;
+  };
+
+  const collectExams = async (studentId) => {
+    const encodedId = encodeURIComponent(studentId);
+    const htmlAttempts = [
+      { tag: "arrange-info", url: "/student/for-std/exam-arrange/info/" + encodedId, options: { timeoutMs: 30000 } },
+      { tag: "arrange-entry", url: "/student/for-std/exam-arrange", options: { omitSharedToken: true, timeoutMs: 30000 } }
+    ];
+    let verifiedEmpty = false;
+    let diagParts = [];
+    for (const attempt of htmlAttempts) {
+      try {
+        const html = await fetchText(attempt.url, attempt.options);
+        const parsed = collectExamRows(html);
+        if (parsed && parsed.length) {
+          return { rows: parsed, diag: attempt.tag + ":" + parsed.length };
+        }
+        if (parsed) {
+          verifiedEmpty = true;
+          diagParts.push(attempt.tag + ":0");
+          break;
+        }
+        diagParts.push(attempt.tag + ":invalid(len=" + String(html || "").length + ")");
+      } catch (error) {
+        if (error && error.accountLocked) throw error;
+        diagParts.push(attempt.tag + ":" + shortErrorTag(error));
+      }
+    }
+    const jsonAttempts = [
+      { tag: "portrait-assoc", url: "/student/for-std/student-portrait/getExamInfos?studentAssoc=" + encodedId, options: {} }
+    ];
+    for (const attempt of jsonAttempts) {
+      try {
+        const json = await fetchJson(attempt.url, attempt.options);
+        const parsed = extractPortraitExamRows(json);
+        if (parsed && parsed.length) {
+          return { rows: parsed, diag: attempt.tag + ":" + parsed.length };
+        }
+        if (parsed) {
+          verifiedEmpty = true;
+          diagParts.push(attempt.tag + ":0(" + describeShape(json, 0) + ")");
+          break;
+        }
+        diagParts.push(attempt.tag + ":invalid(" + describeShape(json, 0) + ")");
+      } catch (error) {
+        if (error && error.accountLocked) throw error;
+        diagParts.push(attempt.tag + ":" + shortErrorTag(error));
+      }
+    }
+    return {
+      rows: verifiedEmpty ? [] : null,
+      diag: diagParts.join(" | ") || "none"
+    };
   };
 
   const electricityApiResponse = (rootVue) => {
