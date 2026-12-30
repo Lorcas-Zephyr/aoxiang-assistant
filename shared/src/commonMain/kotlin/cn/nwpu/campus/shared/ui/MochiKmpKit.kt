@@ -119,6 +119,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.nwpu.campus.shared.CampusToastModel
 import cn.nwpu.campus.shared.MochiHapticKind
+import cn.nwpu.campus.shared.ProvideNoPlatformOverscroll
 import cn.nwpu.campus.shared.drawPlatformMetaball
 import cn.nwpu.campus.shared.rememberMochiHaptic
 import kotlinx.coroutines.delay
@@ -316,12 +317,14 @@ fun MochiKmpThemeProvider(
         onSurfaceVariant = onSurfaceVariant,
         outlineVariant = outlineVariant,
     )
-    CompositionLocalProvider(LocalMochiKmpColors provides animated, content = content)
+    CompositionLocalProvider(LocalMochiKmpColors provides animated) {
+        ProvideNoPlatformOverscroll(content = content)
+    }
 }
 
 /**
- * Pure Compose Multiplatform spring rubber-band vertical overscroll modifier.
- * Gives LazyColumn / verticalScroll containers Mochi-style elastic bounce on both Android and HarmonyOS.
+ * Pure Compose Multiplatform critically-damped rubber-band vertical overscroll modifier.
+ * Gives LazyColumn / verticalScroll containers single-settle iOS/Mochi elastic bounce (zero double-bounce).
  */
 fun Modifier.mochiOverscroll(maxOffsetDp: Dp = 76.dp): Modifier = composed {
     val scope = rememberCoroutineScope()
@@ -333,7 +336,7 @@ fun Modifier.mochiOverscroll(maxOffsetDp: Dp = 76.dp): Modifier = composed {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val cur = offsetY.value
-                if (source == NestedScrollSource.Drag && cur != 0f && available.y != 0f) {
+                if (source == NestedScrollSource.Drag && abs(cur) > 0.5f && available.y != 0f) {
                     val pullingBack = (cur > 0f && available.y < 0f) || (cur < 0f && available.y > 0f)
                     if (pullingBack) {
                         val next = if (cur > 0f) (cur + available.y).coerceAtLeast(0f) else (cur + available.y).coerceAtMost(0f)
@@ -357,21 +360,32 @@ fun Modifier.mochiOverscroll(maxOffsetDp: Dp = 76.dp): Modifier = composed {
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (offsetY.value != 0f) {
+                if (abs(offsetY.value) > 0.5f) {
                     offsetY.animateTo(
                         0f,
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                        animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
                     )
+                    return available
                 }
                 return Velocity.Zero
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                if (offsetY.value != 0f) {
+                if (abs(offsetY.value) > 0.5f) {
                     offsetY.animateTo(
                         0f,
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                        animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
                     )
+                    return available
+                }
+                if (abs(available.y) > 350f) {
+                    val impulse = (available.y * 0.14f).coerceIn(-maxPx * 6f, maxPx * 6f)
+                    offsetY.animateTo(
+                        0f,
+                        animationSpec = spring(dampingRatio = 1f, stiffness = 320f),
+                        initialVelocity = impulse,
+                    )
+                    return available
                 }
                 return Velocity.Zero
             }
@@ -537,17 +551,18 @@ fun MochiKmpPullRefreshBox(
                     if (pullY.value >= triggerPx) {
                         refreshing = true
                         crossed = false
-                        pullY.animateTo(triggerPx * 0.72f, spring(dampingRatio = 0.78f, stiffness = 420f))
+                        pullY.animateTo(triggerPx * 0.72f, spring(dampingRatio = 1f, stiffness = 420f))
                         try {
                             onRefresh()
                         } finally {
                             refreshing = false
-                            pullY.animateTo(0f, spring(dampingRatio = 0.80f, stiffness = 400f))
+                            pullY.animateTo(0f, spring(dampingRatio = 1f, stiffness = 420f))
                         }
                     } else {
                         crossed = false
-                        pullY.animateTo(0f, spring(dampingRatio = 0.76f, stiffness = 420f))
+                        pullY.animateTo(0f, spring(dampingRatio = 1f, stiffness = 420f))
                     }
+                    return available
                 }
                 return Velocity.Zero
             }

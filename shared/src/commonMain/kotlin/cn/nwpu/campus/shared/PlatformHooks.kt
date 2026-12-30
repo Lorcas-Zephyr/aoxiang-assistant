@@ -15,6 +15,9 @@ enum class MochiHapticKind {
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 
 @Composable
+expect fun ProvideNoPlatformOverscroll(content: @Composable () -> Unit)
+
+@Composable
 expect fun rememberMochiHaptic(): (MochiHapticKind) -> Unit
 
 /**

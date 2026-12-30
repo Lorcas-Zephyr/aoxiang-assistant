@@ -26,6 +26,11 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
 }
 
 @Composable
+actual fun ProvideNoPlatformOverscroll(content: @Composable () -> Unit) {
+    content()
+}
+
+@Composable
 actual fun rememberMochiHaptic(): (MochiHapticKind) -> Unit {
     val haptic = LocalHapticFeedback.current
     return remember(haptic) {
