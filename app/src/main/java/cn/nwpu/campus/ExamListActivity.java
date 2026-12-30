@@ -49,7 +49,8 @@ public class ExamListActivity extends Activity {
         TextView title = text("全部考试", 24, text);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         heading.addView(title);
-        List<ScheduleModels.Exam> exams = ExamStorage.sorted(ExamStorage.load(prefs));
+        LocalDateTime now = LocalDateTime.now();
+        List<ScheduleModels.Exam> exams = ExamStorage.sorted(ExamStorage.load(prefs), now);
         heading.addView(text("共 " + exams.size() + " 场 · 包含已结束考试", 11, muted));
         toolbar.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(toolbar);
@@ -63,7 +64,6 @@ public class ExamListActivity extends Activity {
             empty.setGravity(Gravity.CENTER);
             list.addView(empty, new LinearLayout.LayoutParams(-1, dp(140)));
         } else {
-            LocalDateTime now = LocalDateTime.now();
             for (ScheduleModels.Exam exam : exams) {
                 list.addView(examCard(exam, ExamStorage.isFinished(exam, now),
                         surface, text, muted, line));

@@ -1,6 +1,6 @@
 # 翱翔助手 · uni-app
 
-Vue 3 / uni-app 客户端。当前功能界面以 `src/` 为单一来源；Android APK 内嵌本机构建的 H5 界面，继续复用项目原有原生账号验证、后台服务、系统提醒、桌面组件、二维码扫描和系统文件选择器。HarmonyOS 使用原生 `app-harmony` 编译目标和 `ao-campus` UTS 插件。
+这里保留 Vue 3 / uni-app 客户端与鸿蒙插件。自 v3.0.5 起，仓库根目录的 Android 正式版使用 [ovCompose 共享界面](../shared/)，不再打包此目录生成的 H5 页面。鸿蒙 uni-app 工程使用 `app-harmony` 编译目标和 `ao-campus` UTS 插件。
 
 ## 本地构建
 
@@ -16,7 +16,7 @@ npm run build:harmony
 
 Linux glibc 构建使用锁文件中的 DCloud UTS 原生编译器 `gnu/glibc` 标记；保留该标记后使用 `npm ci` 安装，无需额外手工下载二进制。
 
-Android 调试包使用仓库根目录的构建入口：
+构建新版 ovCompose Android 调试包请使用仓库根目录的构建入口：
 
 ```bash
 cd ..

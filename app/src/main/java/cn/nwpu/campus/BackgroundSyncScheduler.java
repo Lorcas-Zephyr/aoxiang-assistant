@@ -134,15 +134,24 @@ final class BackgroundSyncScheduler {
                 credentials != null && !credentials.isEmpty());
     }
 
-    private static boolean isEnabled(SharedPreferences store, String target) {
+    static boolean isEnabled(SharedPreferences store, String target) {
         String key = "auto_" + target.replace("grades", "grade") + "_enabled";
         return store.getBoolean(key, !"bus".equals(target));
     }
 
-    private static long intervalMillis(SharedPreferences store, String target) {
+    static int intervalValue(SharedPreferences store, String target) {
         String prefix = "grades".equals(target) ? "grade" : target;
         int fallback = "schedule".equals(target) || "bus".equals(target) ? 60 : 10;
-        int value = Math.max(1, store.getInt(prefix + "_interval_value", fallback));
+        if ("grade".equals(prefix)) {
+            int seconds = Math.max(60, store.getInt("grade_interval_seconds", 600));
+            fallback = (seconds - 1) / 60 + 1;
+        }
+        return Math.max(1, store.getInt(prefix + "_interval_value", fallback));
+    }
+
+    private static long intervalMillis(SharedPreferences store, String target) {
+        String prefix = "grades".equals(target) ? "grade" : target;
+        int value = intervalValue(store, target);
         String unit = store.getString(prefix + "_interval_unit", "分钟");
         long multiplier = "天".equals(unit) ? 86_400_000L
                 : "小时".equals(unit) ? 3_600_000L : 60_000L;

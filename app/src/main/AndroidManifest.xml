@@ -24,7 +24,7 @@
         <package android:name="com.meizu.safe" />
         <package android:name="com.samsung.android.lool" />
     </queries>
-    <application android:theme="@style/Theme.NWPUCampus" android:label="翱翔助手" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
+    <application android:theme="@style/Theme.NWPUCampus" android:label="翱翔助手" android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
         <activity android:name=".ExamListActivity" android:launchMode="singleTop" android:screenOrientation="portrait" android:exported="false" />
         <activity android:name=".ManualEventActivity" android:launchMode="singleTop" android:screenOrientation="portrait" android:exported="false" />
         <activity android:name=".ChecklistActivity" android:launchMode="singleTop" android:screenOrientation="portrait" android:exported="false" />

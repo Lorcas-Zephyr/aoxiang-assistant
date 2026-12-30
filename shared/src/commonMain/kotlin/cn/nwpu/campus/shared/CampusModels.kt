@@ -379,6 +379,7 @@ data class CampusPrefsModel(
 
 @Immutable
 data class CampusSnapshotModel(
+    val versionLabel: String? = null,
     val signedIn: Boolean = false,
     val profileName: String = "",
     val webSessionReady: Boolean = false,
@@ -527,8 +528,15 @@ object CampusSharedFormatters {
         return nowTime >= end
     }
 
-    fun sortedExams(exams: List<ExamModel>): List<ExamModel> =
-        exams.sortedWith(compareBy<ExamModel> { it.date }.thenBy { normalizeClock(it.startTime) })
+    fun sortedExams(exams: List<ExamModel>, today: CampusDate, now: CampusTime): List<ExamModel> {
+        val (finished, upcoming) = exams.partition { isExamFinished(it, today, now) }
+        val byStart = compareBy<ExamModel> { it.date }
+            .thenBy { normalizeClock(it.startTime.ifBlank { it.endTime }) }
+        val byEnd = compareByDescending<ExamModel> { it.date }
+            .thenByDescending { normalizeClock(it.endTime.ifBlank { it.startTime }) }
+            .thenByDescending { normalizeClock(it.startTime) }
+        return upcoming.sortedWith(byStart) + finished.sortedWith(byEnd)
+    }
 
     fun normalizeClock(raw: String): String {
         val t = CampusTime.parseOrNull(raw) ?: return raw.trim()

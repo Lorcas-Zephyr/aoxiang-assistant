@@ -54,7 +54,6 @@ import cn.nwpu.campus.shared.DayEntryModel
 import cn.nwpu.campus.shared.ExamModel
 import cn.nwpu.campus.shared.SemesterModel
 import cn.nwpu.campus.shared.currentLocalDate
-import cn.nwpu.campus.shared.currentLocalTime
 import cn.nwpu.campus.shared.rememberRetainedValue
 import cn.nwpu.campus.shared.ui.MochiKmpBarIconButton
 import cn.nwpu.campus.shared.ui.MochiKmpBarIconDropdown
@@ -99,6 +98,7 @@ fun ScheduleScreen(
     onOpenManage: () -> Unit,
 ) {
     val snapshot = ui.snapshot
+    var selectedExam by remember(snapshot.exams) { mutableStateOf<ExamModel?>(null) }
     val semester = snapshot.activeSemester
     val mode = when (snapshot.prefs.scheduleView) {
         "month", "exam" -> "exam"
@@ -192,19 +192,6 @@ fun ScheduleScreen(
             lines.add(listOf(slot.formattedSlot, extra).filter { it.isNotBlank() }.joinToString(" "))
         }
         if (course.notes.isNotBlank()) lines.add("备注：${course.notes}")
-        detailMessage = lines.joinToString("\n")
-        showDetail = true
-    }
-
-    fun showExamDetail(exam: ExamModel) {
-        detailTitle = exam.name.ifBlank { "考试安排" }
-        val timeRange = listOf(exam.startTime, exam.endTime).filter { it.isNotBlank() }.joinToString("–")
-        val lines = mutableListOf<String>()
-        val dateLine = listOf(exam.date, timeRange).filter { it.isNotBlank() }.joinToString(" ")
-        if (dateLine.isNotBlank()) lines.add("时间：$dateLine")
-        if (exam.type.isNotBlank()) lines.add("类型：${exam.type}")
-        if (exam.location.isNotBlank()) lines.add("考场：${exam.location}")
-        if (exam.seat.isNotBlank()) lines.add("座位：${exam.seat}")
         detailMessage = lines.joinToString("\n")
         showDetail = true
     }
@@ -349,94 +336,7 @@ fun ScheduleScreen(
                             }
                         }
 
-                        1 -> {
-                            val nowTime = remember(snapshot.exams) { currentLocalTime() }
-                            val sortedExams = remember(snapshot.exams) {
-                                CampusSharedFormatters.sortedExams(snapshot.exams)
-                            }
-                            val upcomingExams = remember(sortedExams, today, nowTime) {
-                                sortedExams.filterNot { CampusSharedFormatters.isExamFinished(it, today, nowTime) }
-                            }
-                            val finishedExams = remember(sortedExams, today, nowTime) {
-                                sortedExams.filter { CampusSharedFormatters.isExamFinished(it, today, nowTime) }.reversed()
-                            }
-                            val examAccent = remember { parseHexColorKmp(CampusSharedFormatters.EXAM_COLOR_HEX, Color(0xFFE53935)) }
-                            if (sortedExams.isEmpty()) {
-                                MochiKmpEmptyState(
-                                    title = "暂无考试安排",
-                                    message = "点击右上角刷新同步课表与考试安排",
-                                    iconName = "graduation-cap",
-                                )
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                                    if (upcomingExams.isNotEmpty()) {
-                                        MochiKmpSection(header = "待考（${upcomingExams.size}）") {
-                                            upcomingExams.forEachIndexed { idx, exam ->
-                                                val timeRange = listOf(exam.startTime, exam.endTime)
-                                                    .filter { it.isNotBlank() }
-                                                    .joinToString("–")
-                                                val dateDisplay = CampusSharedFormatters.formatExamDateLabel(exam.date)
-                                                val loc = CampusSharedFormatters.compactLocation(exam.location)
-                                                val seatText = exam.seat.takeIf { it.isNotBlank() }?.let { "座位 $it" }.orEmpty()
-                                                val subtitle = listOf(dateDisplay, timeRange, loc, seatText)
-                                                    .filter { it.isNotBlank() }
-                                                    .joinToString("  ")
-                                                val badge = CampusSharedFormatters.examCountdownLabel(exam.date, today)
-                                                    .ifBlank { exam.type.ifBlank { "待考" } }
-                                                MochiKmpRow(
-                                                    title = exam.name.ifBlank { "考试" },
-                                                    subtitle = subtitle.takeIf { it.isNotBlank() },
-                                                    value = badge,
-                                                    leading = {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .width(4.dp)
-                                                                .height(28.dp)
-                                                                .clip(RoundedCornerShape(50))
-                                                                .background(examAccent),
-                                                        )
-                                                    },
-                                                    chevron = true,
-                                                    showDivider = idx < upcomingExams.lastIndex,
-                                                    onClick = { showExamDetail(exam) },
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (finishedExams.isNotEmpty()) {
-                                        MochiKmpSection(header = "已结束（${finishedExams.size}）") {
-                                            finishedExams.forEachIndexed { idx, exam ->
-                                                val timeRange = listOf(exam.startTime, exam.endTime)
-                                                    .filter { it.isNotBlank() }
-                                                    .joinToString("–")
-                                                val dateDisplay = CampusSharedFormatters.formatExamDateLabel(exam.date)
-                                                val loc = CampusSharedFormatters.compactLocation(exam.location)
-                                                val subtitle = listOf(dateDisplay, timeRange, loc)
-                                                    .filter { it.isNotBlank() }
-                                                    .joinToString("  ")
-                                                MochiKmpRow(
-                                                    title = exam.name.ifBlank { "考试" },
-                                                    subtitle = subtitle.takeIf { it.isNotBlank() },
-                                                    value = "已结束",
-                                                    leading = {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .width(4.dp)
-                                                                .height(28.dp)
-                                                                .clip(RoundedCornerShape(50))
-                                                                .background(c.outlineVariant),
-                                                        )
-                                                    },
-                                                    chevron = true,
-                                                    showDivider = idx < finishedExams.lastIndex,
-                                                    onClick = { showExamDetail(exam) },
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        1 -> ExamList(snapshot.exams) { selectedExam = it }
 
                         else -> {
                             if (termCourses.isEmpty()) {
@@ -471,6 +371,8 @@ fun ScheduleScreen(
                 }
             }
         }
+
+        ExamDetailsDialog(selectedExam) { selectedExam = null }
 
         MochiKmpDialog(
             visible = showDetail,

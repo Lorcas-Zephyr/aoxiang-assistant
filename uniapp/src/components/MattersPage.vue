@@ -57,7 +57,7 @@ import { showGlassModal, showGlassActionSheet } from '../services/dialogs.js'
 import {ref, computed, reactive, onUnmounted} from 'vue'
 import GlassCard from './GlassCard.vue'
 import PageHeading from './PageHeading.vue'
-import {dateKey,eventConflict,pad} from '../services/scheduleMath.js'
+import {dateKey,eventConflict,examsForList,pad} from '../services/scheduleMath.js'
 const props=defineProps({state:Object})
 const emit=defineEmits(['task-add','task-toggle','task-edit','task-delete','checklist-add','checklist-delete','event-add','event-delete'])
 const tab=ref('清单'), draft=ref(null), tasks=reactive({}), now=ref(Date.now())
@@ -65,10 +65,11 @@ const ticker=setInterval(()=>{now.value=Date.now()},1000)
 onUnmounted(()=>clearInterval(ticker))
 const reminders=[-1,0,5,10,15,30,60,120,1440,2880,10080]
 const colors=['#477cdc','#149885','#e07839','#9b65de','#dc5775','#437897']
+const examMinute = computed(() => Math.floor(now.value / 60000) * 60000)
 const rows=computed(()=>{
   if(tab.value==='清单')return props.state.checklists
-  const list=tab.value==='日程'?props.state.events:props.state.exams
-  return [...list].sort((a,b)=>`${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`))
+  if(tab.value==='考试')return examsForList(props.state.exams, new Date(examMinute.value))
+  return [...props.state.events].sort((a,b)=>`${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`))
 })
 const finished=list=>list.items.filter(x=>x.done).length
 const pending=computed(()=>props.state.checklists.reduce((n,l)=>n+l.items.length-finished(l),0))

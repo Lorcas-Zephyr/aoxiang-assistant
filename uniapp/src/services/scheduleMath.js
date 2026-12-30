@@ -65,6 +65,30 @@ export const defaultTimes = [
 ].map(([start,end]) => ({start,end}))
 export const pad = n => String(n).padStart(2,'0')
 export const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
+function examTime(value) {
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(String(value ?? '').trim())
+  return match ? pad(match[1]) + ':' + match[2] : ''
+}
+
+export function examsForList(exams, now = new Date()) {
+  const today = dateKey(now)
+  const clock = pad(now.getHours()) + ':' + pad(now.getMinutes())
+  const upcoming = [], finished = []
+  for (const exam of exams) {
+    const start = examTime(exam.startTime)
+    const end = examTime(exam.endTime)
+    // 缺少结束时间时，当天仍按未结束处理。
+    if (exam.date < today || (exam.date === today && end && end <= clock)) {
+      finished.push({ exam, key: [exam.date, end || start, start].join(' ') })
+    } else {
+      upcoming.push({ exam, key: [exam.date, start || end].join(' ') })
+    }
+  }
+  upcoming.sort((a, b) => a.key.localeCompare(b.key))
+  finished.sort((a, b) => b.key.localeCompare(a.key))
+  return upcoming.concat(finished).map(row => row.exam)
+}
+
 export function shiftDate(d, days) {
   const next = new Date(d)
   next.setDate(next.getDate() + days)

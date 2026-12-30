@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -107,12 +108,26 @@ public final class ExamStorage {
                 exam.endTime, exam.location, exam.seat);
     }
 
-    /** 按日期与开始时间升序排列考试，供列表展示。 */
-    public static List<ScheduleModels.Exam> sorted(List<ScheduleModels.Exam> exams) {
-        List<ScheduleModels.Exam> out = new ArrayList<>(exams);
-        out.sort(java.util.Comparator.comparing((ScheduleModels.Exam exam) -> exam.date)
-                .thenComparing(exam -> normalizeClock(exam.startTime)));
-        return out;
+    /** 未结束的按开考时间升序，随后按结束时间倒序展示已考场次。 */
+    public static List<ScheduleModels.Exam> sorted(List<ScheduleModels.Exam> exams, LocalDateTime now) {
+        List<ScheduleModels.Exam> upcoming = new ArrayList<>();
+        List<ScheduleModels.Exam> finished = new ArrayList<>();
+        for (ScheduleModels.Exam exam : exams) {
+            if (isFinished(exam, now)) finished.add(exam);
+            else upcoming.add(exam);
+        }
+        Comparator<ScheduleModels.Exam> byDate = Comparator.comparing(exam -> exam.date);
+        upcoming.sort(byDate.thenComparing(exam -> timeOr(exam.startTime, exam.endTime)));
+        finished.sort(byDate.thenComparing((ScheduleModels.Exam exam) -> timeOr(exam.endTime, exam.startTime))
+                .thenComparing(exam -> timeOr(exam.startTime, "")).reversed());
+        upcoming.addAll(finished);
+        return upcoming;
+    }
+
+    private static LocalTime timeOr(String primary, String fallback) {
+        LocalTime time = parseTime(primary);
+        if (time == null) time = parseTime(fallback);
+        return time == null ? LocalTime.MIN : time;
     }
 
     /** Whether the exam has already ended at the supplied local time. */

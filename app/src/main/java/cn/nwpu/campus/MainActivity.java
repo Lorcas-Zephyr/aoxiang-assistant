@@ -623,9 +623,9 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void readSyncSettings() {
-        autoGradeEnabled = store.getBoolean("auto_grade_enabled", true);
-        autoScheduleEnabled = store.getBoolean("auto_schedule_enabled", true);
-        autoElectricityEnabled = store.getBoolean("auto_electricity_enabled", true);
+        autoGradeEnabled = BackgroundSyncScheduler.isEnabled(store, "grades");
+        autoScheduleEnabled = BackgroundSyncScheduler.isEnabled(store, "schedule");
+        autoElectricityEnabled = BackgroundSyncScheduler.isEnabled(store, "electricity");
         electricityAlertEnabled = store.getBoolean("electricity_alert_enabled", true);
         gradeUpdateNotificationEnabled = store.getBoolean("grade_update_notification_enabled", true);
         scheduleUpdateNotificationEnabled = store.getBoolean("schedule_update_notification_enabled", true);
@@ -634,21 +634,20 @@ public class MainActivity extends ComponentActivity {
         showElectricityCollectionWeb = store.getBoolean("show_electricity_collection_web", false);
         showGradeCollectionWeb = store.getBoolean("show_grade_collection_web", false);
         showScheduleCollectionWeb = store.getBoolean("show_schedule_collection_web", false);
-        int legacyGradeSeconds = Math.max(60, store.getInt("grade_interval_seconds", 600));
-        gradeIntervalValue = Math.max(1, store.getInt("grade_interval_value", (legacyGradeSeconds + 59) / 60));
-        scheduleIntervalValue = Math.max(1, store.getInt("schedule_interval_value", 60));
-        electricityIntervalValue = Math.max(1, store.getInt("electricity_interval_value", 10));
+        gradeIntervalValue = BackgroundSyncScheduler.intervalValue(store, "grades");
+        scheduleIntervalValue = BackgroundSyncScheduler.intervalValue(store, "schedule");
+        electricityIntervalValue = BackgroundSyncScheduler.intervalValue(store, "electricity");
         gradeIntervalUnit = loadIntervalUnit("grade_interval_unit", UNIT_MINUTES);
         scheduleIntervalUnit = loadIntervalUnit("schedule_interval_unit", UNIT_MINUTES);
         electricityIntervalUnit = loadIntervalUnit("electricity_interval_unit", UNIT_MINUTES);
         electricityBalance = ELECTRICITY_HOME.equals(store.getString("electricity_balance_source", ""))
                 ? parseStoredDouble("electricity_balance", Double.NaN) : Double.NaN;
         electricityAlertThreshold = parseStoredDouble("electricity_alert_threshold", 20.0);
-        autoBusEnabled = store.getBoolean("auto_bus_enabled", false);
+        autoBusEnabled = BackgroundSyncScheduler.isEnabled(store, "bus");
         busDepartureReminderEnabled = store.getBoolean("bus_departure_reminder_enabled", true);
         busStatusReminderEnabled = store.getBoolean("bus_status_reminder_enabled", true);
         showBusCollectionWeb = store.getBoolean("show_bus_collection_web", false);
-        busIntervalValue = Math.max(1, store.getInt("bus_interval_value", 60));
+        busIntervalValue = BackgroundSyncScheduler.intervalValue(store, "bus");
         busIntervalUnit = loadIntervalUnit("bus_interval_unit", UNIT_MINUTES);
     }
 
@@ -996,8 +995,8 @@ public class MainActivity extends ComponentActivity {
         content.addView(scroll);
         l.addView(pageHeader("事项", "考试、日程与清单"));
 
-        List<ScheduleModels.Exam> exams = ExamStorage.sorted(ExamStorage.load(store));
         LocalDateTime now = LocalDateTime.now();
+        List<ScheduleModels.Exam> exams = ExamStorage.sorted(ExamStorage.load(store), now);
         exams.removeIf(exam -> ExamStorage.isFinished(exam, now));
         LinearLayout examHeader = sectionHeader("考试信息");
         Button showAllExams = syncButton("全部", "查看全部考试");
@@ -7228,7 +7227,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private boolean isAutomaticEnabled(String target) {
-        if (NetworkFeeSync.TARGET.equals(target)) return store.getBoolean("auto_network_fee_enabled", true);
+        if (NetworkFeeSync.TARGET.equals(target)) return BackgroundSyncScheduler.isEnabled(store, NetworkFeeSync.TARGET);
         if ("schedule".equals(target)) return autoScheduleEnabled;
         if ("electricity".equals(target)) return autoElectricityEnabled;
         if ("bus".equals(target)) return autoBusEnabled;
@@ -7244,7 +7243,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private int intervalValue(String target) {
-        if (NetworkFeeSync.TARGET.equals(target)) return Math.max(1, store.getInt("network_fee_interval_value", 10));
+        if (NetworkFeeSync.TARGET.equals(target)) return BackgroundSyncScheduler.intervalValue(store, NetworkFeeSync.TARGET);
         if ("schedule".equals(target)) return scheduleIntervalValue;
         if ("electricity".equals(target)) return electricityIntervalValue;
         if ("bus".equals(target)) return busIntervalValue;

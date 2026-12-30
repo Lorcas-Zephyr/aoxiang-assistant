@@ -187,7 +187,7 @@ fun SettingsScreen(
                         )
                         MochiKmpRow(
                             title = "关于",
-                            value = "v3.0.4",
+                            value = ui.snapshot.versionLabel,
                             leading = { MochiKmpIcon("info") },
                             chevron = true,
                             onClick = { onOpenSubpage(ROUTE_SETTINGS_ABOUT) },
@@ -646,16 +646,30 @@ fun SettingsAutoSyncPage(
 ) {
     val prefs = ui.snapshot.prefs
     val c = MochiKmpTheme.colors
-    val autoSyncOptions = remember { listOf("关闭") + INTERVAL_OPTIONS.map { it.label } }
+    // Keep legacy custom intervals visible instead of showing a nearby preset.
+    val intervals = remember(prefs) {
+        val saved = listOf(
+            prefs.gradeIntervalValue to prefs.gradeIntervalUnit,
+            prefs.scheduleIntervalValue to prefs.scheduleIntervalUnit,
+            prefs.electricityIntervalValue to prefs.electricityIntervalUnit,
+            prefs.networkFeeIntervalValue to prefs.networkFeeIntervalUnit,
+            prefs.busIntervalValue to prefs.busIntervalUnit,
+        ).map { (value, unit) -> IntervalOption("$value $unit", value, unit) }
+        (INTERVAL_OPTIONS + saved).distinctBy { intervalToMinutes(it.value, it.unit) }
+            .sortedBy { intervalToMinutes(it.value, it.unit) }
+    }
+    val autoSyncOptions = remember(intervals) { listOf("关闭") + intervals.map { it.label } }
 
     fun selectedAutoSyncIndex(enabled: Boolean, value: Int, unit: String): Int =
-        if (!enabled) 0 else 1 + closestIntervalOptionIndex(value, unit)
+        if (!enabled) 0 else 1 + intervals.indexOfFirst {
+            intervalToMinutes(it.value, it.unit) == intervalToMinutes(value, unit)
+        }
 
     fun applyAutoSyncSelection(prefix: String, idx: Int) {
         if (idx <= 0) {
             ui.updatePreference("auto_${prefix}_enabled" to false)
         } else {
-            val opt = INTERVAL_OPTIONS.getOrNull(idx - 1) ?: return
+            val opt = intervals.getOrNull(idx - 1) ?: return
             ui.updatePreference(
                 "auto_${prefix}_enabled" to true,
                 "${prefix}_interval_value" to opt.value,
@@ -951,7 +965,7 @@ fun SettingsAboutPage(
                     MochiKmpSection(header = "翱翔助手") {
                         MochiKmpRow(
                             title = "当前版本",
-                            value = "v3.0.4",
+                            value = ui.snapshot.versionLabel,
                             leading = { MochiKmpIcon("info") },
                             showDivider = true,
                         )
@@ -1070,16 +1084,10 @@ private fun SettingsAccountCard(
     }
 }
 
-private fun intervalToMinutes(value: Int, unit: String): Int = when (unit) {
-    "天" -> value * 1440
-    "小时" -> value * 60
-    else -> value
-}
-
-private fun closestIntervalOptionIndex(value: Int, unit: String): Int {
-    val targetMinutes = intervalToMinutes(value, unit)
-    val optionMinutes = INTERVAL_OPTIONS.map { intervalToMinutes(it.value, it.unit) }
-    return closestOptionIndex(optionMinutes, targetMinutes)
+private fun intervalToMinutes(value: Int, unit: String): Long = when (unit) {
+    "天" -> value * 1440L
+    "小时" -> value * 60L
+    else -> value.toLong()
 }
 
 private fun closestOptionIndex(options: List<Int>, current: Int): Int {

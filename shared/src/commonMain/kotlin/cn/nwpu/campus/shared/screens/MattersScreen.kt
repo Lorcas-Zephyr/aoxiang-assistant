@@ -34,9 +34,9 @@ import cn.nwpu.campus.shared.CampusSharedFormatters
 import cn.nwpu.campus.shared.CampusTime
 import cn.nwpu.campus.shared.ChecklistModel
 import cn.nwpu.campus.shared.EventModel
+import cn.nwpu.campus.shared.ExamModel
 import cn.nwpu.campus.shared.currentEpochMillis
 import cn.nwpu.campus.shared.currentLocalDate
-import cn.nwpu.campus.shared.currentLocalTime
 import cn.nwpu.campus.shared.rememberRetainedValue
 import cn.nwpu.campus.shared.ui.MochiKmpBarIconButton
 import cn.nwpu.campus.shared.ui.MochiKmpBottomSheet
@@ -80,6 +80,7 @@ private val MATTER_COLOR_PRESETS = listOf(
 @Composable
 fun MattersScreen(ui: CampusAppController) {
     val snapshot = ui.snapshot
+    var selectedExam by remember(snapshot.exams) { mutableStateOf<ExamModel?>(null) }
     val c = MochiKmpTheme.colors
     var tabIndex by remember { mutableIntStateOf(0) } // 0 清单, 1 日程, 2 考试
     var nowMillis by remember { mutableLongStateOf(currentEpochMillis()) }
@@ -157,15 +158,6 @@ fun MattersScreen(ui: CampusAppController) {
 
     val sortedEvents = remember(snapshot.events) {
         snapshot.events.sortedWith(compareBy<EventModel> { it.date }.thenBy { it.startTime })
-    }
-    val today = remember(snapshot) { currentLocalDate() }
-    val nowTime = remember(snapshot) { currentLocalTime() }
-    val sortedExams = remember(snapshot.exams) { CampusSharedFormatters.sortedExams(snapshot.exams) }
-    val upcomingExams = remember(sortedExams, today, nowTime) {
-        sortedExams.filterNot { CampusSharedFormatters.isExamFinished(it, today, nowTime) }
-    }
-    val finishedExams = remember(sortedExams, today, nowTime) {
-        sortedExams.filter { CampusSharedFormatters.isExamFinished(it, today, nowTime) }.reversed()
     }
     val reminderLabels = remember { REMINDER_OPTIONS.map(CampusSharedFormatters::reminderLabel) }
 
@@ -366,64 +358,14 @@ fun MattersScreen(ui: CampusAppController) {
                                 }
                             }
 
-                            else -> {
-                                if (sortedExams.isEmpty()) {
-                                    MochiKmpEmptyState(
-                                        title = "暂无考试安排",
-                                        message = "同步课表后会在此汇总考试时间与考场",
-                                        iconName = "graduation-cap",
-                                    )
-                                } else {
-                                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        if (upcomingExams.isNotEmpty()) {
-                                            MochiKmpSection(header = "待考 (${upcomingExams.size})") {
-                                                upcomingExams.forEachIndexed { idx, exam ->
-                                                    val loc = listOf(
-                                                        CampusSharedFormatters.compactLocation(exam.location),
-                                                        exam.seat.takeIf { it.isNotBlank() }?.let { "座$it" }.orEmpty(),
-                                                    ).filter { it.isNotBlank() }.joinToString("  ")
-                                                    MochiKmpRow(
-                                                        title = exam.name,
-                                                        subtitle = listOf(
-                                                            CampusSharedFormatters.formatExamDateLabel(exam.date),
-                                                            loc,
-                                                        ).filter { it.isNotBlank() }.joinToString(" · "),
-                                                        value = listOf(
-                                                            CampusSharedFormatters.normalizeClock(exam.startTime),
-                                                            CampusSharedFormatters.normalizeClock(exam.endTime),
-                                                        ).filter { it.isNotBlank() }.joinToString("–"),
-                                                        showDivider = idx < upcomingExams.lastIndex,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        if (finishedExams.isNotEmpty()) {
-                                            MochiKmpSection(header = "已结束 (${finishedExams.size})") {
-                                                finishedExams.forEachIndexed { idx, exam ->
-                                                    val loc = CampusSharedFormatters.compactLocation(exam.location)
-                                                    MochiKmpRow(
-                                                        title = exam.name,
-                                                        subtitle = listOf(
-                                                            CampusSharedFormatters.formatExamDateLabel(exam.date),
-                                                            loc,
-                                                        ).filter { it.isNotBlank() }.joinToString(" · "),
-                                                        value = listOf(
-                                                            CampusSharedFormatters.normalizeClock(exam.startTime),
-                                                            CampusSharedFormatters.normalizeClock(exam.endTime),
-                                                        ).filter { it.isNotBlank() }.joinToString("–"),
-                                                        showDivider = idx < finishedExams.lastIndex,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            else -> ExamList(snapshot.exams) { selectedExam = it }
                         }
                     }
                 }
             }
         }
+
+        ExamDetailsDialog(selectedExam) { selectedExam = null }
 
         // Checklist Editor Sheet (1:1 with main: DateField, TimeField, ListPickerRow, ColorWell)
         MochiKmpBottomSheet(
