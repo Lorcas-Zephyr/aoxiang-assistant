@@ -1,15 +1,21 @@
 pluginManagement {
-    repositories { google(); mavenCentral(); gradlePluginPortal() }
+    repositories {
+        maven { url = uri("https://mirrors.tencent.com/nexus/repository/maven-tencent/") }
+        maven { url = uri("https://mirrors.tencent.com/nexus/repository/maven-public/") }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories { google(); mavenCentral() }
-}
-rootProject.name = "AoxiangAssistant"
-include(":app")
-includeBuild("mochi-compose") {
-    dependencySubstitution {
-        substitute(module("io.github.feice11:mochi-compose")).using(project(":mochi-compose"))
-        substitute(module("io.github.feice11:mochi-icons")).using(project(":mochi-icons"))
+    repositories {
+        maven { url = uri("https://mirrors.tencent.com/nexus/repository/maven-tencent/") }
+        maven { url = uri("https://mirrors.tencent.com/nexus/repository/maven-public/") }
+        google()
+        mavenCentral()
     }
 }
+rootProject.name = "AoxiangAssistant"
+include(":shared")
+include(":app")

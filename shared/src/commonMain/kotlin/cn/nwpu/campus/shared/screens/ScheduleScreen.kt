@@ -1,0 +1,723 @@
+package cn.nwpu.campus.shared.screens
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cn.nwpu.campus.shared.CampusAppController
+import cn.nwpu.campus.shared.CampusDate
+import cn.nwpu.campus.shared.CampusSharedFormatters
+import cn.nwpu.campus.shared.CampusSnapshotModel
+import cn.nwpu.campus.shared.CourseModel
+import cn.nwpu.campus.shared.DayEntryModel
+import cn.nwpu.campus.shared.ExamModel
+import cn.nwpu.campus.shared.SemesterModel
+import cn.nwpu.campus.shared.currentLocalDate
+import cn.nwpu.campus.shared.currentLocalTime
+import cn.nwpu.campus.shared.rememberRetainedValue
+import cn.nwpu.campus.shared.ui.MochiKmpBarIconButton
+import cn.nwpu.campus.shared.ui.MochiKmpBarIconDropdown
+import cn.nwpu.campus.shared.ui.MochiKmpButton
+import cn.nwpu.campus.shared.ui.MochiKmpCounterText
+import cn.nwpu.campus.shared.ui.MochiKmpDialog
+import cn.nwpu.campus.shared.ui.MochiKmpDialogButton
+import cn.nwpu.campus.shared.ui.MochiKmpEmptyState
+import cn.nwpu.campus.shared.ui.MochiKmpIcon
+import cn.nwpu.campus.shared.ui.MochiKmpRow
+import cn.nwpu.campus.shared.ui.MochiKmpSection
+import cn.nwpu.campus.shared.ui.MochiKmpSectionCrossfade
+import cn.nwpu.campus.shared.ui.MochiKmpSegmentedControl
+import cn.nwpu.campus.shared.ui.MochiKmpSyncIcon
+import cn.nwpu.campus.shared.ui.MochiKmpTheme
+import cn.nwpu.campus.shared.ui.MochiKmpTopBar
+import cn.nwpu.campus.shared.ui.mochiOverscroll
+import cn.nwpu.campus.shared.ui.mochiPressScale
+import cn.nwpu.campus.shared.ui.parseHexColorKmp
+import kotlinx.coroutines.launch
+
+private const val WEEK_PAGER_BASE = 500
+private val COURSE_FALLBACK_COLORS = listOf(
+    Color(0xFF3B6CE2),
+    Color(0xFF00897B),
+    Color(0xFF8E54E9),
+    Color(0xFFD97706),
+    Color(0xFF476A9B),
+    Color(0xFFD84A7E),
+)
+
+private data class ScheduleBlockGroup(
+    val first: Int,
+    val last: Int,
+    val entries: List<DayEntryModel>,
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ScheduleScreen(
+    ui: CampusAppController,
+    onOpenManage: () -> Unit,
+) {
+    val snapshot = ui.snapshot
+    val semester = snapshot.activeSemester
+    val mode = when (snapshot.prefs.scheduleView) {
+        "month", "exam" -> "exam"
+        "all" -> "all"
+        else -> "week"
+    }
+    val modeIndex = when (mode) {
+        "exam" -> 1
+        "all" -> 2
+        else -> 0
+    }
+    val today = remember { currentLocalDate() }
+    val todayMonday = remember(today) { today.mondayOnOrBefore() }
+
+    var selectedDate by remember(semester?.id) {
+        val s = semester
+        val todayIso = today.toIsoString()
+        val initial = if (s != null && s.startDate.isNotEmpty() && s.endDate.isNotEmpty() &&
+            (todayIso < s.startDate || todayIso > s.endDate)
+        ) {
+            CampusDate.parseOrNull(s.startDate) ?: today
+        } else today
+        mutableStateOf(initial)
+    }
+
+    val initialPage = remember(selectedDate, todayMonday) {
+        val selMonday = selectedDate.mondayOnOrBefore()
+        WEEK_PAGER_BASE + (todayMonday.daysUntil(selMonday) / 7L).toInt()
+    }
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { WEEK_PAGER_BASE * 2 + 1 })
+    val scope = rememberCoroutineScope()
+    var lastWeekPage by remember { mutableIntStateOf(initialPage) }
+    var weekDirection by remember { mutableIntStateOf(1) }
+
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage != lastWeekPage) {
+            weekDirection = if (pagerState.currentPage > lastWeekPage) 1 else -1
+            lastWeekPage = pagerState.currentPage
+        }
+        val weekOffset = pagerState.currentPage - WEEK_PAGER_BASE
+        val targetMonday = todayMonday.plusWeeks(weekOffset)
+        if (selectedDate.mondayOnOrBefore() != targetMonday) {
+            selectedDate = if (targetMonday == todayMonday) today else targetMonday
+        }
+    }
+
+    var detailTitle by remember { mutableStateOf("") }
+    var detailMessage by remember { mutableStateOf("") }
+    var showDetail by remember { mutableStateOf(false) }
+    var overlapEntries by remember { mutableStateOf<List<DayEntryModel>>(emptyList()) }
+
+    val termCourses = remember(snapshot.courses, semester?.id) {
+        snapshot.courses.filter { semester == null || it.semesterId.isEmpty() || it.semesterId == semester.id }
+    }
+    val semesterNames = remember(snapshot.semesters) {
+        snapshot.semesters.map { it.name.ifEmpty { "学期" } }
+    }
+    val semesterIdx = remember(snapshot.semesters, semester?.id) {
+        snapshot.semesters.indexOfFirst { it.id == semester?.id }.coerceAtLeast(0)
+    }
+
+    fun showEntryDetail(entry: DayEntryModel) {
+        detailTitle = entry.name
+        val lines = mutableListOf<String>()
+        lines.add("${entry.date.toIsoString()} ${entry.startTime}–${entry.endTime}".trim())
+        if (entry.location.isNotBlank()) lines.add("地点：${entry.location}")
+        if (entry.seat.isNotBlank()) lines.add("座位：${entry.seat}")
+        if (entry.teacher.isNotBlank()) lines.add("教师：${entry.teacher}")
+        entry.courseRef?.let { c ->
+            if (c.code.isNotBlank()) lines.add("课程代码：${c.code}")
+            if (c.credits != null) lines.add("学分：${c.credits}")
+            if (c.assessmentLabel.isNotBlank()) lines.add("考核：${c.assessmentLabel}")
+        }
+        if (entry.note.isNotBlank()) lines.add("备注：${entry.note}")
+        detailMessage = lines.joinToString("\n")
+        showDetail = true
+    }
+
+    fun showCourseDetail(course: CourseModel) {
+        detailTitle = course.name
+        val lines = mutableListOf<String>()
+        if (course.code.isNotBlank()) lines.add("课程代码：${course.code}")
+        if (course.credits != null) lines.add("学分：${course.credits}")
+        if (course.teacher.isNotBlank()) lines.add("教师：${course.teacher}")
+        if (course.location.isNotBlank()) lines.add("地点：${course.location}")
+        if (course.assessmentLabel.isNotBlank()) lines.add("考核：${course.assessmentLabel}")
+        course.timeSlots.forEach { slot ->
+            val loc = slot.location.ifBlank { course.location }
+            val teacher = slot.teacher.ifBlank { course.teacher }
+            val extra = listOf(loc, teacher).filter { it.isNotBlank() }.joinToString(" ")
+            lines.add(listOf(slot.formattedSlot, extra).filter { it.isNotBlank() }.joinToString(" "))
+        }
+        if (course.notes.isNotBlank()) lines.add("备注：${course.notes}")
+        detailMessage = lines.joinToString("\n")
+        showDetail = true
+    }
+
+    fun showExamDetail(exam: ExamModel) {
+        detailTitle = exam.name.ifBlank { "考试安排" }
+        val timeRange = listOf(exam.startTime, exam.endTime).filter { it.isNotBlank() }.joinToString("–")
+        val lines = mutableListOf<String>()
+        val dateLine = listOf(exam.date, timeRange).filter { it.isNotBlank() }.joinToString(" ")
+        if (dateLine.isNotBlank()) lines.add("时间：$dateLine")
+        if (exam.type.isNotBlank()) lines.add("类型：${exam.type}")
+        if (exam.location.isNotBlank()) lines.add("考场：${exam.location}")
+        if (exam.seat.isNotBlank()) lines.add("座位：${exam.seat}")
+        detailMessage = lines.joinToString("\n")
+        showDetail = true
+    }
+
+    val c = MochiKmpTheme.colors
+
+    Box(modifier = Modifier.fillMaxSize().background(c.background)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            MochiKmpTopBar(
+                title = "课表",
+                subtitle = semester?.name,
+                actions = {
+                    MochiKmpBarIconButton(onClick = { ui.sendAction("sync", "schedule") }) {
+                        MochiKmpSyncIcon(
+                            spinning = ui.syncStatus.isNotEmpty(),
+                            tint = c.onSurface,
+                            size = 18.dp,
+                            contentDescription = "同步课表与考试",
+                        )
+                    }
+                    if (semesterNames.isNotEmpty()) {
+                        MochiKmpBarIconDropdown(
+                            options = semesterNames,
+                            selectedIndex = semesterIdx,
+                            onSelect = { idx ->
+                                snapshot.semesters.getOrNull(idx)?.id?.let { id ->
+                                    ui.updatePreference("schedule_selected_semester" to id)
+                                }
+                            },
+                        ) {
+                            MochiKmpIcon("calendar", tint = c.onSurface, size = 18.dp, contentDescription = "选择学期")
+                        }
+                    }
+                },
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .mochiOverscroll()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 122.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                MochiKmpSegmentedControl(
+                    items = listOf("周课表", "考试", "全部课程"),
+                    selectedIndex = modeIndex,
+                    onSelect = { idx ->
+                        val next = when (idx) {
+                            1 -> "exam"
+                            2 -> "all"
+                            else -> "week"
+                        }
+                        ui.updatePreference("schedule_view" to next)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                MochiKmpSectionCrossfade(targetIndex = modeIndex) { activeIdx ->
+                    when (activeIdx) {
+                        0 -> {
+                            val currentWeekMonday = todayMonday.plusWeeks(pagerState.currentPage - WEEK_PAGER_BASE)
+                            val weekCaption = CampusSharedFormatters.semesterWeekLabel(currentWeekMonday, semester)
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        MochiKmpBarIconButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
+                                                }
+                                            },
+                                        ) {
+                                            MochiKmpIcon("chevron-left", tint = c.onSurface, size = 18.dp, contentDescription = "上一周")
+                                        }
+                                        MochiKmpCounterText(
+                                            text = weekCaption,
+                                            direction = weekDirection,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = c.onSurface,
+                                        )
+                                        MochiKmpBarIconButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    pagerState.animateScrollToPage(
+                                                        (pagerState.currentPage + 1).coerceAtMost(WEEK_PAGER_BASE * 2)
+                                                    )
+                                                }
+                                            },
+                                        ) {
+                                            MochiKmpIcon("chevron-right", tint = c.onSurface, size = 18.dp, contentDescription = "下一周")
+                                        }
+                                    }
+                                    MochiKmpButton(
+                                        text = "今天",
+                                        onClick = {
+                                            selectedDate = today
+                                            snapshot.currentSemesterByDate(today)?.id?.let { id ->
+                                                if (id != snapshot.prefs.selectedSemesterId) {
+                                                    ui.updatePreference("schedule_selected_semester" to id)
+                                                }
+                                            }
+                                            scope.launch { pagerState.animateScrollToPage(WEEK_PAGER_BASE) }
+                                        },
+                                    )
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = c.surfaceCard,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    HorizontalPager(
+                                        state = pagerState,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) { page ->
+                                        val monday = todayMonday.plusWeeks(page - WEEK_PAGER_BASE)
+                                        WeekTimetablePage(
+                                            monday = monday,
+                                            today = today,
+                                            snapshot = snapshot,
+                                            semester = semester,
+                                            courses = termCourses,
+                                            onBlockClick = { group ->
+                                                if (group.entries.size == 1) {
+                                                    showEntryDetail(group.entries.first())
+                                                } else {
+                                                    overlapEntries = group.entries
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        1 -> {
+                            val nowTime = remember(snapshot.exams) { currentLocalTime() }
+                            val sortedExams = remember(snapshot.exams) {
+                                CampusSharedFormatters.sortedExams(snapshot.exams)
+                            }
+                            val upcomingExams = remember(sortedExams, today, nowTime) {
+                                sortedExams.filterNot { CampusSharedFormatters.isExamFinished(it, today, nowTime) }
+                            }
+                            val finishedExams = remember(sortedExams, today, nowTime) {
+                                sortedExams.filter { CampusSharedFormatters.isExamFinished(it, today, nowTime) }.reversed()
+                            }
+                            val examAccent = remember { parseHexColorKmp(CampusSharedFormatters.EXAM_COLOR_HEX, Color(0xFFE53935)) }
+                            if (sortedExams.isEmpty()) {
+                                MochiKmpEmptyState(
+                                    title = "暂无考试安排",
+                                    message = "点击右上角刷新同步课表与考试安排",
+                                    iconName = "graduation-cap",
+                                )
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                                    if (upcomingExams.isNotEmpty()) {
+                                        MochiKmpSection(header = "待考（${upcomingExams.size}）") {
+                                            upcomingExams.forEachIndexed { idx, exam ->
+                                                val timeRange = listOf(exam.startTime, exam.endTime)
+                                                    .filter { it.isNotBlank() }
+                                                    .joinToString("–")
+                                                val dateDisplay = CampusSharedFormatters.formatExamDateLabel(exam.date)
+                                                val loc = CampusSharedFormatters.compactLocation(exam.location)
+                                                val seatText = exam.seat.takeIf { it.isNotBlank() }?.let { "座位 $it" }.orEmpty()
+                                                val subtitle = listOf(dateDisplay, timeRange, loc, seatText)
+                                                    .filter { it.isNotBlank() }
+                                                    .joinToString("  ")
+                                                val badge = CampusSharedFormatters.examCountdownLabel(exam.date, today)
+                                                    .ifBlank { exam.type.ifBlank { "待考" } }
+                                                MochiKmpRow(
+                                                    title = exam.name.ifBlank { "考试" },
+                                                    subtitle = subtitle.takeIf { it.isNotBlank() },
+                                                    value = badge,
+                                                    leading = {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .width(4.dp)
+                                                                .height(28.dp)
+                                                                .clip(RoundedCornerShape(50))
+                                                                .background(examAccent),
+                                                        )
+                                                    },
+                                                    chevron = true,
+                                                    showDivider = idx < upcomingExams.lastIndex,
+                                                    onClick = { showExamDetail(exam) },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (finishedExams.isNotEmpty()) {
+                                        MochiKmpSection(header = "已结束（${finishedExams.size}）") {
+                                            finishedExams.forEachIndexed { idx, exam ->
+                                                val timeRange = listOf(exam.startTime, exam.endTime)
+                                                    .filter { it.isNotBlank() }
+                                                    .joinToString("–")
+                                                val dateDisplay = CampusSharedFormatters.formatExamDateLabel(exam.date)
+                                                val loc = CampusSharedFormatters.compactLocation(exam.location)
+                                                val subtitle = listOf(dateDisplay, timeRange, loc)
+                                                    .filter { it.isNotBlank() }
+                                                    .joinToString("  ")
+                                                MochiKmpRow(
+                                                    title = exam.name.ifBlank { "考试" },
+                                                    subtitle = subtitle.takeIf { it.isNotBlank() },
+                                                    value = "已结束",
+                                                    leading = {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .width(4.dp)
+                                                                .height(28.dp)
+                                                                .clip(RoundedCornerShape(50))
+                                                                .background(c.outlineVariant),
+                                                        )
+                                                    },
+                                                    chevron = true,
+                                                    showDivider = idx < finishedExams.lastIndex,
+                                                    onClick = { showExamDetail(exam) },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        else -> {
+                            if (termCourses.isEmpty()) {
+                                MochiKmpEmptyState(
+                                    title = "暂无课程",
+                                    message = "同步课表或导入备份后在此查看全部课程",
+                                    iconName = "book-open",
+                                )
+                            } else {
+                                MochiKmpSection(header = "本学期课程") {
+                                    termCourses.forEachIndexed { idx, course ->
+                                        val slotSummary = course.timeSlots.firstOrNull()?.formattedSlot?.takeIf { it.isNotBlank() }
+                                            ?: listOf(course.teacher, course.location).filter { it.isNotBlank() }.joinToString(" ")
+                                        MochiKmpRow(
+                                            title = course.name.ifEmpty { "课程" },
+                                            subtitle = slotSummary.takeIf { it.isNotBlank() },
+                                            value = course.credits?.let { "$it 学分" },
+                                            chevron = true,
+                                            showDivider = true,
+                                            onClick = { showCourseDetail(course) },
+                                        )
+                                    }
+                                    MochiKmpRow(
+                                        title = "管理学期与课表",
+                                        chevron = true,
+                                        onClick = onOpenManage,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        MochiKmpDialog(
+            visible = showDetail,
+            onDismissRequest = { showDetail = false },
+            title = detailTitle,
+            message = detailMessage,
+            buttons = listOf(MochiKmpDialogButton("知道了", primary = true) { showDetail = false }),
+            dismissOnOutsideTap = true,
+        )
+
+        val retainedOverlaps = rememberRetainedValue(overlapEntries.takeIf { it.isNotEmpty() }).orEmpty()
+        MochiKmpDialog(
+            visible = overlapEntries.isNotEmpty(),
+            onDismissRequest = { overlapEntries = emptyList() },
+            title = "该时段有多项安排",
+            buttons = listOf(MochiKmpDialogButton("取消") { overlapEntries = emptyList() }),
+            dismissOnOutsideTap = true,
+        ) {
+            retainedOverlaps.forEachIndexed { idx, entry ->
+                MochiKmpRow(
+                    title = entry.name,
+                    value = entry.startTime,
+                    chevron = true,
+                    showDivider = idx < retainedOverlaps.lastIndex,
+                    onClick = {
+                        overlapEntries = emptyList()
+                        showEntryDetail(entry)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekTimetablePage(
+    monday: CampusDate,
+    today: CampusDate,
+    snapshot: CampusSnapshotModel,
+    semester: SemesterModel?,
+    courses: List<CourseModel>,
+    onBlockClick: (ScheduleBlockGroup) -> Unit,
+) {
+    val sectionCount = (semester?.sectionCount ?: 13).coerceIn(1, 24)
+    val rowHeight = 48.dp
+    val headerHeight = 46.dp
+    val weekdays = remember { listOf("一", "二", "三", "四", "五", "六", "日") }
+    val dates = remember(monday) { (0..6).map { monday.plusDays(it) } }
+    val dayEntriesList = remember(snapshot, monday, semester) {
+        dates.map { d -> CampusSharedFormatters.entriesForDate(snapshot, d, semester) }
+    }
+    val sectionTimes = remember(semester) {
+        CampusSharedFormatters.sectionTimesForWeek(semester)
+    }
+    val dayGroups = remember(dayEntriesList, sectionTimes, sectionCount) {
+        dayEntriesList.map { entries ->
+            val mapped = entries.map { item ->
+                val first = if (item.firstSection > 0) item.firstSection else {
+                    val idx = sectionTimes.indexOfFirst { it.end > item.startTime }
+                    if (idx >= 0) idx + 1 else sectionCount
+                }
+                val last = if (item.lastSection >= first) item.lastSection else {
+                    val after = sectionTimes.indexOfFirst { it.start >= item.endTime }
+                    if (item.endTime.isNotBlank()) maxOf(first, if (after == -1) sectionCount else after) else first
+                }
+                Triple(first.coerceIn(1, sectionCount), last.coerceIn(1, sectionCount), item)
+            }.sortedBy { it.first }
+
+            val groups = mutableListOf<ScheduleBlockGroup>()
+            for ((f, l, entry) in mapped) {
+                val prev = groups.lastOrNull()
+                if (prev != null && prev.last >= f) {
+                    groups[groups.lastIndex] = prev.copy(
+                        last = maxOf(prev.last, l),
+                        entries = prev.entries + entry,
+                    )
+                } else {
+                    groups.add(ScheduleBlockGroup(f, l, listOf(entry)))
+                }
+            }
+            groups
+        }
+    }
+
+    val c = MochiKmpTheme.colors
+    val dividerColor = c.outlineVariant.copy(alpha = 0.45f)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(headerHeight)
+                .background(c.surfaceContainerLow),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.width(38.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = "${monday.month}月",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.primary,
+                )
+            }
+            dates.forEachIndexed { idx, d ->
+                val isToday = d == today
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = weekdays[idx],
+                        fontSize = 11.sp,
+                        color = if (isToday) c.primary else c.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(if (isToday) c.primary else Color.Transparent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = d.day.toString(),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isToday) c.onPrimary else c.onSurface,
+                        )
+                    }
+                }
+            }
+        }
+
+        val gridHeight = rowHeight * sectionCount
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(gridHeight)
+                .drawBehind {
+                    val strokePx = 0.5.dp.toPx()
+                    val rowPx = rowHeight.toPx()
+                    val railPx = 38.dp.toPx()
+                    for (i in 0 until sectionCount) {
+                        val y = i * rowPx
+                        drawLine(dividerColor, Offset(0f, y), Offset(size.width, y), strokeWidth = strokePx)
+                    }
+                    val colW = (size.width - railPx) / 7f
+                    for (col in 0..6) {
+                        val x = railPx + col * colW
+                        drawLine(dividerColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = strokePx)
+                    }
+                },
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(38.dp)
+                    .fillMaxHeight()
+                    .background(c.surfaceContainerLow),
+            ) {
+                for (n in 1..sectionCount) {
+                    val t = sectionTimes.getOrNull(n - 1)
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(rowHeight),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = n.toString(),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = c.onSurface,
+                            )
+                            val startClock = t?.start.orEmpty()
+                            if (startClock.isNotEmpty()) {
+                                Text(
+                                    text = startClock,
+                                    fontSize = 9.sp,
+                                    color = c.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            dates.forEachIndexed { dayIdx, _ ->
+                val blocks = dayGroups[dayIdx]
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    blocks.forEach { group ->
+                        val head = group.entries.first()
+                        val courseIdx = courses.indexOfFirst { it.id == head.courseRef?.id }.coerceAtLeast(0)
+                        val baseColor = parseHexColorKmp(
+                            head.colorHex,
+                            COURSE_FALLBACK_COLORS[courseIdx % COURSE_FALLBACK_COLORS.size],
+                        )
+                        val bgAlpha = if (c.isDark) 0.30f else 0.16f
+                        val topOffset = rowHeight * (group.first - 1) + 2.dp
+                        val blockHeight = (rowHeight * (group.last - group.first + 1) - 4.dp).coerceAtLeast(32.dp)
+                        val blockInteraction = remember { MutableInteractionSource() }
+                        val blockPressed by blockInteraction.collectIsPressedAsState()
+                        Box(
+                            modifier = Modifier
+                                .offset(y = topOffset)
+                                .fillMaxWidth()
+                                .height(blockHeight)
+                                .padding(horizontal = 1.5.dp)
+                                .mochiPressScale(blockPressed, 0.93f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(baseColor.copy(alpha = if (blockPressed) bgAlpha + 0.12f else bgAlpha))
+                                .clickable(interactionSource = blockInteraction, indication = null) { onBlockClick(group) }
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = head.name,
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (c.isDark) Color.White else c.onSurface,
+                                    maxLines = if (group.last > group.first) 3 else 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (group.entries.size > 1) {
+                                    Text(
+                                        text = "+${group.entries.size - 1}",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = c.primary,
+                                        maxLines = 1,
+                                    )
+                                } else if (head.location.isNotBlank()) {
+                                    Text(
+                                        text = head.location,
+                                        fontSize = 9.sp,
+                                        lineHeight = 11.sp,
+                                        color = if (c.isDark) Color.White.copy(alpha = 0.82f) else c.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

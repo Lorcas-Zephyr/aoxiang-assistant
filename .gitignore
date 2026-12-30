@@ -2,6 +2,9 @@
 /.idea/
 /.toolchains/
 /app/build/
+/shared/build/
+/harmonyApp/build/
+/harmonyApp/.hvigor/
 /build/
 /dist/
 /local.properties

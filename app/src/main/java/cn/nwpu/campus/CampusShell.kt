@@ -7,10 +7,15 @@ import android.os.Looper
 import android.view.View
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import cn.nwpu.campus.shared.CampusAppController
+import cn.nwpu.campus.shared.NativeCredentialsModalModel
+import cn.nwpu.campus.shared.NativeDecisionModalModel
+import cn.nwpu.campus.shared.NativeSmsModalModel
+import cn.nwpu.campus.shared.screens.CampusRootApp
 
 /**
- * Native Jetpack Compose shell backed by mochi-compose.
- * Preserves the exact lifecycle and action interface previously exposed by the WebView shell.
+ * Android Compose host shell mounting the shared Compose Multiplatform + ovCompose root UI (`:shared`).
+ * Preserves the exact public API expected by MainActivity, NetworkFeeActivity, and QrScanActivity.
  */
 internal class CampusShell(
     private val activity: Activity,
@@ -38,7 +43,7 @@ internal class CampusShell(
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var closed = false
-    private val uiController = CampusUiController(
+    private val bridge = AndroidCampusBridge(
         activity = activity,
         store = store,
         actionSink = { action, value ->
@@ -49,6 +54,7 @@ internal class CampusShell(
             }
         },
     )
+    private val uiController = CampusAppController(bridge)
 
     private val refreshTask = Runnable {
         if (!closed && !activity.isFinishing) {
@@ -57,7 +63,7 @@ internal class CampusShell(
     }
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == null || CampusSnapshot.visible(key) || key == "mochi_liquid_glass") {
+        if (key == null || CampusSnapshot.visible(key)) {
             scheduleRefresh()
         }
     }
@@ -65,7 +71,7 @@ internal class CampusShell(
     private val composeView = ComposeView(activity).apply {
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         setContent {
-            MochiCampusApp(ui = uiController)
+            CampusRootApp(ui = uiController)
         }
     }
 
@@ -150,13 +156,13 @@ internal class CampusShell(
         mainHandler.post {
             if (closed || activity.isFinishing) return@post
             uiController.showDecisionModal(
-                NativeDecisionModal(
+                NativeDecisionModalModel(
                     title = title,
                     subtitle = subtitle,
                     body = body,
                     secondaryLabel = secondaryText,
                     primaryLabel = primaryText,
-                    imageResId = imageResId,
+                    showSupportImage = imageResId != 0,
                     onSecondary = { secondaryAction?.run() },
                     onPrimary = { primaryAction?.run() },
                 )
@@ -183,7 +189,7 @@ internal class CampusShell(
         mainHandler.post {
             if (closed || activity.isFinishing) return@post
             uiController.showCredentialsModal(
-                NativeCredentialsModal(
+                NativeCredentialsModalModel(
                     title = title,
                     subtitle = subtitle,
                     usernameHint = usernameHint,
@@ -206,7 +212,7 @@ internal class CampusShell(
         mainHandler.post {
             if (closed || activity.isFinishing) return@post
             uiController.showSmsModal(
-                NativeSmsModal(
+                NativeSmsModalModel(
                     title = title,
                     subtitle = subtitle,
                     onSubmit = { code -> onSubmit.accept(code) },

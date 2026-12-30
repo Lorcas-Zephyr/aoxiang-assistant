@@ -286,7 +286,10 @@ public class MainActivity extends ComponentActivity {
         super.onCreate(state);
         store = getSharedPreferences("campus_private", MODE_PRIVATE);
         themeColor = ScheduleStorage.loadThemeColor(store);
-        darkMode = ScheduleStorage.loadDarkMode(store);
+        darkMode = ScheduleStorage.resolveDarkMode(this, store);
+        if (store.getBoolean(ScheduleStorage.KEY_DARK_MODE, false) != darkMode) {
+            store.edit().putBoolean(ScheduleStorage.KEY_DARK_MODE, darkMode).apply();
+        }
         autoCollectScript = loadAsset("auto_collect.js");
         apiCollectScript = loadAsset("api_collect.js");
         grades = loadGrades();
@@ -717,9 +720,12 @@ public class MainActivity extends ComponentActivity {
     private void saveCampusChanges(JSONObject delta) throws Exception {
         CampusSnapshot.apply(store, delta);
         readSyncSettings();
-        if (delta.has("schedule_theme_color") || delta.has("schedule_dark_mode")) {
+        if (delta.has("schedule_theme_color") || delta.has("schedule_dark_mode") || delta.has("dark_mode_pref")) {
             themeColor = ScheduleStorage.loadThemeColor(store);
-            darkMode = ScheduleStorage.loadDarkMode(store);
+            darkMode = ScheduleStorage.resolveDarkMode(this, store);
+            if (store.getBoolean(ScheduleStorage.KEY_DARK_MODE, false) != darkMode) {
+                store.edit().putBoolean(ScheduleStorage.KEY_DARK_MODE, darkMode).apply();
+            }
             applyWindowTheme();
         }
         if (delta.has("grades") || delta.has("portrait_gpa")) reloadPersistedData("grades");

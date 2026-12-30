@@ -1,6 +1,8 @@
 package cn.nwpu.campus;
 
+import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -16,6 +18,7 @@ public final class ScheduleStorage {
     public static final String KEY_SELECTED_SEMESTER = "schedule_selected_semester";
     public static final String KEY_THEME_COLOR = "schedule_theme_color";
     public static final String KEY_DARK_MODE = "schedule_dark_mode";
+    public static final String KEY_DARK_MODE_PREF = "dark_mode_pref";
 
     public static List<ScheduleModels.Semester> loadSemesters(SharedPreferences store) {
         List<ScheduleModels.Semester> semesters = new ArrayList<>();
@@ -81,6 +84,27 @@ public final class ScheduleStorage {
 
     public static boolean loadDarkMode(SharedPreferences store) {
         return store.getBoolean(KEY_DARK_MODE, false);
+    }
+
+    public static String loadDarkModePref(SharedPreferences store) {
+        String pref = store.getString(KEY_DARK_MODE_PREF, null);
+        if ("on".equals(pref) || "off".equals(pref) || "system".equals(pref)) {
+            return pref;
+        }
+        return store.getBoolean(KEY_DARK_MODE, false) ? "on" : "off";
+    }
+
+    public static boolean isSystemDark(Context context) {
+        if (context == null) return false;
+        int mask = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return mask == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    public static boolean resolveDarkMode(Context context, SharedPreferences store) {
+        String pref = loadDarkModePref(store);
+        if ("on".equals(pref)) return true;
+        if ("off".equals(pref)) return false;
+        return isSystemDark(context);
     }
 
     public static void saveTheme(SharedPreferences store, String color, boolean darkMode) {
