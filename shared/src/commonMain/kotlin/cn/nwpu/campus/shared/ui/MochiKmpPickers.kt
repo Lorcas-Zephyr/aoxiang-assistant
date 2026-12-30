@@ -285,6 +285,16 @@ fun MochiDropdownOverlayHost(
         var rubberPull by remember(req.id) { mutableStateOf(Offset.Zero) }
         val scrollState = rememberScrollState()
 
+        // If the dropdown is scrollable, ensure the currently selected item starts scrolled into view
+        LaunchedEffect(req.id) {
+            if (contentHeightPx > panelHeightPx) {
+                val targetScroll = (safeSelected * rowHeightPx - panelHeightPx * 0.35f)
+                    .roundToInt()
+                    .coerceAtLeast(0)
+                scrollState.scrollTo(targetScroll)
+            }
+        }
+
         LaunchedEffect(req.id) {
             val spring = MochiFollowSpring(response = 0.24f, dampingRatio = 0.66f)
             spring.snapTo(Offset.Zero)
@@ -430,8 +440,9 @@ fun MochiDropdownOverlayHost(
                     }
                 }
                 .clip(RoundedCornerShape(with(density) { cardRadiusPx.toDp() }))
-                .pointerInput(req.id, req.options.size, rowHeightPx, panelPadPx) {
+                .pointerInput(req.id, req.options.size, rowHeightPx, panelPadPx, contentHeightPx, panelHeightPx) {
                     val slop = viewConfiguration.touchSlop
+                    val scrollable = contentHeightPx > panelHeightPx + 1f
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         if (committed || controller.isClosing) return@awaitEachGesture
@@ -444,6 +455,8 @@ fun MochiDropdownOverlayHost(
                         var moved = false
                         var released = false
                         var lastPos = startPos
+                        var prevY = startPos.y
+                        var edgeAccumY = 0f
                         try {
                             while (true) {
                                 val e = awaitPointerEvent()
@@ -457,41 +470,68 @@ fun MochiDropdownOverlayHost(
                                 if (!moved && (lastPos - startPos).getDistance() > slop) {
                                     moved = true
                                     dragging = true
-                                    if (downIdx != activeIndex) {
+                                    if (!scrollable && downIdx != activeIndex) {
                                         activeIndex = downIdx
                                         haptic(MochiHapticKind.Tick)
                                     }
                                 }
                                 if (moved) {
                                     ch.consume()
-                                    val idx = indexForPanelY(lastPos.y)
-                                    if (idx != activeIndex) {
-                                        activeIndex = idx
-                                        haptic(MochiHapticKind.Tick)
+                                    if (scrollable) {
+                                        val dy = lastPos.y - prevY
+                                        val before = scrollState.value
+                                        val want = (before - dy).roundToInt()
+                                        val maxScroll = scrollState.maxValue
+                                        val clamped = want.coerceIn(0, maxScroll)
+                                        if (clamped != before) {
+                                            edgeAccumY = 0f
+                                            scope.launch { scrollState.scrollTo(clamped) }
+                                        } else {
+                                            edgeAccumY += dy
+                                        }
+                                        val overX = when {
+                                            lastPos.x < 0f -> lastPos.x
+                                            lastPos.x > panelWidthPx -> lastPos.x - panelWidthPx
+                                            else -> 0f
+                                        }
+                                        rubberTarget = Offset(
+                                            mochiRubberBand(overX, panelWidthPx, rubberMaxPx * 0.65f),
+                                            mochiRubberBand(edgeAccumY, panelHeightPx, rubberMaxPx),
+                                        )
+                                    } else {
+                                        val idx = indexForPanelY(lastPos.y)
+                                        if (idx != activeIndex) {
+                                            activeIndex = idx
+                                            haptic(MochiHapticKind.Tick)
+                                        }
+                                        val overX = when {
+                                            lastPos.x < 0f -> lastPos.x
+                                            lastPos.x > panelWidthPx -> lastPos.x - panelWidthPx
+                                            else -> 0f
+                                        }
+                                        val listY = lastPos.y - panelPadPx + scrollState.value
+                                        val overY = when {
+                                            listY < 0f -> listY
+                                            listY > listHeightPx -> listY - listHeightPx
+                                            else -> 0f
+                                        }
+                                        rubberTarget = Offset(
+                                            mochiRubberBand(overX, panelWidthPx, rubberMaxPx * 0.65f),
+                                            mochiRubberBand(overY, panelHeightPx, rubberMaxPx),
+                                        )
                                     }
-                                    val overX = when {
-                                        lastPos.x < 0f -> lastPos.x
-                                        lastPos.x > panelWidthPx -> lastPos.x - panelWidthPx
-                                        else -> 0f
-                                    }
-                                    val listY = lastPos.y - panelPadPx + scrollState.value
-                                    val overY = when {
-                                        listY < 0f -> listY
-                                        listY > listHeightPx -> listY - listHeightPx
-                                        else -> 0f
-                                    }
-                                    rubberTarget = Offset(
-                                        mochiRubberBand(overX, panelWidthPx, rubberMaxPx * 0.65f),
-                                        mochiRubberBand(overY, panelHeightPx, rubberMaxPx),
-                                    )
                                 }
+                                prevY = lastPos.y
                             }
                         } finally {
                             dragging = false
                             rubberTarget = Offset.Zero
                             if (released && !committed && !controller.isClosing) {
-                                val chosen = if (moved) activeIndex else indexForPanelY(lastPos.y)
-                                commitSelection(chosen, fromDrag = moved)
+                                if (!moved) {
+                                    commitSelection(indexForPanelY(lastPos.y), fromDrag = false)
+                                } else if (!scrollable) {
+                                    commitSelection(activeIndex, fromDrag = true)
+                                }
                             }
                         }
                     }

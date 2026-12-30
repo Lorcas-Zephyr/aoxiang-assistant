@@ -646,7 +646,23 @@ fun SettingsAutoSyncPage(
 ) {
     val prefs = ui.snapshot.prefs
     val c = MochiKmpTheme.colors
-    var intervalTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val autoSyncOptions = remember { listOf("关闭") + INTERVAL_OPTIONS.map { it.label } }
+
+    fun selectedAutoSyncIndex(enabled: Boolean, value: Int, unit: String): Int =
+        if (!enabled) 0 else 1 + closestIntervalOptionIndex(value, unit)
+
+    fun applyAutoSyncSelection(prefix: String, idx: Int) {
+        if (idx <= 0) {
+            ui.updatePreference("auto_${prefix}_enabled" to false)
+        } else {
+            val opt = INTERVAL_OPTIONS.getOrNull(idx - 1) ?: return
+            ui.updatePreference(
+                "auto_${prefix}_enabled" to true,
+                "${prefix}_interval_value" to opt.value,
+                "${prefix}_interval_unit" to opt.unit,
+            )
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -662,45 +678,45 @@ fun SettingsAutoSyncPage(
             ) {
                 item(key = "autosync-targets") {
                     MochiKmpSection(header = "定时任务") {
-                        AutoSyncRow(
+                        MochiKmpListPickerRow(
                             title = "成绩",
-                            intervalText = "${prefs.gradeIntervalValue}${prefs.gradeIntervalUnit}",
-                            enabled = prefs.autoGrade,
+                            options = autoSyncOptions,
+                            selectedIndex = selectedAutoSyncIndex(prefs.autoGrade, prefs.gradeIntervalValue, prefs.gradeIntervalUnit),
+                            leading = { MochiKmpIcon("chart-bar") },
                             showDivider = true,
-                            onPickInterval = { intervalTarget = "grade" to "成绩" },
-                            onToggle = { ui.updatePreference("auto_grade_enabled" to it) },
+                            onSelect = { applyAutoSyncSelection("grade", it) },
                         )
-                        AutoSyncRow(
+                        MochiKmpListPickerRow(
                             title = "课表",
-                            intervalText = "${prefs.scheduleIntervalValue}${prefs.scheduleIntervalUnit}",
-                            enabled = prefs.autoSchedule,
+                            options = autoSyncOptions,
+                            selectedIndex = selectedAutoSyncIndex(prefs.autoSchedule, prefs.scheduleIntervalValue, prefs.scheduleIntervalUnit),
+                            leading = { MochiKmpIcon("calendar-days") },
                             showDivider = true,
-                            onPickInterval = { intervalTarget = "schedule" to "课表" },
-                            onToggle = { ui.updatePreference("auto_schedule_enabled" to it) },
+                            onSelect = { applyAutoSyncSelection("schedule", it) },
                         )
-                        AutoSyncRow(
+                        MochiKmpListPickerRow(
                             title = "电费",
-                            intervalText = "${prefs.electricityIntervalValue}${prefs.electricityIntervalUnit}",
-                            enabled = prefs.autoElectricity,
+                            options = autoSyncOptions,
+                            selectedIndex = selectedAutoSyncIndex(prefs.autoElectricity, prefs.electricityIntervalValue, prefs.electricityIntervalUnit),
+                            leading = { MochiKmpIcon("zap") },
                             showDivider = true,
-                            onPickInterval = { intervalTarget = "electricity" to "电费" },
-                            onToggle = { ui.updatePreference("auto_electricity_enabled" to it) },
+                            onSelect = { applyAutoSyncSelection("electricity", it) },
                         )
-                        AutoSyncRow(
+                        MochiKmpListPickerRow(
                             title = "网费",
-                            intervalText = "${prefs.networkFeeIntervalValue}${prefs.networkFeeIntervalUnit}",
-                            enabled = prefs.autoNetworkFee,
+                            options = autoSyncOptions,
+                            selectedIndex = selectedAutoSyncIndex(prefs.autoNetworkFee, prefs.networkFeeIntervalValue, prefs.networkFeeIntervalUnit),
+                            leading = { MochiKmpIcon("wifi") },
                             showDivider = true,
-                            onPickInterval = { intervalTarget = "network_fee" to "网费" },
-                            onToggle = { ui.updatePreference("auto_network_fee_enabled" to it) },
+                            onSelect = { applyAutoSyncSelection("network_fee", it) },
                         )
-                        AutoSyncRow(
+                        MochiKmpListPickerRow(
                             title = "校车",
-                            intervalText = "${prefs.busIntervalValue}${prefs.busIntervalUnit}",
-                            enabled = prefs.autoBus,
+                            options = autoSyncOptions,
+                            selectedIndex = selectedAutoSyncIndex(prefs.autoBus, prefs.busIntervalValue, prefs.busIntervalUnit),
+                            leading = { MochiKmpIcon("bus") },
                             showDivider = true,
-                            onPickInterval = { intervalTarget = "bus" to "校车" },
-                            onToggle = { ui.updatePreference("auto_bus_enabled" to it) },
+                            onSelect = { applyAutoSyncSelection("bus", it) },
                         )
                         MochiKmpRow(
                             title = "开机自动同步",
@@ -760,23 +776,6 @@ fun SettingsAutoSyncPage(
                 }
             }
         }
-
-        val retainedTarget = rememberRetainedValue(intervalTarget)
-        MochiKmpPickerSheet(
-            visible = intervalTarget != null,
-            title = "${retainedTarget?.second.orEmpty()}自动同步间隔",
-            options = INTERVAL_OPTIONS.map { it.label },
-            selectedIndex = -1,
-            onSelect = { idx ->
-                val opt = INTERVAL_OPTIONS.getOrNull(idx) ?: return@MochiKmpPickerSheet
-                val prefix = retainedTarget?.first ?: return@MochiKmpPickerSheet
-                ui.updatePreference(
-                    "${prefix}_interval_value" to opt.value,
-                    "${prefix}_interval_unit" to opt.unit,
-                )
-            },
-            onDismiss = { intervalTarget = null },
-        )
     }
 }
 
@@ -1071,25 +1070,16 @@ private fun SettingsAccountCard(
     }
 }
 
-@Composable
-private fun AutoSyncRow(
-    title: String,
-    intervalText: String,
-    enabled: Boolean,
-    showDivider: Boolean,
-    onPickInterval: () -> Unit,
-    onToggle: (Boolean) -> Unit,
-) {
-    MochiKmpRow(
-        title = title,
-        subtitle = "同步间隔 $intervalText",
-        leading = { MochiKmpIcon("refresh-cw") },
-        onClick = onPickInterval,
-        showDivider = showDivider,
-        trailing = {
-            MochiKmpSwitch(checked = enabled, onCheckedChange = onToggle)
-        },
-    )
+private fun intervalToMinutes(value: Int, unit: String): Int = when (unit) {
+    "天" -> value * 1440
+    "小时" -> value * 60
+    else -> value
+}
+
+private fun closestIntervalOptionIndex(value: Int, unit: String): Int {
+    val targetMinutes = intervalToMinutes(value, unit)
+    val optionMinutes = INTERVAL_OPTIONS.map { intervalToMinutes(it.value, it.unit) }
+    return closestOptionIndex(optionMinutes, targetMinutes)
 }
 
 private fun closestOptionIndex(options: List<Int>, current: Int): Int {
