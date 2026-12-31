@@ -420,6 +420,7 @@ internal class AndroidCampusBridge(
             courseReminderMinutes = store.getInt("course_reminder_minutes", 15).coerceIn(5, 180),
             examReminderEnabled = store.getBoolean("exam_reminder_enabled", true),
             examReminderMinutes = store.getInt("exam_reminder_minutes", 30).coerceIn(5, 240),
+            liveUpdateMode = LiveUpdateNotifier.loadMode(store),
             autoGrade = store.getBoolean("auto_grade_enabled", false),
             autoSchedule = store.getBoolean("auto_schedule_enabled", false),
             autoElectricity = store.getBoolean("auto_electricity_enabled", false),

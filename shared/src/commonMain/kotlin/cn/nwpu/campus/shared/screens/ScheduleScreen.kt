@@ -1,8 +1,12 @@
 package cn.nwpu.campus.shared.screens
 
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +46,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,7 +84,10 @@ import cn.nwpu.campus.shared.ui.MochiKmpTopBar
 import cn.nwpu.campus.shared.ui.mochiOverscroll
 import cn.nwpu.campus.shared.ui.mochiPressScale
 import cn.nwpu.campus.shared.ui.parseHexColorKmp
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private const val WEEK_PAGER_BASE = 500
 private val COURSE_FALLBACK_COLORS = listOf(
@@ -129,7 +142,9 @@ fun ScheduleScreen(
         WEEK_PAGER_BASE + (todayMonday.daysUntil(selMonday) / 7L).toInt()
     }
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { WEEK_PAGER_BASE * 2 + 1 })
+    val verticalScrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
     var lastWeekPage by remember { mutableIntStateOf(initialPage) }
     var weekDirection by remember { mutableIntStateOf(1) }
 
@@ -244,8 +259,20 @@ fun ScheduleScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .pointerInput(verticalScrollState) {
+                        // Immediately stop lingering vertical fling on touch-down so verticalScroll's
+                        // `startDragImmediately` never hijacks a subsequent horizontal week swipe.
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            if (verticalScrollState.isScrollInProgress) {
+                                scope.launch {
+                                    verticalScrollState.scroll(MutatePriority.UserInput) {}
+                                }
+                            }
+                        }
+                    }
                     .mochiOverscroll()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(verticalScrollState)
                     .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 122.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -323,10 +350,125 @@ fun ScheduleScreen(
                                 Surface(
                                     shape = RoundedCornerShape(20.dp),
                                     color = c.surfaceCard,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .pointerInput(pagerState, verticalScrollState) {
+                                            // Deterministic directional gesture controller for the week pager:
+                                            // HorizontalPager has `userScrollEnabled = false`, so its settle animation
+                                            // NEVER hijacks `ACTION_DOWN` or blocks an immediate vertical scroll.
+                                            val slop = viewConfiguration.touchSlop * 0.65f
+                                            val flingThresholdPxPerSec = with(density) { 360.dp.toPx() }
+                                            awaitEachGesture {
+                                                val down = awaitFirstDown(
+                                                    requireUnconsumed = false,
+                                                    pass = PointerEventPass.Initial,
+                                                )
+                                                val velocityTracker = VelocityTracker()
+                                                velocityTracker.addPointerInputChange(down)
+
+                                                var lockedAxis = 0 // 0 = undecided, 1 = horizontal, 2 = vertical
+                                                var startPage = if (pagerState.isScrollInProgress) pagerState.targetPage else pagerState.currentPage
+                                                var totalDragX = 0f
+                                                var dragChannel: Channel<Float>? = null
+                                                var dragJob: kotlinx.coroutines.Job? = null
+
+                                                try {
+                                                    while (true) {
+                                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                                        if (!change.pressed) {
+                                                            if (lockedAxis == 1) change.consume()
+                                                            break
+                                                        }
+
+                                                        val stepX = change.position.x - change.previousPosition.x
+                                                        val stepY = change.position.y - change.previousPosition.y
+
+                                                        if (lockedAxis == 0) {
+                                                            val totalDx = abs(change.position.x - down.position.x)
+                                                            val totalDy = abs(change.position.y - down.position.y)
+                                                            if (totalDx > slop || totalDy > slop) {
+                                                                if (totalDx > totalDy * 1.15f) {
+                                                                    lockedAxis = 1
+                                                                    change.consume()
+                                                                    // Ensure parent verticalScroll never competes once horizontal is locked.
+                                                                    if (verticalScrollState.isScrollInProgress) {
+                                                                        scope.launch {
+                                                                            verticalScrollState.scroll(MutatePriority.UserInput) {}
+                                                                        }
+                                                                    }
+                                                                    startPage = if (pagerState.isScrollInProgress) pagerState.targetPage else pagerState.currentPage
+                                                                    val ch = Channel<Float>(Channel.UNLIMITED)
+                                                                    dragChannel = ch
+                                                                    dragJob = scope.launch {
+                                                                        pagerState.scroll(MutatePriority.UserInput) {
+                                                                            for (delta in ch) {
+                                                                                scrollBy(delta)
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                    val initialDx = change.position.x - down.position.x
+                                                                    totalDragX = initialDx
+                                                                    velocityTracker.addPointerInputChange(change)
+                                                                    ch.trySend(-initialDx)
+                                                                } else {
+                                                                    // Vertical intent: yield immediately without consuming anything so
+                                                                    // parent verticalScroll handles every frame with zero delay.
+                                                                    lockedAxis = 2
+                                                                    break
+                                                                }
+                                                            } else {
+                                                                velocityTracker.addPointerInputChange(change)
+                                                            }
+                                                        } else if (lockedAxis == 1) {
+                                                            change.consume()
+                                                            velocityTracker.addPointerInputChange(change)
+                                                            if (stepX != 0f || stepY != 0f) {
+                                                                totalDragX += stepX
+                                                                dragChannel?.trySend(-stepX)
+                                                            }
+                                                        }
+                                                    }
+                                                } finally {
+                                                    dragChannel?.close()
+                                                    if (lockedAxis == 1) {
+                                                        val velocityX = velocityTracker.calculateVelocity().x
+                                                        val currentExact = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                                                        val deltaFromStart = currentExact - startPage
+                                                        val targetPage = when {
+                                                            velocityX < -flingThresholdPxPerSec -> {
+                                                                if (totalDragX > 24f) startPage else startPage + 1
+                                                            }
+                                                            velocityX > flingThresholdPxPerSec -> {
+                                                                if (totalDragX < -24f) startPage else startPage - 1
+                                                            }
+                                                            deltaFromStart > 0.25f -> startPage + 1
+                                                            deltaFromStart < -0.25f -> startPage - 1
+                                                            else -> currentExact.roundToInt()
+                                                        }.coerceIn(0, WEEK_PAGER_BASE * 2)
+                                                        val jobToJoin = dragJob
+                                                        scope.launch {
+                                                            jobToJoin?.join()
+                                                            pagerState.animateScrollToPage(
+                                                                page = targetPage,
+                                                                animationSpec = spring(
+                                                                    dampingRatio = 1f,
+                                                                    stiffness = 620f,
+                                                                ),
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
                                 ) {
                                     HorizontalPager(
                                         state = pagerState,
+                                        userScrollEnabled = false,
+                                        flingBehavior = PagerDefaults.flingBehavior(
+                                            state = pagerState,
+                                            snapAnimationSpec = spring(dampingRatio = 1f, stiffness = 620f),
+                                        ),
                                         modifier = Modifier.fillMaxWidth(),
                                     ) { page ->
                                         val monday = todayMonday.plusWeeks(page - WEEK_PAGER_BASE)

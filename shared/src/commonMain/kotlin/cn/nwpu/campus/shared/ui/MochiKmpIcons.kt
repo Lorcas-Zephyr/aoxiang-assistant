@@ -342,6 +342,19 @@ fun MochiKmpIcon(
                 drawCircle(tint, w * 1.2f / 24f, p(18.5f, 6f))
             }
 
+            "send" -> {
+                val plane = Path().apply {
+                    moveTo(w * 21f / 24f, h * 3f / 24f)
+                    lineTo(w * 10.5f / 24f, h * 13.5f / 24f)
+                    moveTo(w * 21f / 24f, h * 3f / 24f)
+                    lineTo(w * 14.5f / 24f, h * 21f / 24f)
+                    lineTo(w * 10.5f / 24f, h * 13.5f / 24f)
+                    lineTo(w * 3f / 24f, h * 9.5f / 24f)
+                    close()
+                }
+                drawPath(plane, tint, style = stroke)
+            }
+
             "pencil" -> {
                 drawLine(tint, p(5f, 19f), p(17.5f, 6.5f), sw, StrokeCap.Round)
                 drawLine(tint, p(14.5f, 4.5f), p(19.5f, 9.5f), sw, StrokeCap.Round)

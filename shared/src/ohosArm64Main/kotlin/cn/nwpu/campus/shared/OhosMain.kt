@@ -60,6 +60,7 @@ class OhosCampusBridge(
                 "course_reminder_minutes" -> if (v is Int) p = p.copy(courseReminderMinutes = v)
                 "exam_reminder_enabled" -> if (v is Boolean) p = p.copy(examReminderEnabled = v)
                 "exam_reminder_minutes" -> if (v is Int) p = p.copy(examReminderMinutes = v)
+                "live_update_mode" -> if (v is String) p = p.copy(liveUpdateMode = v)
                 "bus_notices" -> if (v is Boolean) p = p.copy(busNotices = v)
                 "bus_pref_departure" -> if (v is Boolean) p = p.copy(busDepartureReminder = v)
                 "bus_departure_reminder_minutes" -> if (v is Int) p = p.copy(busDepartureReminderMinutes = v)

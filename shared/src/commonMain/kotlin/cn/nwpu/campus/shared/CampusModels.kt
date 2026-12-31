@@ -356,6 +356,7 @@ data class CampusPrefsModel(
     val courseReminderMinutes: Int = 15,
     val examReminderEnabled: Boolean = true,
     val examReminderMinutes: Int = 30,
+    val liveUpdateMode: String = "default",
     val autoGrade: Boolean = false,
     val autoSchedule: Boolean = false,
     val autoElectricity: Boolean = false,

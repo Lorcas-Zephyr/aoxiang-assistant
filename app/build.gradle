@@ -21,6 +21,7 @@ android {
         targetSdk 35
         versionCode 304
         versionName "3.0.4"
+        manifestPlaceholders = [appLabel: "翱翔助手"]
     }
 
     compileOptions {
@@ -49,6 +50,10 @@ android {
             minifyEnabled true
             shrinkResources false
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            if (project.findProperty("coexistTest") == "true") {
+                applicationIdSuffix ".test"
+                manifestPlaceholders = [appLabel: "翱翔助手(测试)"]
+            }
         }
     }
 

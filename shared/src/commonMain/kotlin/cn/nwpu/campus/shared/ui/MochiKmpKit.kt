@@ -361,10 +361,12 @@ fun Modifier.mochiOverscroll(maxOffsetDp: Dp = 76.dp): Modifier = composed {
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (abs(offsetY.value) > 0.5f) {
-                    offsetY.animateTo(
-                        0f,
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
-                    )
+                    scope.launch {
+                        offsetY.animateTo(
+                            0f,
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
+                        )
+                    }
                     return available
                 }
                 return Velocity.Zero
@@ -372,19 +374,23 @@ fun Modifier.mochiOverscroll(maxOffsetDp: Dp = 76.dp): Modifier = composed {
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
                 if (abs(offsetY.value) > 0.5f) {
-                    offsetY.animateTo(
-                        0f,
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
-                    )
+                    scope.launch {
+                        offsetY.animateTo(
+                            0f,
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
+                        )
+                    }
                     return available
                 }
                 if (abs(available.y) > 350f) {
                     val impulse = (available.y * 0.14f).coerceIn(-maxPx * 6f, maxPx * 6f)
-                    offsetY.animateTo(
-                        0f,
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 320f),
-                        initialVelocity = impulse,
-                    )
+                    scope.launch {
+                        offsetY.animateTo(
+                            0f,
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 320f),
+                            initialVelocity = impulse,
+                        )
+                    }
                     return available
                 }
                 return Velocity.Zero
@@ -1773,7 +1779,7 @@ fun MochiKmpToastHost(
         ) {
             val shown = retained ?: return@AnimatedVisibility
             Surface(
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(24.dp),
                 color = c.inverseSurface,
                 shadowElevation = 12.dp,
                 modifier = Modifier
@@ -1813,7 +1819,8 @@ fun MochiKmpToastHost(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = c.inverseOnSurface,
-                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (!shown.subtitle.isNullOrBlank()) {
@@ -1821,7 +1828,8 @@ fun MochiKmpToastHost(
                             text = shown.subtitle,
                             fontSize = 12.sp,
                             color = c.inverseOnSurface.copy(alpha = 0.84f),
-                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

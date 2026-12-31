@@ -706,6 +706,27 @@ public class MainActivity extends ComponentActivity {
                                 .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
                     }
                     break;
+                case "test_live_notification": {
+                    if (Build.VERSION.SDK_INT >= 33
+                            && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                            != PackageManager.PERMISSION_GRANTED) {
+                        requestNotificationPermission();
+                        showToast("请先开启通知权限");
+                        break;
+                    }
+                    String mode = (value == null || value.isEmpty())
+                            ? LiveUpdateNotifier.loadMode(store)
+                            : LiveUpdateNotifier.normalizeMode(value);
+                    boolean sent = LiveUpdateNotifier.postTest(this, store, mode);
+                    if (!sent) {
+                        showToast("发送通知失败，请检查通知权限");
+                    } else if (LiveUpdateNotifier.isIslandEffective(this, mode)) {
+                        showToast("灵动岛通知可能需要退出APP才能显示", true);
+                    } else {
+                        showToast("已发送测试通知");
+                    }
+                    break;
+                }
                 case "alarm": requestExactAlarmPermission(); break;
                 case "battery": requestBatteryOptimizationPermission(); break;
                 case "startup": requestAutostartSettings(); break;
@@ -751,6 +772,9 @@ public class MainActivity extends ComponentActivity {
             else if (!Double.isNaN(electricityBalance)) updateElectricityAlert(electricityBalance);
         }
         ScheduleWidgetUpdater.updateAll(this);
+        if (delta.has(LiveUpdateNotifier.PREF_MODE)) {
+            LiveUpdateNotifier.cancelAllActive(this, store);
+        }
         CampusReminderScheduler.syncAndSchedule(this);
         if (automationWeb == null) scheduleAllAutomaticUpdates(1500L);
         syncBackgroundService();

@@ -410,6 +410,8 @@ fun SettingsNotificationsPage(
     val courseLeadLabels = remember { COURSE_LEAD_OPTIONS.map { "提前 $it 分钟" } }
     val examLeadLabels = remember { EXAM_LEAD_OPTIONS.map { "提前 $it 分钟" } }
     val busLeadLabels = remember { BUS_LEAD_OPTIONS.map { "提前 $it 分钟" } }
+    val liveModeOptions = remember { listOf("默认", "普通通知", "灵动岛通知") }
+    val liveModeValues = remember { listOf("default", "normal", "island") }
 
     val courseLeadIdx = remember(prefs.courseReminderMinutes) {
         closestOptionIndex(COURSE_LEAD_OPTIONS, prefs.courseReminderMinutes)
@@ -419,6 +421,9 @@ fun SettingsNotificationsPage(
     }
     val busLeadIdx = remember(prefs.busDepartureReminderMinutes) {
         closestOptionIndex(BUS_LEAD_OPTIONS, prefs.busDepartureReminderMinutes)
+    }
+    val liveModeIdx = remember(prefs.liveUpdateMode) {
+        liveModeValues.indexOf(prefs.liveUpdateMode).coerceAtLeast(0)
     }
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
@@ -436,22 +441,42 @@ fun SettingsNotificationsPage(
                 item(key = "notify-live-updates") {
                     MochiKmpSection(
                         header = "实时日程提醒（Live Updates）",
-                        footer = "上课、考试与校车发车前将以实时更新样式推送开始时间与地点，并在结束后 5 分钟自动收起。",
                     ) {
                         if (snapshot.supportsPromotedNotifications) {
                             MochiKmpRow(
                                 title = "实时更新（灵动岛）权限",
-                                subtitle = "允许状态栏胶囊与锁屏实时展示",
                                 value = if (snapshot.promotedNotificationsAllowed) "已允许" else "去开启",
-                                leading = { MochiKmpIcon("sparkles") },
+                                leading = { MochiKmpIcon("shield") },
                                 chevron = true,
                                 showDivider = true,
                                 onClick = { ui.sendAction("promoted_notifications") },
                             )
                         }
+                        MochiKmpListPickerRow(
+                            title = "通知样式",
+                            options = liveModeOptions,
+                            selectedIndex = liveModeIdx,
+                            leading = { MochiKmpIcon("sparkles") },
+                            showDivider = true,
+                            onSelect = { idx ->
+                                liveModeValues.getOrNull(idx)?.let { mode ->
+                                    ui.updatePreference("live_update_mode" to mode)
+                                }
+                            },
+                        )
+                        MochiKmpRow(
+                            title = "测试通知效果",
+                            leading = { MochiKmpIcon("send") },
+                            trailing = {
+                                MochiKmpButton(
+                                    text = "发送通知",
+                                    onClick = { ui.sendAction("test_live_notification", prefs.liveUpdateMode) },
+                                )
+                            },
+                            showDivider = true,
+                        )
                         MochiKmpRow(
                             title = "课程上课提醒",
-                            subtitle = "课前推送上课时间与地点",
                             leading = { MochiKmpIcon("book-open") },
                             trailing = {
                                 MochiKmpSwitch(
@@ -475,7 +500,6 @@ fun SettingsNotificationsPage(
                         }
                         MochiKmpRow(
                             title = "考试提醒",
-                            subtitle = "考前推送考试时间与地点",
                             leading = { MochiKmpIcon("graduation-cap") },
                             trailing = {
                                 MochiKmpSwitch(
@@ -517,6 +541,7 @@ fun SettingsNotificationsPage(
                         MochiKmpExpandable(visible = prefs.busNotices) {
                             MochiKmpRow(
                                 title = "发车前实时提醒",
+                                leading = { MochiKmpIcon("bell") },
                                 trailing = {
                                     MochiKmpSwitch(
                                         checked = prefs.busDepartureReminder,
@@ -544,6 +569,7 @@ fun SettingsNotificationsPage(
                             }
                             MochiKmpRow(
                                 title = "预约状态变化提醒",
+                                leading = { MochiKmpIcon("refresh-cw") },
                                 trailing = {
                                     MochiKmpSwitch(
                                         checked = prefs.busStatusReminder,
