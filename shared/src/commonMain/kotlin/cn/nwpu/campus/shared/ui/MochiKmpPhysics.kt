@@ -2,7 +2,9 @@ package cn.nwpu.campus.shared.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -428,7 +430,13 @@ fun <T> MochiKmpBlurCrossfade(
     val maxBlurPx = with(density) { blurRadius.toPx() }
     val animScope = rememberCoroutineScope()
 
-    class BlurSlot(val state: T, val progress: Animatable<Float, *>, val slideSign: Float)
+    class BlurSlot(
+        val state: T,
+        val progress: Animatable<Float, *>,
+        var slideSign: Float,
+        var isExiting: Boolean = false,
+        var job: kotlinx.coroutines.Job? = null,
+    )
 
     val slots = remember { mutableStateListOf<BlurSlot>() }
     if (slots.isEmpty()) {
@@ -436,25 +444,42 @@ fun <T> MochiKmpBlurCrossfade(
     }
 
     LaunchedEffect(targetState) {
-        val currentTop = slots.lastOrNull()
-        if (currentTop != null && currentTop.state == targetState) return@LaunchedEffect
+        val active = slots.lastOrNull { !it.isExiting }
+        if (active != null && active.state == targetState) return@LaunchedEffect
         val dir = if (direction >= 0) 1f else -1f
-        val exiting = slots.toList()
-        exiting.forEach { old ->
-            animScope.launch {
-                old.progress.animateTo(
-                    targetValue = 0f,
-                    animationSpec = spring(dampingRatio = 1f, stiffness = 560f),
-                )
-                slots.remove(old)
+
+        // Drop any already-exiting ghosts immediately on rapid switches so at most
+        // one outgoing item and one incoming item are ever animating at once.
+        val staleExiting = slots.filter { it.isExiting }
+        staleExiting.forEach { stale ->
+            stale.job?.cancel()
+            slots.remove(stale)
+        }
+
+        if (active != null) {
+            active.job?.cancel()
+            active.isExiting = true
+            // Flip exit sign opposite to the incoming slide direction so old exits cleanly
+            // while new enters from the other side instead of colliding.
+            active.slideSign = -dir
+            active.job = animScope.launch {
+                try {
+                    active.progress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                    )
+                } finally {
+                    slots.remove(active)
+                }
             }
         }
+
         val incoming = BlurSlot(targetState, progress = Animatable(0f), slideSign = dir)
         slots.add(incoming)
-        animScope.launch {
+        incoming.job = animScope.launch {
             incoming.progress.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.88f, stiffness = 360f),
+                animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
             )
         }
     }

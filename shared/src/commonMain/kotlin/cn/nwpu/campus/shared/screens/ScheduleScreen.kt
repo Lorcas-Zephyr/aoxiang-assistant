@@ -1,6 +1,9 @@
 package cn.nwpu.campus.shared.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
@@ -40,12 +43,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -145,14 +150,78 @@ fun ScheduleScreen(
     val verticalScrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    var lastWeekPage by remember { mutableIntStateOf(initialPage) }
-    var weekDirection by remember { mutableIntStateOf(1) }
+    val pagerFadeAlpha = remember { Animatable(1f) }
+    var transitionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val prevPageRef = remember { intArrayOf(initialPage) }
+    val weekDirection = remember { mutableIntStateOf(1) }
+
+    // Update counter slide direction synchronously in the same composition as `pagerState.currentPage`
+    // changes so MochiKmpCounterText never animates with a 1-frame stale direction.
+    val observedPage = pagerState.currentPage
+    if (observedPage != prevPageRef[0]) {
+        weekDirection.intValue = if (observedPage > prevPageRef[0]) 1 else -1
+        prevPageRef[0] = observedPage
+    }
+
+    fun defaultDateForSemester(s: SemesterModel?): CampusDate {
+        val todayIso = today.toIsoString()
+        return if (s != null && s.startDate.isNotEmpty() && s.endDate.isNotEmpty() &&
+            (todayIso < s.startDate || todayIso > s.endDate)
+        ) {
+            CampusDate.parseOrNull(s.startDate) ?: today
+        } else {
+            today
+        }
+    }
+
+    fun pageForDate(date: CampusDate): Int =
+        (WEEK_PAGER_BASE + (todayMonday.daysUntil(date.mondayOnOrBefore()) / 7L).toInt())
+            .coerceIn(0, WEEK_PAGER_BASE * 2)
+
+    fun jumpWithFade(targetSemesterId: String?, targetDate: CampusDate) {
+        val targetPage = pageForDate(targetDate)
+        transitionJob?.cancel()
+        transitionJob = scope.launch {
+            try {
+                pagerFadeAlpha.animateTo(0f, tween(durationMillis = 120, easing = FastOutSlowInEasing))
+                if (targetSemesterId != null && targetSemesterId != snapshot.prefs.selectedSemesterId) {
+                    ui.updatePreference("schedule_selected_semester" to targetSemesterId)
+                }
+                if (pagerState.currentPage != targetPage) {
+                    weekDirection.intValue = if (targetPage >= pagerState.currentPage) 1 else -1
+                    prevPageRef[0] = targetPage
+                    pagerState.scrollToPage(targetPage)
+                }
+                selectedDate = targetDate
+                withFrameNanos { }
+                pagerFadeAlpha.animateTo(1f, tween(durationMillis = 200, easing = FastOutSlowInEasing))
+            } finally {
+                if (pagerFadeAlpha.value < 1f && transitionJob?.isActive != true) {
+                    pagerFadeAlpha.snapTo(1f)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(semester?.id) {
+        val s = semester ?: return@LaunchedEffect
+        if (transitionJob?.isActive == true) return@LaunchedEffect
+        val targetDate = defaultDateForSemester(s)
+        val targetPage = pageForDate(targetDate)
+        if (pagerState.currentPage != targetPage) {
+            pagerFadeAlpha.animateTo(0f, tween(durationMillis = 110, easing = FastOutSlowInEasing))
+            weekDirection.intValue = if (targetPage >= pagerState.currentPage) 1 else -1
+            prevPageRef[0] = targetPage
+            pagerState.scrollToPage(targetPage)
+            selectedDate = targetDate
+            withFrameNanos { }
+            pagerFadeAlpha.animateTo(1f, tween(durationMillis = 190, easing = FastOutSlowInEasing))
+        } else {
+            selectedDate = targetDate
+        }
+    }
 
     LaunchedEffect(pagerState.currentPage) {
-        if (pagerState.currentPage != lastWeekPage) {
-            weekDirection = if (pagerState.currentPage > lastWeekPage) 1 else -1
-            lastWeekPage = pagerState.currentPage
-        }
         val weekOffset = pagerState.currentPage - WEEK_PAGER_BASE
         val targetMonday = todayMonday.plusWeeks(weekOffset)
         if (selectedDate.mondayOnOrBefore() != targetMonday) {
@@ -245,8 +314,10 @@ fun ScheduleScreen(
                             options = semesterNames,
                             selectedIndex = semesterIdx,
                             onSelect = { idx ->
-                                snapshot.semesters.getOrNull(idx)?.id?.let { id ->
-                                    ui.updatePreference("schedule_selected_semester" to id)
+                                snapshot.semesters.getOrNull(idx)?.let { picked ->
+                                    if (picked.id != semester?.id) {
+                                        jumpWithFade(picked.id, defaultDateForSemester(picked))
+                                    }
                                 }
                             },
                         ) {
@@ -307,8 +378,11 @@ fun ScheduleScreen(
                                     ) {
                                         MochiKmpBarIconButton(
                                             onClick = {
+                                                val base = if (pagerState.isScrollInProgress) pagerState.targetPage else pagerState.currentPage
+                                                val target = (base - 1).coerceAtLeast(0)
+                                                weekDirection.intValue = -1
                                                 scope.launch {
-                                                    pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
+                                                    pagerState.animateScrollToPage(target)
                                                 }
                                             },
                                         ) {
@@ -316,17 +390,18 @@ fun ScheduleScreen(
                                         }
                                         MochiKmpCounterText(
                                             text = weekCaption,
-                                            direction = weekDirection,
+                                            direction = weekDirection.intValue,
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = c.onSurface,
                                         )
                                         MochiKmpBarIconButton(
                                             onClick = {
+                                                val base = if (pagerState.isScrollInProgress) pagerState.targetPage else pagerState.currentPage
+                                                val target = (base + 1).coerceAtMost(WEEK_PAGER_BASE * 2)
+                                                weekDirection.intValue = 1
                                                 scope.launch {
-                                                    pagerState.animateScrollToPage(
-                                                        (pagerState.currentPage + 1).coerceAtMost(WEEK_PAGER_BASE * 2)
-                                                    )
+                                                    pagerState.animateScrollToPage(target)
                                                 }
                                             },
                                         ) {
@@ -336,13 +411,15 @@ fun ScheduleScreen(
                                     MochiKmpButton(
                                         text = "今天",
                                         onClick = {
-                                            selectedDate = today
-                                            snapshot.currentSemesterByDate(today)?.id?.let { id ->
-                                                if (id != snapshot.prefs.selectedSemesterId) {
-                                                    ui.updatePreference("schedule_selected_semester" to id)
-                                                }
+                                            val todaySem = snapshot.currentSemesterByDate(today)
+                                            val switchingSemester = todaySem != null && todaySem.id != semester?.id
+                                            val distance = abs(pagerState.currentPage - WEEK_PAGER_BASE)
+                                            if (switchingSemester || distance > 4) {
+                                                jumpWithFade(todaySem?.id, today)
+                                            } else {
+                                                selectedDate = today
+                                                scope.launch { pagerState.animateScrollToPage(WEEK_PAGER_BASE) }
                                             }
-                                            scope.launch { pagerState.animateScrollToPage(WEEK_PAGER_BASE) }
                                         },
                                     )
                                 }
@@ -469,7 +546,9 @@ fun ScheduleScreen(
                                             state = pagerState,
                                             snapAnimationSpec = spring(dampingRatio = 1f, stiffness = 620f),
                                         ),
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .graphicsLayer { alpha = pagerFadeAlpha.value },
                                     ) { page ->
                                         val monday = todayMonday.plusWeeks(page - WEEK_PAGER_BASE)
                                         WeekTimetablePage(

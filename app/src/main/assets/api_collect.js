@@ -276,24 +276,50 @@
     };
   };
 
+  const hasTimetableActivities = (data) => {
+    const table = data && data.studentTableVm;
+    const activities = (table && Array.isArray(table.activities) ? table.activities : null)
+      || (data && Array.isArray(data.activities) ? data.activities : []);
+    return activities.length > 0;
+  };
+
   const collectSchedule = async () => {
     const pageHtml = await fetchText("/student/for-std/course-table");
     const studentId = extractStudentId(pageHtml) || await waitForScheduleStudentId() ||
       studentIdOf(await fetchStudentInfo());
     if (!studentId) throw new Error("Student id unavailable");
-    const choice = chooseInitialSemester(extractSemesters(pageHtml),
-      localDateString(new Date()));
+    const allSemesters = extractSemesters(pageHtml);
     const today = localDateString(new Date());
+    const choice = chooseInitialSemester(allSemesters, today);
+
+    // 保留全部有有效 id 的学期（按 startDate 升序排列，含过去、当前与未来学期）。
+    const seenIds = new Set();
+    const candidates = [];
+    const pushCandidate = (sem) => {
+      if (!sem || sem.id == null) return;
+      const idStr = String(sem.id).trim();
+      if (!idStr || seenIds.has(idStr)) return;
+      seenIds.add(idStr);
+      candidates.push(sem);
+    };
+    choice.sorted.forEach(pushCandidate);
+    allSemesters.forEach(pushCandidate);
+
+    // 先按原逻辑确定当前主学期（含考试周跨期推进），保证主学期一定有效。
     let index = choice.index;
     let semester;
     let printData;
+    const fetchedMap = new Map();
     while (true) {
-      semester = choice.sorted[index];
-      const semesterId = encodeURIComponent(semester.id);
-      [semester, printData] = await Promise.all([
-        fetchJson("/student/ws/semester/get/" + semesterId).catch(() => semester),
-        fetchTimetable(semester.id, studentId)
+      const rawSem = choice.sorted[index];
+      const semIdStr = String(rawSem.id).trim();
+      const [detailedSem, data] = await Promise.all([
+        fetchJson("/student/ws/semester/get/" + encodeURIComponent(semIdStr)).catch(() => rawSem),
+        fetchTimetable(semIdStr, studentId)
       ]);
+      semester = detailedSem || rawSem;
+      printData = data;
+      fetchedMap.set(semIdStr, { semester, printData });
       // 是否翻到下一学期以教务 endDate 为准（含考试周）；缺失时才按最后一
       // 项排课推算，避免考试周期间被误判为学期已结束。
       const effectiveEnd = dateValue(semester && semester.endDate)
@@ -301,6 +327,47 @@
       if (!effectiveEnd || today <= effectiveEnd || index >= choice.sorted.length - 1) break;
       index++;
     }
+    const primarySemesterId = String(
+      (semester && (semester.id != null ? semester.id : semester.code)) || ""
+    ).trim();
+
+    // 分批并发拉取其余所有学期（过去 + 未来），仅对确实有课的学期补拉精确起止日期。
+    const remaining = candidates.filter((sem) => !fetchedMap.has(String(sem.id).trim()));
+    for (let offset = 0; offset < remaining.length; offset += 4) {
+      const batch = remaining.slice(offset, offset + 4);
+      const batchResults = await Promise.all(batch.map(async (rawSem) => {
+        const semIdStr = String(rawSem.id).trim();
+        try {
+          const data = await fetchTimetable(semIdStr, studentId);
+          if (!hasTimetableActivities(data)) {
+            return { semIdStr, semester: rawSem, printData: data };
+          }
+          const detailed = await fetchJson("/student/ws/semester/get/" + encodeURIComponent(semIdStr))
+            .catch(() => rawSem);
+          return { semIdStr, semester: detailed || rawSem, printData: data };
+        } catch (error) {
+          if (error && error.accountLocked) throw error;
+          return null;
+        }
+      }));
+      batchResults.forEach((item) => {
+        if (item) fetchedMap.set(item.semIdStr, item);
+      });
+    }
+
+    const semesterPayloads = [];
+    candidates.forEach((rawSem) => {
+      const semIdStr = String(rawSem.id).trim();
+      const entry = fetchedMap.get(semIdStr);
+      if (!entry || !entry.printData) return;
+      if (semIdStr === primarySemesterId || hasTimetableActivities(entry.printData)) {
+        semesterPayloads.push({
+          semester: entry.semester || rawSem,
+          printData: entry.printData
+        });
+      }
+    });
+
     // 考试安排在课表读取完成后顺序拉取，避免与课表接口并发触发教务风控；
     // 依次尝试 exam-arrange/info/{studentId}、无扩展头重试、exam-arrange 入口页
     // 以及学生画像 getExamInfos 接口。失败时保持 null，原生层据此保留旧数据；
@@ -310,6 +377,8 @@
       phase: "schedule_api_raw",
       semester,
       printData,
+      semesterPayloads,
+      primarySemesterId,
       examRows: examResult.rows,
       examDiag: examResult.diag,
       studentId

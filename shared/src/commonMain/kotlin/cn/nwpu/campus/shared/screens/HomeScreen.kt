@@ -56,7 +56,7 @@ fun HomeScreen(
     val dateSubtitle = remember(today, weekdayName) {
         "${today.month}月${today.day}日 $weekdayName"
     }
-    val semester = snapshot.activeSemester
+    val semester = snapshot.currentSemesterByDate(today) ?: snapshot.activeSemester
     val entries = remember(snapshot, today, semester) {
         CampusSharedFormatters.entriesForDate(snapshot, today, semester)
     }

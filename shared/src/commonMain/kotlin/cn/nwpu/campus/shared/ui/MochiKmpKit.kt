@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -60,6 +61,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -119,6 +121,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.nwpu.campus.shared.CampusToastModel
 import cn.nwpu.campus.shared.MochiHapticKind
+import cn.nwpu.campus.shared.PlatformBackHandler
 import cn.nwpu.campus.shared.ProvideNoPlatformOverscroll
 import cn.nwpu.campus.shared.drawPlatformMetaball
 import cn.nwpu.campus.shared.rememberMochiHaptic
@@ -455,21 +458,39 @@ fun MochiKmpCounterText(
     fontWeight: FontWeight = FontWeight.Bold,
     color: Color = MochiKmpTheme.colors.onSurface,
 ) {
-    MochiKmpBlurCrossfade(
-        targetState = text,
-        blurRadius = 4.dp,
-        hiddenScale = 0.86f,
-        slideFraction = 0.45f,
-        direction = direction,
+    Box(
+        modifier = Modifier.animateContentSize(
+            animationSpec = spring(dampingRatio = 0.86f, stiffness = 480f),
+        ),
         contentAlignment = Alignment.CenterStart,
-    ) { shown ->
+    ) {
+        // Hidden sizer commits the target width immediately on frame 0 so adjacent buttons
+        // glide smoothly both when expanding and when shrinking.
         Text(
-            text = shown,
+            text = text,
             fontSize = fontSize,
             fontWeight = fontWeight,
-            color = color,
             maxLines = 1,
+            modifier = Modifier.graphicsLayer { alpha = 0f },
         )
+        MochiKmpBlurCrossfade(
+            targetState = text,
+            blurRadius = 4.dp,
+            hiddenScale = 0.86f,
+            slideFraction = 0.40f,
+            direction = direction,
+            contentAlignment = Alignment.CenterStart,
+            modifier = Modifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
+        ) { shown ->
+            Text(
+                text = shown,
+                fontSize = fontSize,
+                fontWeight = fontWeight,
+                color = color,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
 
@@ -2138,6 +2159,9 @@ fun MochiKmpDialog(
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = MochiKmpTheme.colors
+    PlatformBackHandler(enabled = visible && dismissOnOutsideTap) {
+        onDismissRequest()
+    }
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(180)),
@@ -2252,6 +2276,10 @@ fun MochiKmpBottomSheet(
 
     LaunchedEffect(visible) {
         if (visible) dragY.snapTo(0f)
+    }
+
+    PlatformBackHandler(enabled = visible) {
+        onDismissRequest()
     }
 
     AnimatedVisibility(
