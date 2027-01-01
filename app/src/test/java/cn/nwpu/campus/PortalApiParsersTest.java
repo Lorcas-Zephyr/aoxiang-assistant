@@ -50,13 +50,16 @@ public class PortalApiParsersTest {
     @Test public void ignoresEmptyGradePlaceholdersButKeepsZero() throws Exception {
         JSONArray grades = new JSONArray().put(JSONObject.NULL)
                 .put(new JSONObject().put("published", false).put("lessonNameZh", "未出分").put("gaGrade", "--"))
-                .put(new JSONObject().put("published", false).put("lessonNameZh", "实验").put("gp", "").put("gaGrade", 0));
+                .put(new JSONObject().put("published", false).put("lessonNameZh", "实验").put("gp", "").put("gaGrade", 0))
+                .put(new JSONObject().put("published", false).put("lessonNameZh", "劳动实践").put("gp", "").put("gaGrade", "P"));
         JSONObject response = new JSONObject().put("semesterId2studentGrades", new JSONObject().put("362", grades));
         JSONArray rows = PortalApiParsers.gradeRows(new JSONArray().put(response));
-        assertEquals(1, rows.length());
+        assertEquals(2, rows.length());
         assertEquals("实验", rows.getJSONArray(0).getString(0));
         assertTrue(rows.getJSONArray(0).isNull(2));
         assertEquals(0, rows.getJSONArray(0).getDouble(3), 0.001);
+        assertEquals("劳动实践", rows.getJSONArray(1).getString(0));
+        assertEquals("P", rows.getJSONArray(1).getString(3));
     }
 
     @Test public void readsGpaFromWrappedStringFieldAndCleansGradeDetailHtml() throws Exception {
@@ -158,6 +161,49 @@ public class PortalApiParsersTest {
                 .getJSONArray("courses").getJSONObject(0);
 
         assertEquals("教西", course.getString("location"));
+    }
+
+    @Test public void combinesPastCurrentAndFutureSemestersInSchedulePayload() throws Exception {
+        JSONObject pastSem = new JSONObject().put("id", 358).put("nameZh", "2025-2026秋")
+                .put("startDate", "2025-09-01").put("endDate", "2026-01-18");
+        JSONObject pastPrint = new JSONObject().put("studentTableVm", new JSONObject()
+                .put("id", "20240001").put("name", "测试同学")
+                .put("activities", new JSONArray().put(new JSONObject()
+                        .put("courseName", "高等数学")
+                        .put("weekday", 1).put("startUnit", 1).put("endUnit", 2)
+                        .put("weekIndexes", new JSONArray().put(1).put(2)))));
+
+        JSONObject currSem = new JSONObject().put("id", 362).put("nameZh", "2026-2027秋")
+                .put("startDate", "2026-08-31").put("endDate", "2027-01-17");
+        JSONObject currPrint = new JSONObject().put("studentTableVm", new JSONObject()
+                .put("activities", new JSONArray().put(new JSONObject()
+                        .put("courseName", "编译原理")
+                        .put("weekday", 3).put("startUnit", 3).put("endUnit", 4)
+                        .put("weekIndexes", new JSONArray().put(1).put(2)))));
+
+        JSONObject futureSem = new JSONObject().put("id", 364).put("nameZh", "2026-2027春")
+                .put("startDate", "2027-02-22").put("endDate", "2027-07-04");
+        JSONObject futurePrint = new JSONObject().put("studentTableVm", new JSONObject()
+                .put("activities", new JSONArray().put(new JSONObject()
+                        .put("courseName", "操作系统")
+                        .put("weekday", 5).put("startUnit", 5).put("endUnit", 6)
+                        .put("weekIndexes", new JSONArray().put(1).put(2)))));
+
+        JSONArray semesterPayloads = new JSONArray()
+                .put(new JSONObject().put("semester", pastSem).put("printData", pastPrint))
+                .put(new JSONObject().put("semester", currSem).put("printData", currPrint))
+                .put(new JSONObject().put("semester", futureSem).put("printData", futurePrint));
+
+        JSONObject payload = PortalApiParsers.schedulePayload(semesterPayloads, currSem, currPrint, "362");
+
+        assertEquals("362", payload.getString("primarySemesterId"));
+        assertEquals("测试同学", payload.getString("profileName"));
+        assertEquals("20240001", payload.getString("studentId"));
+        assertEquals(3, payload.getJSONArray("semesters").length());
+        assertEquals(3, payload.getJSONArray("courses").length());
+        assertEquals("358", payload.getJSONArray("courses").getJSONObject(0).getString("dataSemester"));
+        assertEquals("362", payload.getJSONArray("courses").getJSONObject(1).getString("dataSemester"));
+        assertEquals("364", payload.getJSONArray("courses").getJSONObject(2).getString("dataSemester"));
     }
 
     @Test public void readsElectricityBalanceFromApiResponse() throws Exception {

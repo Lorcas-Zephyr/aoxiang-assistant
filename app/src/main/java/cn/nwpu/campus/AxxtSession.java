@@ -651,6 +651,24 @@ final class AxxtSession {
         return ((KeyStore.SecretKeyEntry) keyStore.getEntry(TOKEN_ALIAS, null)).getSecretKey();
     }
 
+    static String readAccountFromToken(Context context, SharedPreferences store) {
+        String token = readUsableToken(context, store);
+        if (token.isEmpty()) return "";
+        try {
+            String[] parts = token.split("\\.");
+            if (parts.length < 2) return "";
+            String encoded = parts[1].replace('-', '+').replace('_', '/');
+            while ((encoded.length() & 3) != 0) encoded += "=";
+            JSONObject payload = new JSONObject(new String(
+                    Base64.decode(encoded, Base64.DEFAULT), StandardCharsets.UTF_8));
+            for (String key : new String[]{"username", "userName", "userCode", "studentNo", "code", "uid", "sub"}) {
+                String candidate = BusStorage.cleanIdentity(payload.opt(key));
+                if (!candidate.isEmpty()) return candidate;
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
     private static long tokenExpiry(String token) {
         try {
             String[] parts = token.split("\\.");

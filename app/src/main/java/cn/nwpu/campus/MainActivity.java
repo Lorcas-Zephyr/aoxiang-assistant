@@ -561,6 +561,12 @@ public class MainActivity extends ComponentActivity {
                 ? parseStoredDouble("electricity_balance", Double.NaN) : Double.NaN;
     }
 
+    private boolean isPortalOverlayVisible() {
+        return automationHost != null
+                && automationHost.getVisibility() == View.VISIBLE
+                && automationHost.isClickable();
+    }
+
     @Override
     public void onBackPressed() {
         if (loginPromptVisible && loginDialog != null) {
@@ -571,12 +577,26 @@ public class MainActivity extends ComponentActivity {
             super.onBackPressed();
             return;
         }
-        if (axxtLoginRunning) {
-            finishLongSessionAttempt();
+        // Only let Back dismiss the portal WebView when its full-screen overlay is actually visible
+        // in front of the app (interactive login or "show web during collection"). When syncing
+        // silently behind the Compose shell, system edge-swipe Back must navigate within the app
+        // without interrupting the active sync.
+        if (isPortalOverlayVisible()) {
+            if (axxtLoginRunning) {
+                finishLongSessionAttempt();
+                return;
+            }
+            if (automationWeb != null) {
+                dismissPortal();
+                return;
+            }
+        }
+        if (getOnBackPressedDispatcher().hasEnabledCallbacks()) {
+            super.onBackPressed();
             return;
         }
-        if (automationWeb != null) {
-            dismissPortal();
+        if (axxtLoginRunning) {
+            finishLongSessionAttempt();
             return;
         }
         super.onBackPressed();
@@ -705,6 +725,27 @@ public class MainActivity extends ComponentActivity {
                                 .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
                     }
                     break;
+                case "test_live_notification": {
+                    if (Build.VERSION.SDK_INT >= 33
+                            && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                            != PackageManager.PERMISSION_GRANTED) {
+                        requestNotificationPermission();
+                        showToast("请先开启通知权限");
+                        break;
+                    }
+                    String mode = (value == null || value.isEmpty())
+                            ? LiveUpdateNotifier.loadMode(store)
+                            : LiveUpdateNotifier.normalizeMode(value);
+                    boolean sent = LiveUpdateNotifier.postTest(this, store, mode);
+                    if (!sent) {
+                        showToast("发送通知失败，请检查通知权限");
+                    } else if (LiveUpdateNotifier.isIslandEffective(this, mode)) {
+                        showToast("灵动岛通知可能需要退出APP才能显示", true);
+                    } else {
+                        showToast("已发送测试通知");
+                    }
+                    break;
+                }
                 case "alarm": requestExactAlarmPermission(); break;
                 case "battery": requestBatteryOptimizationPermission(); break;
                 case "startup": requestAutostartSettings(); break;
@@ -750,6 +791,9 @@ public class MainActivity extends ComponentActivity {
             else if (!Double.isNaN(electricityBalance)) updateElectricityAlert(electricityBalance);
         }
         ScheduleWidgetUpdater.updateAll(this);
+        if (delta.has(LiveUpdateNotifier.PREF_MODE)) {
+            LiveUpdateNotifier.cancelAllActive(this, store);
+        }
         CampusReminderScheduler.syncAndSchedule(this);
         if (automationWeb == null) scheduleAllAutomaticUpdates(1500L);
         syncBackgroundService();
@@ -3736,6 +3780,17 @@ public class MainActivity extends ComponentActivity {
                         } else if ("waiting".equals(phase) || "api_waiting".equals(phase)) {
                             status.setText("正在读取数据…");
                         } else if ("target_error".equals(phase)) {
+                            String message = payload.optString("message", "接口读取失败，请稍后重试");
+                            String urlHost = "";
+                            try {
+                                String curUrl = web.getUrl();
+                                if (curUrl != null) urlHost = String.valueOf(Uri.parse(curUrl).getHost());
+                            } catch (Exception ignoredHost) {}
+                            Log.w(TAG, "Target error target=" + target
+                                    + " host=" + urlHost
+                                    + " busNoLen=" + busIdentity().length()
+                                    + " msg=" + message
+                                    + " diag=" + payload.optString("diag", ""));
                             if (initialSyncInProgress) {
                                 cancelAutomation();
                                 finishInitialSyncStep(target, false);
@@ -3745,7 +3800,6 @@ public class MainActivity extends ComponentActivity {
                                 cancelAutomaticAttempt(target);
                                 return;
                             }
-                            String message = payload.optString("message", "接口读取失败，请稍后重试");
                             status.setText(message);
                             cancelAutomation();
                             showTab(currentTab);
@@ -3783,7 +3837,11 @@ public class MainActivity extends ComponentActivity {
                             }
                             JSONArray gradeResponses = payload.optJSONArray("gradeResponses");
                             JSONArray rows = PortalApiParsers.gradeRows(gradeResponses);
-                            if (rows.length() > 0) BusStorage.rememberIdentity(store, payload.opt("studentId"));
+                            if (rows.length() > 0) {
+                                String code = BusStorage.cleanIdentity(payload.opt("studentCode"));
+                                if (!code.isEmpty()) BusStorage.rememberIdentity(store, code);
+                                else BusStorage.rememberFallbackIdentity(store, payload.opt("studentId"));
+                            }
                             double apiGpa = PortalApiParsers.gpa(payload.optJSONObject("gpaResponse"));
                             if (rows.length() > 0) {
                                 StudentProfile.fillFromGrades(store, payload);
@@ -3808,7 +3866,18 @@ public class MainActivity extends ComponentActivity {
                         } else if ("schedule_api_raw".equals(phase) && "schedule".equals(target)) {
                             JSONObject semester = payload.optJSONObject("semester");
                             JSONObject schedulePayload = PortalApiParsers.schedulePayload(
-                                    semester, payload.optJSONObject("printData"));
+                                    payload.optJSONArray("semesterPayloads"),
+                                    semester,
+                                    payload.optJSONObject("printData"),
+                                    payload.optString("primarySemesterId", ""));
+                            if (schedulePayload.optString("studentCode", "").isEmpty()) {
+                                String code = BusStorage.cleanIdentity(payload.opt("studentCode"));
+                                if (!code.isEmpty()) schedulePayload.put("studentCode", code);
+                            }
+                            if (schedulePayload.optString("studentId", "").isEmpty()) {
+                                String sid = BusStorage.cleanIdentity(payload.opt("studentId"));
+                                if (!sid.isEmpty()) schedulePayload.put("studentId", sid);
+                            }
                             JSONArray examRows = payload.optJSONArray("examRows");
                             String examSemesterId = "";
                             if (semester != null) {
@@ -3816,8 +3885,10 @@ public class MainActivity extends ComponentActivity {
                                 if (examSemesterId.isEmpty()) examSemesterId = semester.optString("code", "").trim();
                             }
                             if (examSemesterId.isEmpty()) examSemesterId = "current";
-                            Log.i(TAG, "Schedule sync exams="
-                                    + (examRows == null ? "null" : examRows.length())
+                            JSONArray parsedSemesters = schedulePayload.optJSONArray("semesters");
+                            Log.i(TAG, "Schedule sync semesters="
+                                    + (parsedSemesters == null ? 0 : parsedSemesters.length())
+                                    + " exams=" + (examRows == null ? "null" : examRows.length())
                                     + " diag=" + payload.optString("examDiag", ""));
                             applyExamUpdate(examRows, examSemesterId);
                             handleCollectedSchedule(schedulePayload, false,
@@ -3981,7 +4052,9 @@ public class MainActivity extends ComponentActivity {
         List<UpdateDiff.Item> previousItems = UpdateDiff.scheduleItems(courses);
         ScheduleImport.ParsedData parsed = ScheduleImport.parsePayload(payload);
         int importedCount = 0;
-        String firstImportedId = "";
+        int importedSemesters = 0;
+        String primaryImportedId = "";
+        String fallbackImportedId = "";
         boolean importedEmptySchedule = false;
 
         List<ScheduleModels.Semester> updatedSemesters = new ArrayList<>(semesters);
@@ -3989,8 +4062,25 @@ public class MainActivity extends ComponentActivity {
 
         for (ScheduleImport.RawSemester rawSemester : parsed.semesters) {
             List<ScheduleModels.Course> semesterCourses = ScheduleImport.convertToCourses(parsed.courses, "", rawSemester.dataSemester);
-            if (semesterCourses.isEmpty()) continue;
-            int semesterIndex = findSemesterIndexByName(updatedSemesters, rawSemester.name);
+            boolean isPrimary = !parsed.primaryDataSemester.isEmpty()
+                    && parsed.primaryDataSemester.equals(rawSemester.dataSemester);
+            if (semesterCourses.isEmpty()) {
+                if (isPrimary && !pageOnly) {
+                    int semesterIndex = ScheduleImport.findSemesterIndex(updatedSemesters, rawSemester);
+                    ScheduleModels.Semester semester;
+                    if (semesterIndex >= 0) {
+                        semester = updatedSemesters.get(semesterIndex);
+                        ScheduleImport.updateTerm(semester, rawSemester, new ArrayList<>());
+                    } else {
+                        semester = ScheduleImport.createImportedSemester(rawSemester, new ArrayList<>());
+                        updatedSemesters.add(semester);
+                    }
+                    primaryImportedId = semester.id;
+                    importedEmptySchedule = true;
+                }
+                continue;
+            }
+            int semesterIndex = ScheduleImport.findSemesterIndex(updatedSemesters, rawSemester);
             ScheduleModels.Semester semester;
             if (semesterIndex >= 0) {
                 semester = updatedSemesters.get(semesterIndex);
@@ -4000,7 +4090,9 @@ public class MainActivity extends ComponentActivity {
                 updatedSemesters.add(semester);
             }
             ScheduleImport.mergeCourses(updatedCourses, semester.id, semesterCourses, pageOnly);
-            if (firstImportedId.isEmpty()) firstImportedId = semester.id;
+            if (isPrimary) primaryImportedId = semester.id;
+            fallbackImportedId = semester.id;
+            importedSemesters++;
             importedCount += semesterCourses.size();
         }
 
@@ -4010,14 +4102,15 @@ public class MainActivity extends ComponentActivity {
             if (!semesterCourses.isEmpty()) {
                 updatedSemesters.add(semester);
                 updatedCourses.addAll(semesterCourses);
-                firstImportedId = semester.id;
+                fallbackImportedId = semester.id;
+                importedSemesters = 1;
                 importedCount = semesterCourses.size();
             }
         }
 
-        if (!pageOnly && parsed.courses.isEmpty() && !parsed.semesters.isEmpty()) {
+        if (!pageOnly && importedCount == 0 && !importedEmptySchedule && !parsed.semesters.isEmpty()) {
             ScheduleImport.RawSemester rawSemester = parsed.semesters.get(0);
-            int semesterIndex = findSemesterIndexByName(updatedSemesters, rawSemester.name);
+            int semesterIndex = ScheduleImport.findSemesterIndex(updatedSemesters, rawSemester);
             ScheduleModels.Semester semester;
             if (semesterIndex >= 0) {
                 semester = updatedSemesters.get(semesterIndex);
@@ -4026,7 +4119,7 @@ public class MainActivity extends ComponentActivity {
                 semester = ScheduleImport.createImportedSemester(rawSemester, new ArrayList<>());
                 updatedSemesters.add(semester);
             }
-            firstImportedId = semester.id;
+            primaryImportedId = semester.id;
             importedEmptySchedule = true;
         }
 
@@ -4044,13 +4137,17 @@ public class MainActivity extends ComponentActivity {
             return;
         }
 
+        ScheduleImport.sortSemesters(updatedSemesters);
         StudentProfile.updateFromSchedule(store, payload);
-        BusStorage.rememberIdentity(store, payload.opt("studentId"));
+        String scheduleStudentCode = BusStorage.cleanIdentity(payload.opt("studentCode"));
+        if (!scheduleStudentCode.isEmpty()) BusStorage.rememberIdentity(store, scheduleStudentCode);
+        else BusStorage.rememberFallbackIdentity(store, payload.opt("studentId"));
         semesters = updatedSemesters;
         courses = updatedCourses;
         List<String> changedCourses = UpdateDiff.changedNames(
                 previousItems, UpdateDiff.scheduleItems(courses));
-        if (!firstImportedId.isEmpty()) selectedSemesterId = firstImportedId;
+        String targetSelectedId = !primaryImportedId.isEmpty() ? primaryImportedId : fallbackImportedId;
+        if (!targetSelectedId.isEmpty()) selectedSemesterId = targetSelectedId;
         saveScheduleState();
         CampusReminderScheduler.syncAndSchedule(this);
         scheduleShowMonth = false;
@@ -4066,9 +4163,14 @@ public class MainActivity extends ComponentActivity {
                 sendScheduleNotification(changedCourses);
             }
         } else {
-            String message = importedEmptySchedule
-                    ? "当前课表为空，已更新学期信息"
-                    : "已导入 " + importedCount + " 门课程";
+            String message;
+            if (importedCount == 0 && importedEmptySchedule) {
+                message = "当前课表为空，已更新学期信息";
+            } else if (importedSemesters > 1) {
+                message = "已导入 " + importedSemesters + " 个学期共 " + importedCount + " 门课程";
+            } else {
+                message = "已导入 " + importedCount + " 门课程";
+            }
             if (syncedExams > 0) message += "，" + syncedExams + " 场考试";
             showToast(message, true);
         }
@@ -4096,10 +4198,12 @@ public class MainActivity extends ComponentActivity {
         recordSuccessfulSync("electricity", wasAutomatic);
     }
 
-    /** 校车身份参数：优先用采集时确认过的值，否则回退到已保存的账号。 */
+    /** 校车身份参数：优先用已保存账号或长期会话学号，否则回退到已确认或缓存的校车身份。 */
     private String busIdentity() {
         String[] credentials = readCredentials();
-        return BusStorage.resolveIdentity(store, credentials[0]);
+        String fallback = !credentials[0].isEmpty()
+                ? credentials[0] : AxxtSession.readAccountFromToken(this, store);
+        return BusStorage.resolveIdentity(store, fallback);
     }
 
     /**
@@ -4109,6 +4213,14 @@ public class MainActivity extends ComponentActivity {
     private boolean handleCollectedBus(JSONObject payload) {
         BusSyncData.Result result = BusSyncData.merge(
                 payload, busSnapshot, System.currentTimeMillis(), LocalDate.now());
+        Log.i(TAG, "Bus sync routes=" + result.snapshot.routes.size()
+                + " trips=" + result.snapshot.trips.size()
+                + " reservations=" + result.snapshot.reservations.size()
+                + " routesOk=" + result.routesComplete
+                + " tripsOk=" + result.tripsComplete
+                + " resOk=" + result.reservationsComplete
+                + " err=" + payload.optString("reservationError", "")
+                + " diag=" + payload.optString("reservationDiag", ""));
         if (!result.hasUpdate()) return false;
         BusModels.Snapshot next = result.snapshot;
         String reservationError = payload.optString("reservationError", "").trim();
@@ -7445,8 +7557,8 @@ public class MainActivity extends ComponentActivity {
             String account = busIdentity();
             if (account.isEmpty()) return;
             String value = JSONObject.quote(account);
-            view.evaluateJavascript("(function(){try{localStorage.setItem('NO'," + value
-                    + ");window.__aoxiangBusNo=" + value + "}catch(e){}})();", null);
+            view.evaluateJavascript("(function(){try{if(!localStorage.getItem('NO'))localStorage.setItem('NO',"
+                    + value + ");window.__aoxiangBusNo=" + value + "}catch(e){}})();", null);
         } catch (Exception ignored) {}
     }
 

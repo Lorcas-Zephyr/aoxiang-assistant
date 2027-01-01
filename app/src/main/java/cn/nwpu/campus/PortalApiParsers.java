@@ -41,8 +41,12 @@ final class PortalApiParsers {
                     if (grade == null) continue;
                     // An unevaluated course can already have a result. Ignore empty placeholders.
                     double point = grade.optDouble("gp", Double.NaN);
+                    String rawGaGrade = grade.isNull("gaGrade") ? "" : grade.optString("gaGrade", "").trim();
+                    boolean hasGaGrade = !rawGaGrade.isEmpty() && !"--".equals(rawGaGrade)
+                            && !"-".equals(rawGaGrade) && !"null".equalsIgnoreCase(rawGaGrade)
+                            && !"undefined".equalsIgnoreCase(rawGaGrade);
                     if (!grade.optBoolean("published", true) && !Double.isFinite(point)
-                            && !Double.isFinite(grade.optDouble("gaGrade", Double.NaN))) continue;
+                            && !hasGaGrade) continue;
                     JSONObject course = grade.optJSONObject("course");
                     String name = firstNonEmpty(course == null ? "" : course.optString("nameZh"),
                             grade.optString("lessonNameZh"));
@@ -196,12 +200,70 @@ final class PortalApiParsers {
         JSONObject payload = new JSONObject();
         JSONArray semesters = new JSONArray();
         JSONArray courses = new JSONArray();
+        Set<String> seenSemesterIds = new HashSet<>();
+        String primaryId = appendScheduleSemester(semester, printData, payload, semesters, courses, seenSemesterIds);
+        if (!primaryId.isEmpty()) put(payload, "primarySemesterId", primaryId);
+        put(payload, "semesters", semesters);
+        put(payload, "courses", courses);
+        return payload;
+    }
+
+    static JSONObject schedulePayload(JSONArray semesterPayloads, JSONObject fallbackSemester,
+                                      JSONObject fallbackPrintData, String primarySemesterId) {
+        if (semesterPayloads == null || semesterPayloads.length() == 0) {
+            return schedulePayload(fallbackSemester, fallbackPrintData);
+        }
+        JSONObject payload = new JSONObject();
+        JSONArray semesters = new JSONArray();
+        JSONArray courses = new JSONArray();
+        Set<String> seenSemesterIds = new HashSet<>();
+        String firstId = "";
+        for (int i = 0; i < semesterPayloads.length(); i++) {
+            JSONObject entry = semesterPayloads.optJSONObject(i);
+            if (entry == null) continue;
+            String id = appendScheduleSemester(
+                    entry.optJSONObject("semester"),
+                    entry.optJSONObject("printData"),
+                    payload,
+                    semesters,
+                    courses,
+                    seenSemesterIds);
+            if (firstId.isEmpty() && !id.isEmpty()) firstId = id;
+        }
+        if (semesters.length() == 0 && (fallbackSemester != null || fallbackPrintData != null)) {
+            firstId = appendScheduleSemester(
+                    fallbackSemester, fallbackPrintData, payload, semesters, courses, seenSemesterIds);
+        }
+        String resolvedPrimary = primarySemesterId == null ? "" : primarySemesterId.trim();
+        if (resolvedPrimary.isEmpty() && fallbackSemester != null) {
+            resolvedPrimary = firstNonEmpty(fallbackSemester.optString("id"), fallbackSemester.optString("code"));
+        }
+        if (resolvedPrimary.isEmpty()) resolvedPrimary = firstId;
+        if (!resolvedPrimary.isEmpty()) put(payload, "primarySemesterId", resolvedPrimary);
+        put(payload, "semesters", semesters);
+        put(payload, "courses", courses);
+        return payload;
+    }
+
+    private static String appendScheduleSemester(JSONObject semester, JSONObject printData,
+                                                 JSONObject payload, JSONArray semesters,
+                                                 JSONArray courses, Set<String> seenSemesterIds) {
         JSONObject table = printData == null ? null : printData.optJSONObject("studentTableVm");
         // Only the timetable owner is the signed-in student, never a lesson or teacher.
         if (table != null) {
-            put(payload, "profileName", cleanStudentName(table.opt("name")));
-            String studentId = BusStorage.cleanIdentity(table.opt("id"));
-            if (!studentId.isEmpty()) put(payload, "studentId", studentId);
+            if (payload.optString("profileName", "").isEmpty()) {
+                String cleanName = cleanStudentName(table.opt("name"));
+                if (!cleanName.isEmpty()) put(payload, "profileName", cleanName);
+            }
+            if (payload.optString("studentId", "").isEmpty()) {
+                String studentId = BusStorage.cleanIdentity(table.opt("id"));
+                if (!studentId.isEmpty()) put(payload, "studentId", studentId);
+            }
+            if (payload.optString("studentCode", "").isEmpty()) {
+                String studentCode = firstCleanIdentity(
+                        table.opt("code"), table.opt("studentCode"), table.opt("stdCode"), table.opt("xh"));
+                if (!studentCode.isEmpty()) put(payload, "studentCode", studentCode);
+            }
         }
         JSONArray activities = table == null ? null : table.optJSONArray("activities");
         if (activities == null && printData != null) {
@@ -220,12 +282,14 @@ final class PortalApiParsers {
         String endDate = semester == null ? "" : semester.optString("endDate");
         if (endDate.isEmpty()) endDate = effectiveEndDate(startDate, activities);
 
-        JSONObject semesterItem = new JSONObject();
-        put(semesterItem, "name", semesterName);
-        put(semesterItem, "dataSemester", semesterId);
-        if (!startDate.isEmpty()) put(semesterItem, "startDate", startDate);
-        if (!endDate.isEmpty()) put(semesterItem, "endDate", endDate);
-        semesters.put(semesterItem);
+        if (seenSemesterIds.add(semesterId)) {
+            JSONObject semesterItem = new JSONObject();
+            put(semesterItem, "name", semesterName);
+            put(semesterItem, "dataSemester", semesterId);
+            if (!startDate.isEmpty()) put(semesterItem, "startDate", startDate);
+            if (!endDate.isEmpty()) put(semesterItem, "endDate", endDate);
+            semesters.put(semesterItem);
+        }
 
         // 教务可能对同一门课重复下发完全相同的排课条目，按解析结果整体去重。
         Set<String> seenActivities = new HashSet<>();
@@ -257,9 +321,7 @@ final class PortalApiParsers {
             if (!seenActivities.add(dedupeKey)) continue;
             courses.put(course);
         }
-        put(payload, "semesters", semesters);
-        put(payload, "courses", courses);
-        return payload;
+        return semesterId;
     }
 
 
@@ -387,6 +449,14 @@ final class PortalApiParsers {
     private static String firstNonEmpty(String... values) {
         for (String value : values) {
             if (value != null && !value.trim().isEmpty()) return value.trim();
+        }
+        return "";
+    }
+
+    private static String firstCleanIdentity(Object... values) {
+        for (Object value : values) {
+            String cleaned = BusStorage.cleanIdentity(value);
+            if (!cleaned.isEmpty()) return cleaned;
         }
         return "";
     }

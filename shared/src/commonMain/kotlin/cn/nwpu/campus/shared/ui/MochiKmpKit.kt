@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -60,6 +61,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -119,6 +121,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.nwpu.campus.shared.CampusToastModel
 import cn.nwpu.campus.shared.MochiHapticKind
+import cn.nwpu.campus.shared.PlatformBackHandler
 import cn.nwpu.campus.shared.ProvideNoPlatformOverscroll
 import cn.nwpu.campus.shared.drawPlatformMetaball
 import cn.nwpu.campus.shared.rememberMochiHaptic
@@ -361,10 +364,12 @@ fun Modifier.mochiOverscroll(maxOffsetDp: Dp = 76.dp): Modifier = composed {
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (abs(offsetY.value) > 0.5f) {
-                    offsetY.animateTo(
-                        0f,
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
-                    )
+                    scope.launch {
+                        offsetY.animateTo(
+                            0f,
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
+                        )
+                    }
                     return available
                 }
                 return Velocity.Zero
@@ -372,19 +377,23 @@ fun Modifier.mochiOverscroll(maxOffsetDp: Dp = 76.dp): Modifier = composed {
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
                 if (abs(offsetY.value) > 0.5f) {
-                    offsetY.animateTo(
-                        0f,
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
-                    )
+                    scope.launch {
+                        offsetY.animateTo(
+                            0f,
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
+                        )
+                    }
                     return available
                 }
                 if (abs(available.y) > 350f) {
                     val impulse = (available.y * 0.14f).coerceIn(-maxPx * 6f, maxPx * 6f)
-                    offsetY.animateTo(
-                        0f,
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 320f),
-                        initialVelocity = impulse,
-                    )
+                    scope.launch {
+                        offsetY.animateTo(
+                            0f,
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 320f),
+                            initialVelocity = impulse,
+                        )
+                    }
                     return available
                 }
                 return Velocity.Zero
@@ -449,21 +458,39 @@ fun MochiKmpCounterText(
     fontWeight: FontWeight = FontWeight.Bold,
     color: Color = MochiKmpTheme.colors.onSurface,
 ) {
-    MochiKmpBlurCrossfade(
-        targetState = text,
-        blurRadius = 4.dp,
-        hiddenScale = 0.86f,
-        slideFraction = 0.45f,
-        direction = direction,
+    Box(
+        modifier = Modifier.animateContentSize(
+            animationSpec = spring(dampingRatio = 0.86f, stiffness = 480f),
+        ),
         contentAlignment = Alignment.CenterStart,
-    ) { shown ->
+    ) {
+        // Hidden sizer commits the target width immediately on frame 0 so adjacent buttons
+        // glide smoothly both when expanding and when shrinking.
         Text(
-            text = shown,
+            text = text,
             fontSize = fontSize,
             fontWeight = fontWeight,
-            color = color,
             maxLines = 1,
+            modifier = Modifier.graphicsLayer { alpha = 0f },
         )
+        MochiKmpBlurCrossfade(
+            targetState = text,
+            blurRadius = 4.dp,
+            hiddenScale = 0.86f,
+            slideFraction = 0.40f,
+            direction = direction,
+            contentAlignment = Alignment.CenterStart,
+            modifier = Modifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
+        ) { shown ->
+            Text(
+                text = shown,
+                fontSize = fontSize,
+                fontWeight = fontWeight,
+                color = color,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
 
@@ -973,6 +1000,42 @@ internal fun mochiRubberBand(overshoot: Float, dimension: Float, maxPull: Float)
     if (maxPull <= 0f || dimension <= 0f || overshoot == 0f) return 0f
     val f = (1f - 1f / (abs(overshoot) * 0.55f / dimension + 1f)) * dimension
     return sign(overshoot) * f / (1f + f / maxPull)
+}
+
+/**
+ * Settings-style switch row where tapping anywhere on the row (or tapping/dragging the switch)
+ * toggles the value cleanly with Mochi press feedback and tactile haptics, matching MochiKmpListPickerRow.
+ */
+@Composable
+fun MochiKmpSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    showDivider: Boolean = false,
+) {
+    val haptic = rememberMochiHaptic()
+    MochiKmpRow(
+        title = title,
+        modifier = modifier,
+        subtitle = subtitle,
+        leading = leading,
+        trailing = {
+            MochiKmpSwitch(
+                checked = checked,
+                onCheckedChange = { next -> if (enabled) onCheckedChange(next) },
+            )
+        },
+        enabled = enabled,
+        showDivider = showDivider,
+        onClick = {
+            haptic(MochiHapticKind.Click)
+            onCheckedChange(!checked)
+        },
+    )
 }
 
 /**
@@ -1773,7 +1836,7 @@ fun MochiKmpToastHost(
         ) {
             val shown = retained ?: return@AnimatedVisibility
             Surface(
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(24.dp),
                 color = c.inverseSurface,
                 shadowElevation = 12.dp,
                 modifier = Modifier
@@ -1813,7 +1876,8 @@ fun MochiKmpToastHost(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = c.inverseOnSurface,
-                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (!shown.subtitle.isNullOrBlank()) {
@@ -1821,7 +1885,8 @@ fun MochiKmpToastHost(
                             text = shown.subtitle,
                             fontSize = 12.sp,
                             color = c.inverseOnSurface.copy(alpha = 0.84f),
-                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -2130,6 +2195,9 @@ fun MochiKmpDialog(
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = MochiKmpTheme.colors
+    PlatformBackHandler(enabled = visible && dismissOnOutsideTap) {
+        onDismissRequest()
+    }
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(180)),
@@ -2244,6 +2312,10 @@ fun MochiKmpBottomSheet(
 
     LaunchedEffect(visible) {
         if (visible) dragY.snapTo(0f)
+    }
+
+    PlatformBackHandler(enabled = visible) {
+        onDismissRequest()
     }
 
     AnimatedVisibility(

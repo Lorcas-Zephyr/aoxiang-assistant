@@ -150,6 +150,31 @@
 
   const fetchStudentInfo = () => fetchJson("/student/for-std/student-portrait/getStdInfo");
   const studentIdOf = (info) => String(info && info.student && info.student.id || "");
+  const cleanStudentCode = (value) => {
+    const s = String(value == null ? "" : value).trim();
+    return /^[A-Za-z0-9_-]{3,40}$/.test(s) ? s : "";
+  };
+  const studentCodeFrom = (obj) => {
+    if (!obj || typeof obj !== "object") return "";
+    const direct = cleanStudentCode(obj.code || obj.studentCode || obj.stdCode || obj.xh ||
+      obj.studentNo || obj.username || obj.userName || obj.account);
+    if (direct) return direct;
+    for (const key of ["student", "studentTableVm", "data", "user", "accountInfo"]) {
+      if (obj[key] && typeof obj[key] === "object") {
+        const nested = studentCodeFrom(obj[key]);
+        if (nested) return nested;
+      }
+    }
+    return "";
+  };
+  const fetchAccountCode = async () => {
+    try {
+      const info = await fetchJson("/student/home/get-account-login-info");
+      return studentCodeFrom(info);
+    } catch (ignored) {
+      return "";
+    }
+  };
 
   const fetchTimetable = async (semesterId, studentId) => {
     const data = await fetchJson("/student/for-std/course-table/semester/" +
@@ -215,7 +240,7 @@
       const data = await fetchTimetable(term.id, studentId);
       const table = data && data.studentTableVm;
       return table && String(table.id) === studentId && typeof table.name === "string"
-        ? { student: { name: table.name } } : null;
+        ? { student: { name: table.name, code: table.code || table.studentCode || "" } } : null;
     } catch (error) {
       if (error && error.accountLocked) throw error;
       return null;
@@ -264,11 +289,14 @@
       fetchJson(portrait + "getMyGradesByProgram" + query).catch(() => null),
       __NEEDS_PROFILE__ ? gradeProfile(semesters, studentId) : null
     ]);
+    const studentCode = studentCodeFrom(studentProfile) || studentCodeFrom(studentInfo) ||
+      await fetchAccountCode();
     return {
       phase: "grade_api_raw",
       gradeResponses,
       studentProfile: studentProfile || studentInfo,
       studentId,
+      studentCode,
       gpaResponse,
       rankResponse,
       complete: failedSemesters === 0,
@@ -276,24 +304,50 @@
     };
   };
 
+  const hasTimetableActivities = (data) => {
+    const table = data && data.studentTableVm;
+    const activities = (table && Array.isArray(table.activities) ? table.activities : null)
+      || (data && Array.isArray(data.activities) ? data.activities : []);
+    return activities.length > 0;
+  };
+
   const collectSchedule = async () => {
     const pageHtml = await fetchText("/student/for-std/course-table");
     const studentId = extractStudentId(pageHtml) || await waitForScheduleStudentId() ||
       studentIdOf(await fetchStudentInfo());
     if (!studentId) throw new Error("Student id unavailable");
-    const choice = chooseInitialSemester(extractSemesters(pageHtml),
-      localDateString(new Date()));
+    const allSemesters = extractSemesters(pageHtml);
     const today = localDateString(new Date());
+    const choice = chooseInitialSemester(allSemesters, today);
+
+    // 保留全部有有效 id 的学期（按 startDate 升序排列，含过去、当前与未来学期）。
+    const seenIds = new Set();
+    const candidates = [];
+    const pushCandidate = (sem) => {
+      if (!sem || sem.id == null) return;
+      const idStr = String(sem.id).trim();
+      if (!idStr || seenIds.has(idStr)) return;
+      seenIds.add(idStr);
+      candidates.push(sem);
+    };
+    choice.sorted.forEach(pushCandidate);
+    allSemesters.forEach(pushCandidate);
+
+    // 先按原逻辑确定当前主学期（含考试周跨期推进），保证主学期一定有效。
     let index = choice.index;
     let semester;
     let printData;
+    const fetchedMap = new Map();
     while (true) {
-      semester = choice.sorted[index];
-      const semesterId = encodeURIComponent(semester.id);
-      [semester, printData] = await Promise.all([
-        fetchJson("/student/ws/semester/get/" + semesterId).catch(() => semester),
-        fetchTimetable(semester.id, studentId)
+      const rawSem = choice.sorted[index];
+      const semIdStr = String(rawSem.id).trim();
+      const [detailedSem, data] = await Promise.all([
+        fetchJson("/student/ws/semester/get/" + encodeURIComponent(semIdStr)).catch(() => rawSem),
+        fetchTimetable(semIdStr, studentId)
       ]);
+      semester = detailedSem || rawSem;
+      printData = data;
+      fetchedMap.set(semIdStr, { semester, printData });
       // 是否翻到下一学期以教务 endDate 为准（含考试周）；缺失时才按最后一
       // 项排课推算，避免考试周期间被误判为学期已结束。
       const effectiveEnd = dateValue(semester && semester.endDate)
@@ -301,18 +355,63 @@
       if (!effectiveEnd || today <= effectiveEnd || index >= choice.sorted.length - 1) break;
       index++;
     }
+    const primarySemesterId = String(
+      (semester && (semester.id != null ? semester.id : semester.code)) || ""
+    ).trim();
+
+    // 分批并发拉取其余所有学期（过去 + 未来），仅对确实有课的学期补拉精确起止日期。
+    const remaining = candidates.filter((sem) => !fetchedMap.has(String(sem.id).trim()));
+    for (let offset = 0; offset < remaining.length; offset += 4) {
+      const batch = remaining.slice(offset, offset + 4);
+      const batchResults = await Promise.all(batch.map(async (rawSem) => {
+        const semIdStr = String(rawSem.id).trim();
+        try {
+          const data = await fetchTimetable(semIdStr, studentId);
+          if (!hasTimetableActivities(data)) {
+            return { semIdStr, semester: rawSem, printData: data };
+          }
+          const detailed = await fetchJson("/student/ws/semester/get/" + encodeURIComponent(semIdStr))
+            .catch(() => rawSem);
+          return { semIdStr, semester: detailed || rawSem, printData: data };
+        } catch (error) {
+          if (error && error.accountLocked) throw error;
+          return null;
+        }
+      }));
+      batchResults.forEach((item) => {
+        if (item) fetchedMap.set(item.semIdStr, item);
+      });
+    }
+
+    const semesterPayloads = [];
+    candidates.forEach((rawSem) => {
+      const semIdStr = String(rawSem.id).trim();
+      const entry = fetchedMap.get(semIdStr);
+      if (!entry || !entry.printData) return;
+      if (semIdStr === primarySemesterId || hasTimetableActivities(entry.printData)) {
+        semesterPayloads.push({
+          semester: entry.semester || rawSem,
+          printData: entry.printData
+        });
+      }
+    });
+
     // 考试安排在课表读取完成后顺序拉取，避免与课表接口并发触发教务风控；
     // 依次尝试 exam-arrange/info/{studentId}、无扩展头重试、exam-arrange 入口页
     // 以及学生画像 getExamInfos 接口。失败时保持 null，原生层据此保留旧数据；
     // 确认页面有效且确实无考试时返回空数组。
     const examResult = await collectExams(studentId);
+    const studentCode = studentCodeFrom(printData) || await fetchAccountCode();
     return {
       phase: "schedule_api_raw",
       semester,
       printData,
+      semesterPayloads,
+      primarySemesterId,
       examRows: examResult.rows,
       examDiag: examResult.diag,
-      studentId
+      studentId,
+      studentCode
     };
   };
 
@@ -654,7 +753,11 @@
     if (current && current.status === "done") return JSON.stringify(current.result);
     if (current && current.status === "locked") return accountLockedResult();
     if (current && current.status === "error") {
-      return result("target_error", { target: mode, message: current.message || "接口读取失败" });
+      return result("target_error", {
+        target: mode,
+        message: current.message || "接口读取失败",
+        diag: current.diag || ""
+      });
     }
     if (current && current.status === "loading") return result("api_waiting");
     const next = setState({ status: "loading", startedAt: Date.now() });
@@ -669,6 +772,7 @@
       }
       next.status = "error";
       next.message = String(error && error.message || error || "接口读取失败");
+      next.diag = String(error && error.diag || "");
     });
     return result("api_waiting");
   };
@@ -720,12 +824,61 @@
     return /^[A-Za-z0-9_-]{3,40}$/.test(value) ? value : "";
   };
 
-  const busIdentity = () => {
-    let value = "";
+  const busIdentityCandidates = () => {
+    const out = [];
+    const push = (raw) => {
+      const cleaned = cleanBusIdentity(raw);
+      if (cleaned && !out.includes(cleaned)) out.push(cleaned);
+    };
+    const pushQuery = (queryString) => {
+      if (!queryString) return;
+      try {
+        const params = new URLSearchParams(queryString);
+        push(params.get("no") || params.get("NO") || params.get("gh") || params.get("GH"));
+      } catch (ignored) {}
+    };
+    pushQuery(location.search || "");
+    const hash = String(location.hash || "");
+    const hashQ = hash.indexOf("?");
+    if (hashQ >= 0) pushQuery(hash.slice(hashQ + 1));
+    try { push(localStorage.getItem("NO")); } catch (ignored) {}
+    push(BUS_NO);
+    try { push(window.__aoxiangBusNo); } catch (ignored) {}
+    for (const key of ["no", "GH", "gh", "userNo", "userCode", "studentNo", "xh"]) {
+      try { push(localStorage.getItem(key)); } catch (ignored) {}
+      try { push(sessionStorage.getItem(key)); } catch (ignored) {}
+    }
+    try { push(sessionStorage.getItem("NO")); } catch (ignored) {}
     try {
-      value = cleanBusIdentity(localStorage.getItem("NO"));
+      const vue = document.querySelector("#app") && document.querySelector("#app").__vue__;
+      const query = vue && vue.$route && vue.$route.query;
+      if (query) push(query.no || query.NO || query.gh || query.GH);
+      const st = vue && vue.$store && vue.$store.state;
+      if (st && typeof st === "object") {
+        push(st.no || st.NO || st.gh || st.GH || st.userNo || st.studentNo);
+        if (st.user && typeof st.user === "object") {
+          push(st.user.no || st.user.NO || st.user.gh || st.user.GH || st.user.code);
+        }
+      }
     } catch (ignored) {}
-    if (!value) value = cleanBusIdentity(BUS_NO);
+    return out;
+  };
+
+  const busStorageKeySummary = () => {
+    const ls = [];
+    const ss = [];
+    try {
+      for (let i = 0; i < localStorage.length && ls.length < 12; i++) ls.push(localStorage.key(i));
+    } catch (ignored) {}
+    try {
+      for (let i = 0; i < sessionStorage.length && ss.length < 12; i++) ss.push(sessionStorage.key(i));
+    } catch (ignored) {}
+    return "ls=[" + ls.join(",") + "] ss=[" + ss.join(",") + "]";
+  };
+
+  const busIdentity = () => {
+    const candidates = busIdentityCandidates();
+    const value = candidates.length ? candidates[0] : "";
     if (value) {
       try { localStorage.setItem("NO", value); } catch (ignored) {}
     }
@@ -761,6 +914,17 @@
     return Array.isArray(data) ? data : [];
   };
 
+  const busReservationList = (response) => {
+    if (!response || response.data == null) return null;
+    const data = response.data;
+    if (Array.isArray(data)) return data;
+    if (typeof data !== "object") return null;
+    for (const key of ["list", "List", "rows", "Rows", "data", "Data", "items", "Items"]) {
+      if (Array.isArray(data[key])) return data[key];
+    }
+    return null;
+  };
+
   const busResponseError = (response) => {
     if (!response) return "校车接口无响应";
     const values = [
@@ -786,68 +950,110 @@
     /用户不存在|工号不存在|未找到用户|未找到该用户|账号不存在/.test(String(message || ""));
 
   const collectBus = async () => {
-    let no = busIdentity();
-    if (!no) throw new Error("校车身份参数缺失，请先成功更新课表后重试");
+    const candidates = busIdentityCandidates();
+    const diagParts = ["cands=" + candidates.length, busStorageKeySummary()];
+    let no = candidates.length ? candidates[0] : "";
+    if (!no) {
+      const err = new Error("校车身份参数缺失，请先成功更新课表后重试");
+      err.diag = diagParts.join(" | ");
+      throw err;
+    }
+    try { localStorage.setItem("NO", no); } catch (ignored) {}
 
-    // The bus site occasionally leaves an old NO in WebView localStorage after
-    // an account switch. Verify it through the read-only home menu first; when
-    // the server rejects it, retry once with the current portal account.
+    // Verify candidate identities via GetIcon; keep every candidate not explicitly
+    // rejected as an unknown user so we can retry GetMyAppointment if needed.
     let identityError = "";
     let iconResponse = null;
-    try {
-      iconResponse = await busPost("/api/GetIcon", { GH: no, no });
-      const error = busFailed(iconResponse) ? busResponseError(iconResponse) : "";
-      if (isUnknownBusUser(error)) identityError = error;
-    } catch (error) {
-      // GetIcon is only an identity probe. A WAF/network failure must not
-      // invalidate otherwise successful appointment data.
-      identityError = "";
-    }
-    if (identityError && isUnknownBusUser(identityError) &&
-        String(BUS_NO || "").trim() && String(BUS_NO).trim() !== no) {
-      no = String(BUS_NO).trim();
-      try { localStorage.removeItem("NO"); } catch (ignored) {}
-      try { localStorage.setItem("NO", no); } catch (ignored) {}
-      identityError = "";
+    const usableCandidates = [];
+    for (let idx = 0; idx < candidates.length; idx++) {
+      const candidate = candidates[idx];
       try {
-        iconResponse = await busPost("/api/GetIcon", { GH: no, no });
-        const error = busFailed(iconResponse) ? busResponseError(iconResponse) : "";
-        identityError = isUnknownBusUser(error) ? error : "";
+        const probe = await busPost("/api/GetIcon", { GH: candidate, no: candidate });
+        const error = busFailed(probe) ? busResponseError(probe) : "";
+        if (!isUnknownBusUser(error)) {
+          if (!iconResponse) iconResponse = probe;
+          usableCandidates.push(candidate);
+          diagParts.push("icon#" + idx + ":ok(len=" + candidate.length + ")");
+        } else {
+          if (!identityError) identityError = error;
+          diagParts.push("icon#" + idx + ":unknown(len=" + candidate.length + ")");
+        }
       } catch (error) {
-        identityError = "";
+        usableCandidates.push(candidate);
+        diagParts.push("icon#" + idx + ":err");
       }
     }
+    if (usableCandidates.length) {
+      no = usableCandidates[0];
+      identityError = "";
+    }
+    try { localStorage.setItem("NO", no); } catch (ignored) {}
+    diagParts.push("noLen=" + no.length);
     const today = new Date();
     const tomorrow = new Date(today.getTime() + 24 * 3600 * 1000);
 
-    // 我的预约：「待核验」是页面默认筛选，再补一次不带状态的查询，
-    // 以免审核中的记录被过滤掉。两次结果按内容去重。
+    // 我的预约：先查默认「待核验」与不带状态的全部查询；若不带状态失败或结果为空，
+    // 再补查常见状态枚举；若有其他候选工号/学号且当前为空，也自动尝试一次。
     const reservations = [];
     const seen = new Set();
     let reservationError = identityError;
     let reservationRequests = 0;
-    for (const status of ["待核验", ""]) {
+    const queryReservationStatus = async (targetNo, status, prefix) => {
+      const tag = (prefix || "") + (status || "ALL");
       let response;
       try {
-        response = await busPost("/api/GetMyAppointment", { YYRGH: no, YYZT: status, no });
+        response = await busPost("/api/GetMyAppointment", { YYRGH: targetNo, YYZT: status, no: targetNo });
       } catch (error) {
-        if (!reservationError) reservationError = String(error && error.message || error || "").trim();
-        continue;
+        const msg = String(error && error.message || error || "").trim();
+        diagParts.push(tag + ":err(" + msg.slice(0, 24) + ")");
+        if (!reservationError) reservationError = msg;
+        return false;
       }
-      if (busFailed(response) || !response.data ||
-          !Array.isArray(response.data.list)) {
-        if (!reservationError) reservationError = busResponseError(response);
-        continue;
+      const list = busReservationList(response);
+      if (busFailed(response) || !list) {
+        const msg = busResponseError(response);
+        diagParts.push(tag + ":fail(" + msg.slice(0, 24) + ")");
+        if (!reservationError) reservationError = msg;
+        return false;
       }
       reservationRequests += 1;
-      const data = response && response.data;
-      const list = data && Array.isArray(data.list) ? data.list : [];
+      diagParts.push(tag + ":" + list.length);
       list.forEach((item) => {
         const key = JSON.stringify(item);
         if (seen.has(key)) return;
         seen.add(key);
         reservations.push(item);
       });
+      return true;
+    };
+
+    const queryReservationsFor = async (targetNo, prefix) => {
+      await queryReservationStatus(targetNo, "待核验", prefix);
+      const allOk = await queryReservationStatus(targetNo, "", prefix);
+      if (!allOk || reservations.length === 0) {
+        await queryReservationStatus(targetNo, "已预约", prefix);
+        await queryReservationStatus(targetNo, "待审核", prefix);
+        await queryReservationStatus(targetNo, "已核验", prefix);
+      }
+    };
+
+    await queryReservationsFor(no, "");
+    if (reservations.length === 0 && usableCandidates.length > 1) {
+      for (let idx = 1; idx < usableCandidates.length && reservations.length === 0; idx++) {
+        const alt = usableCandidates[idx];
+        await queryReservationsFor(alt, "alt" + idx + ":");
+        if (reservations.length > 0) {
+          no = alt;
+          try { localStorage.setItem("NO", no); } catch (ignored) {}
+          diagParts.push("switchedAlt=" + idx + "(len=" + no.length + ")");
+        }
+      }
+    }
+    if (reservationRequests > 0) {
+      reservationError = "";
+    }
+    if (reservations.length && reservations[0] && typeof reservations[0] === "object") {
+      diagParts.push("keys=" + Object.keys(reservations[0]).slice(0, 20).join(","));
     }
 
     let routesResponse = null;
@@ -907,15 +1113,16 @@
       icon: iconResponse,
       routes: routesResponse,
       reservations: {
-        isSuccess: reservationRequests === 2,
+        isSuccess: reservationRequests > 0,
         data: { list: reservations },
         message: reservationError
       },
       tripGroups: groups,
       routesComplete,
-      reservationsComplete: reservationRequests === 2,
+      reservationsComplete: reservationRequests > 0,
       tripsComplete: routesComplete && tripResponses === tripRequests,
-      reservationError
+      reservationError,
+      reservationDiag: diagParts.join(" | ")
     };
   };
 

@@ -46,7 +46,7 @@ import cn.nwpu.campus.shared.ui.MochiKmpListPickerRow
 import cn.nwpu.campus.shared.ui.MochiKmpPickerSheet
 import cn.nwpu.campus.shared.ui.MochiKmpRow
 import cn.nwpu.campus.shared.ui.MochiKmpSection
-import cn.nwpu.campus.shared.ui.MochiKmpSwitch
+import cn.nwpu.campus.shared.ui.MochiKmpSwitchRow
 import cn.nwpu.campus.shared.ui.MochiKmpTextField
 import cn.nwpu.campus.shared.ui.MochiKmpTheme
 import cn.nwpu.campus.shared.ui.MochiKmpTopBar
@@ -258,44 +258,39 @@ fun SettingsAppearancePage(
             ) {
                 item(key = "appearance-pages") {
                     MochiKmpSection(header = "页面") {
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "事项页面",
+                            checked = prefs.mattersEnabled,
                             leading = { MochiKmpIcon("list-todo") },
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.mattersEnabled,
-                                    onCheckedChange = { enabled ->
-                                        if (!enabled && prefs.startupTabIndex == CampusTabId.Matters.androidIndex) {
-                                            ui.updatePreference("matters_enabled" to false, "startup_tab" to 0)
-                                        } else {
-                                            ui.updatePreference("matters_enabled" to enabled)
-                                        }
-                                    },
-                                )
-                            },
                             showDivider = true,
+                            onCheckedChange = { enabled ->
+                                if (!enabled && prefs.startupTabIndex == CampusTabId.Matters.androidIndex) {
+                                    ui.updatePreference("matters_enabled" to false, "startup_tab" to 0)
+                                } else {
+                                    ui.updatePreference("matters_enabled" to enabled)
+                                }
+                            },
                         )
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "课表显示考试",
+                            checked = prefs.scheduleShowExams,
                             leading = { MochiKmpIcon("calendar-days") },
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.scheduleShowExams,
-                                    onCheckedChange = { ui.updatePreference("schedule_show_exams" to it) },
-                                )
-                            },
                             showDivider = true,
+                            onCheckedChange = { ui.updatePreference("schedule_show_exams" to it) },
                         )
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "关闭成绩指示",
+                            checked = prefs.gradeIndicatorDisabled,
                             leading = { MochiKmpIcon("chart-bar") },
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.gradeIndicatorDisabled,
-                                    onCheckedChange = { ui.updatePreference("grade_indicator_disabled" to it) },
-                                )
-                            },
                             showDivider = true,
+                            onCheckedChange = { ui.updatePreference("grade_indicator_disabled" to it) },
+                        )
+                        MochiKmpSwitchRow(
+                            title = "显示成绩详细信息",
+                            checked = prefs.gradeShowDetail,
+                            leading = { MochiKmpIcon("file-text") },
+                            showDivider = true,
+                            onCheckedChange = { ui.updatePreference("grade_show_detail" to it) },
                         )
                         MochiKmpListPickerRow(
                             title = "成绩右侧显示",
@@ -348,17 +343,13 @@ fun SettingsAppearancePage(
                             },
                         )
                         if (supportsMonet) {
-                            MochiKmpRow(
+                            MochiKmpSwitchRow(
                                 title = "壁纸动态取色",
                                 subtitle = "跟随系统壁纸提取 Material You 配色",
+                                checked = prefs.monetEnabled,
                                 leading = { MochiKmpIcon("palette") },
-                                trailing = {
-                                    MochiKmpSwitch(
-                                        checked = prefs.monetEnabled,
-                                        onCheckedChange = { ui.updatePreference("mochi_monet_enabled" to it) },
-                                    )
-                                },
                                 showDivider = true,
+                                onCheckedChange = { ui.updatePreference("mochi_monet_enabled" to it) },
                             )
                         }
                         Column(
@@ -410,6 +401,8 @@ fun SettingsNotificationsPage(
     val courseLeadLabels = remember { COURSE_LEAD_OPTIONS.map { "提前 $it 分钟" } }
     val examLeadLabels = remember { EXAM_LEAD_OPTIONS.map { "提前 $it 分钟" } }
     val busLeadLabels = remember { BUS_LEAD_OPTIONS.map { "提前 $it 分钟" } }
+    val liveModeOptions = remember { listOf("默认", "普通通知", "灵动岛通知") }
+    val liveModeValues = remember { listOf("default", "normal", "island") }
 
     val courseLeadIdx = remember(prefs.courseReminderMinutes) {
         closestOptionIndex(COURSE_LEAD_OPTIONS, prefs.courseReminderMinutes)
@@ -419,6 +412,9 @@ fun SettingsNotificationsPage(
     }
     val busLeadIdx = remember(prefs.busDepartureReminderMinutes) {
         closestOptionIndex(BUS_LEAD_OPTIONS, prefs.busDepartureReminderMinutes)
+    }
+    val liveModeIdx = remember(prefs.liveUpdateMode) {
+        liveModeValues.indexOf(prefs.liveUpdateMode).coerceAtLeast(0)
     }
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
@@ -436,30 +432,46 @@ fun SettingsNotificationsPage(
                 item(key = "notify-live-updates") {
                     MochiKmpSection(
                         header = "实时日程提醒（Live Updates）",
-                        footer = "上课、考试与校车发车前将以实时更新样式推送开始时间与地点，并在结束后 5 分钟自动收起。",
                     ) {
                         if (snapshot.supportsPromotedNotifications) {
                             MochiKmpRow(
                                 title = "实时更新（灵动岛）权限",
-                                subtitle = "允许状态栏胶囊与锁屏实时展示",
                                 value = if (snapshot.promotedNotificationsAllowed) "已允许" else "去开启",
-                                leading = { MochiKmpIcon("sparkles") },
+                                leading = { MochiKmpIcon("shield") },
                                 chevron = true,
                                 showDivider = true,
                                 onClick = { ui.sendAction("promoted_notifications") },
                             )
                         }
+                        MochiKmpListPickerRow(
+                            title = "通知样式",
+                            options = liveModeOptions,
+                            selectedIndex = liveModeIdx,
+                            leading = { MochiKmpIcon("sparkles") },
+                            showDivider = true,
+                            onSelect = { idx ->
+                                liveModeValues.getOrNull(idx)?.let { mode ->
+                                    ui.updatePreference("live_update_mode" to mode)
+                                }
+                            },
+                        )
                         MochiKmpRow(
-                            title = "课程上课提醒",
-                            subtitle = "课前推送上课时间与地点",
-                            leading = { MochiKmpIcon("book-open") },
+                            title = "测试通知效果",
+                            leading = { MochiKmpIcon("send") },
                             trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.courseReminderEnabled,
-                                    onCheckedChange = { ui.updatePreference("course_reminder_enabled" to it) },
+                                MochiKmpButton(
+                                    text = "发送通知",
+                                    onClick = { ui.sendAction("test_live_notification", prefs.liveUpdateMode) },
                                 )
                             },
                             showDivider = true,
+                        )
+                        MochiKmpSwitchRow(
+                            title = "课程上课提醒",
+                            checked = prefs.courseReminderEnabled,
+                            leading = { MochiKmpIcon("book-open") },
+                            showDivider = true,
+                            onCheckedChange = { ui.updatePreference("course_reminder_enabled" to it) },
                         )
                         MochiKmpExpandable(visible = prefs.courseReminderEnabled) {
                             MochiKmpListPickerRow(
@@ -473,17 +485,12 @@ fun SettingsNotificationsPage(
                                 },
                             )
                         }
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "考试提醒",
-                            subtitle = "考前推送考试时间与地点",
+                            checked = prefs.examReminderEnabled,
                             leading = { MochiKmpIcon("graduation-cap") },
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.examReminderEnabled,
-                                    onCheckedChange = { ui.updatePreference("exam_reminder_enabled" to it) },
-                                )
-                            },
                             showDivider = true,
+                            onCheckedChange = { ui.updatePreference("exam_reminder_enabled" to it) },
                         )
                         MochiKmpExpandable(visible = prefs.examReminderEnabled) {
                             MochiKmpListPickerRow(
@@ -497,38 +504,31 @@ fun SettingsNotificationsPage(
                                 },
                             )
                         }
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "校车通知",
+                            checked = prefs.busNotices,
                             leading = { MochiKmpIcon("bus") },
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.busNotices,
-                                    onCheckedChange = { enabled ->
-                                        ui.updatePreference(
-                                            "bus_notices" to enabled,
-                                            "bus_departure_reminder_enabled" to (enabled && prefs.busDepartureReminder),
-                                            "bus_status_reminder_enabled" to (enabled && prefs.busStatusReminder),
-                                        )
-                                    },
+                            showDivider = prefs.busNotices,
+                            onCheckedChange = { enabled ->
+                                ui.updatePreference(
+                                    "bus_notices" to enabled,
+                                    "bus_departure_reminder_enabled" to (enabled && prefs.busDepartureReminder),
+                                    "bus_status_reminder_enabled" to (enabled && prefs.busStatusReminder),
                                 )
                             },
-                            showDivider = prefs.busNotices,
                         )
                         MochiKmpExpandable(visible = prefs.busNotices) {
-                            MochiKmpRow(
+                            MochiKmpSwitchRow(
                                 title = "发车前实时提醒",
-                                trailing = {
-                                    MochiKmpSwitch(
-                                        checked = prefs.busDepartureReminder,
-                                        onCheckedChange = { enabled ->
-                                            ui.updatePreference(
-                                                "bus_pref_departure" to enabled,
-                                                "bus_departure_reminder_enabled" to (prefs.busNotices && enabled),
-                                            )
-                                        },
+                                checked = prefs.busDepartureReminder,
+                                leading = { MochiKmpIcon("bell") },
+                                showDivider = true,
+                                onCheckedChange = { enabled ->
+                                    ui.updatePreference(
+                                        "bus_pref_departure" to enabled,
+                                        "bus_departure_reminder_enabled" to (prefs.busNotices && enabled),
                                     )
                                 },
-                                showDivider = true,
                             )
                             MochiKmpExpandable(visible = prefs.busDepartureReminder) {
                                 MochiKmpListPickerRow(
@@ -542,17 +542,14 @@ fun SettingsNotificationsPage(
                                     },
                                 )
                             }
-                            MochiKmpRow(
+                            MochiKmpSwitchRow(
                                 title = "预约状态变化提醒",
-                                trailing = {
-                                    MochiKmpSwitch(
-                                        checked = prefs.busStatusReminder,
-                                        onCheckedChange = { enabled ->
-                                            ui.updatePreference(
-                                                "bus_pref_status" to enabled,
-                                                "bus_status_reminder_enabled" to (prefs.busNotices && enabled),
-                                            )
-                                        },
+                                checked = prefs.busStatusReminder,
+                                leading = { MochiKmpIcon("refresh-cw") },
+                                onCheckedChange = { enabled ->
+                                    ui.updatePreference(
+                                        "bus_pref_status" to enabled,
+                                        "bus_status_reminder_enabled" to (prefs.busNotices && enabled),
                                     )
                                 },
                             )
@@ -562,38 +559,26 @@ fun SettingsNotificationsPage(
 
                 item(key = "notify-campus-changes") {
                     MochiKmpSection(header = "校园数据变动") {
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "成绩变化通知",
+                            checked = prefs.gradeNotices,
                             leading = { MochiKmpIcon("chart-bar") },
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.gradeNotices,
-                                    onCheckedChange = { ui.updatePreference("grade_update_notification_enabled" to it) },
-                                )
-                            },
                             showDivider = true,
+                            onCheckedChange = { ui.updatePreference("grade_update_notification_enabled" to it) },
                         )
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "课表变化通知",
+                            checked = prefs.scheduleNotices,
                             leading = { MochiKmpIcon("calendar-days") },
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.scheduleNotices,
-                                    onCheckedChange = { ui.updatePreference("schedule_update_notification_enabled" to it) },
-                                )
-                            },
                             showDivider = true,
+                            onCheckedChange = { ui.updatePreference("schedule_update_notification_enabled" to it) },
                         )
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "低电量提醒",
+                            checked = prefs.electricityNotices,
                             leading = { MochiKmpIcon("zap") },
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.electricityNotices,
-                                    onCheckedChange = { ui.updatePreference("electricity_alert_enabled" to it) },
-                                )
-                            },
                             showDivider = true,
+                            onCheckedChange = { ui.updatePreference("electricity_alert_enabled" to it) },
                         )
                         MochiKmpRow(
                             title = "低电量阈值",
@@ -732,59 +717,39 @@ fun SettingsAutoSyncPage(
                             showDivider = true,
                             onSelect = { applyAutoSyncSelection("bus", it) },
                         )
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "开机自动同步",
+                            checked = prefs.bootAutoStart,
                             leading = { MochiKmpIcon("power") },
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.bootAutoStart,
-                                    onCheckedChange = { ui.updatePreference("boot_auto_start" to it) },
-                                )
-                            },
+                            onCheckedChange = { ui.updatePreference("boot_auto_start" to it) },
                         )
                     }
                 }
 
                 item(key = "autosync-web") {
                     MochiKmpSection(header = "采集过程显示网页") {
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "成绩采集时显示网页",
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.showGradeWeb,
-                                    onCheckedChange = { ui.updatePreference("show_grade_collection_web" to it) },
-                                )
-                            },
+                            checked = prefs.showGradeWeb,
                             showDivider = true,
+                            onCheckedChange = { ui.updatePreference("show_grade_collection_web" to it) },
                         )
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "课表采集时显示网页",
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.showScheduleWeb,
-                                    onCheckedChange = { ui.updatePreference("show_schedule_collection_web" to it) },
-                                )
-                            },
+                            checked = prefs.showScheduleWeb,
                             showDivider = true,
+                            onCheckedChange = { ui.updatePreference("show_schedule_collection_web" to it) },
                         )
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "电费采集时显示网页",
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.showElectricityWeb,
-                                    onCheckedChange = { ui.updatePreference("show_electricity_collection_web" to it) },
-                                )
-                            },
+                            checked = prefs.showElectricityWeb,
                             showDivider = true,
+                            onCheckedChange = { ui.updatePreference("show_electricity_collection_web" to it) },
                         )
-                        MochiKmpRow(
+                        MochiKmpSwitchRow(
                             title = "校车采集时显示网页",
-                            trailing = {
-                                MochiKmpSwitch(
-                                    checked = prefs.showBusWeb,
-                                    onCheckedChange = { ui.updatePreference("show_bus_collection_web" to it) },
-                                )
-                            },
+                            checked = prefs.showBusWeb,
+                            onCheckedChange = { ui.updatePreference("show_bus_collection_web" to it) },
                         )
                     }
                 }

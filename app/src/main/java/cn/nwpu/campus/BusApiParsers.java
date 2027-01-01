@@ -82,27 +82,58 @@ final class BusApiParsers {
         return out;
     }
 
-    /** /api/GetMyAppointment 的 data.list：我的预约。 */
+    /** /api/GetMyAppointment 的 data.list（或直接数组）：我的预约。 */
     static List<BusModels.Reservation> reservations(JSONObject response) {
         List<BusModels.Reservation> out = new ArrayList<>();
-        JSONObject data = data(response);
-        if (data == null) return out;
-        JSONArray list = data.optJSONArray("list");
-        if (list == null) list = data.optJSONArray("List");
+        if (response == null) return out;
+        JSONArray list = array(response);
+        if (list == null) {
+            JSONObject data = data(response);
+            if (data == null) return out;
+            for (String candidate : new String[]{"list", "List", "rows", "Rows", "data", "Data", "items", "Items"}) {
+                list = data.optJSONArray(candidate);
+                if (list != null) break;
+            }
+        }
         if (list == null) return out;
         for (int i = 0; i < list.length(); i++) {
             JSONObject item = list.optJSONObject(i);
             if (item == null) continue;
             BusModels.Reservation reservation = new BusModels.Reservation();
-            reservation.orderNo = text(item, "yydh", "YYDH", "orderNo", "OrderNo", "yybh");
-            reservation.status = text(item, "yyzt", "YYZT", "status", "Status");
-            reservation.reviewer = text(item, "shr", "SHR", "reviewer");
-            reservation.routeName = text(item, "xlmc", "XLMC", "routeName", "lineName", "Name", "name");
-            reservation.date = isoDate(text(item, "ccrq", "CCRQ", "yyrq", "YYRQ", "date", "Date"));
-            reservation.departTime = isoTime(text(item, "fcsj", "FCSJ", "sjd", "SJD", "time", "Time"));
-            reservation.driverPhone = text(item, "yktyfddh", "YKTYFDDH", "driverPhone");
-            reservation.fee = text(item, "fy", "FY", "fee");
-            reservation.noticeUrl = text(item, "yyxz", "YYXZ", "noticeUrl");
+            reservation.orderNo = text(item, "yydh", "yybh", "orderNo", "orderId", "objId", "objid", "id", "djh", "bh", "code", "appointmentId");
+            reservation.status = text(item, "yyzt", "status", "zt", "state", "hyzt", "shzt", "auditStatus", "verifyStatus");
+            reservation.reviewer = text(item, "shr", "reviewer", "auditor", "shrxm");
+            reservation.routeName = text(item, "xlmc", "routeName", "lineName", "bcmc", "xl", "name", "route", "clmc", "qzd");
+            if (reservation.routeName.isEmpty()) {
+                String startSt = text(item, "startStation", "qd", "scd", "qsd", "cfd", "sfz", "qsz");
+                String endSt = text(item, "endStation", "zd", "xcd", "zdd", "mdd", "zdz");
+                if (!startSt.isEmpty() && !endSt.isEmpty()) {
+                    reservation.routeName = startSt + " → " + endSt;
+                } else if (!startSt.isEmpty()) {
+                    reservation.routeName = startSt;
+                } else if (!endSt.isEmpty()) {
+                    reservation.routeName = endSt;
+                }
+            }
+            String rawDate = text(item, "ccrq", "yyrq", "fcrq", "rq", "date", "startDate", "ccsj", "departDate", "rideDate");
+            String rawTime = text(item, "fcsj", "sjd", "ccsj", "time", "departTime", "startTime", "fcsjd", "yysjd");
+            reservation.date = isoDate(rawDate);
+            if (reservation.date.isEmpty() && !rawTime.isEmpty()) {
+                java.time.LocalDate parsedFromTime = BusModels.parseDate(rawTime);
+                if (parsedFromTime != null) reservation.date = parsedFromTime.toString();
+            }
+            reservation.departTime = isoTime(rawTime);
+            if (reservation.departTime.isEmpty() && !rawDate.isEmpty()) {
+                java.time.LocalTime parsedFromDate = BusModels.parseTime(rawDate);
+                if (parsedFromDate != null) {
+                    reservation.departTime = String.format(java.util.Locale.ROOT, "%02d:%02d",
+                            parsedFromDate.getHour(), parsedFromDate.getMinute());
+                }
+            }
+            // Note: yktyfddh is 一卡通预付订单号 (payment order ID), NOT a driver phone number.
+            reservation.driverPhone = text(item, "sjdh", "driverPhone", "lxdh", "phone", "tel");
+            reservation.fee = text(item, "fy", "je", "fee", "money", "charge", "jg", "amount");
+            reservation.noticeUrl = text(item, "yyxz", "noticeUrl");
             reservation.summary = summarize(reservation);
             if (!reservation.key().trim().isEmpty()) out.add(reservation);
         }
@@ -138,11 +169,27 @@ final class BusApiParsers {
 
     private static String text(JSONObject item, String... keys) {
         for (String key : keys) {
-            if (item.isNull(key)) continue;
+            if (!item.has(key) || item.isNull(key)) continue;
             Object raw = item.opt(key);
             if (raw == null) continue;
             String value = String.valueOf(raw).trim();
-            if (!value.isEmpty() && !"null".equals(value)) return value;
+            if (!value.isEmpty() && !"null".equalsIgnoreCase(value) && !"undefined".equalsIgnoreCase(value)) {
+                return value;
+            }
+        }
+        java.util.Iterator<String> names = item.keys();
+        while (names.hasNext()) {
+            String actualKey = names.next();
+            if (actualKey == null || item.isNull(actualKey)) continue;
+            for (String key : keys) {
+                if (!actualKey.equalsIgnoreCase(key)) continue;
+                Object raw = item.opt(actualKey);
+                if (raw == null) continue;
+                String value = String.valueOf(raw).trim();
+                if (!value.isEmpty() && !"null".equalsIgnoreCase(value) && !"undefined".equalsIgnoreCase(value)) {
+                    return value;
+                }
+            }
         }
         return "";
     }

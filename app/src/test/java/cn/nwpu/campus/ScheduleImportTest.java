@@ -237,6 +237,27 @@ public class ScheduleImportTest {
         assertEquals(ScheduleModels.RepeatRule.EVEN, slots.get(0).repeatRule);
     }
 
+    @Test public void sortsSemestersNewestFirstAndMatchesByDataSemesterFirst() {
+        ScheduleModels.Semester past = ScheduleImport.createImportedSemester(
+                new ScheduleImport.RawSemester("2025-2026秋", "358", "2025-09-01", "2026-01-18"),
+                Collections.emptyList());
+        ScheduleModels.Semester future = ScheduleImport.createImportedSemester(
+                new ScheduleImport.RawSemester("2026-2027春", "364", "2027-02-22", "2027-07-04"),
+                Collections.emptyList());
+        ScheduleModels.Semester current = ScheduleImport.createImportedSemester(
+                new ScheduleImport.RawSemester("2026-2027秋", "362", "2026-08-31", "2027-01-17"),
+                Collections.emptyList());
+
+        List<ScheduleModels.Semester> list = new java.util.ArrayList<>(Arrays.asList(past, future, current));
+        ScheduleImport.sortSemesters(list);
+
+        assertEquals("364", list.get(0).dataSemester);
+        assertEquals("362", list.get(1).dataSemester);
+        assertEquals("358", list.get(2).dataSemester);
+        assertEquals(1, ScheduleImport.findSemesterIndex(
+                list, new ScheduleImport.RawSemester("已改名学期", "362")));
+    }
+
     private static ScheduleImport.RawCourse rawCourse(String name, String code, String schedule, String semester) {
         ScheduleImport.RawCourse course = new ScheduleImport.RawCourse();
         course.name = name;

@@ -53,6 +53,7 @@ public final class ScheduleImport {
     public static class ParsedData {
         public List<RawSemester> semesters = new ArrayList<>();
         public List<RawCourse> courses = new ArrayList<>();
+        public String primaryDataSemester = "";
     }
 
     private static final Pattern CHINESE_SECTION_RANGE = Pattern.compile("第(十一|十二|十三|十四|十五|十六|十七|十八|十九|二十|一|二|三|四|五|六|七|八|九|十)节[~至\\-—]?第?(十一|十二|十三|十四|十五|十六|十七|十八|十九|二十|一|二|三|四|五|六|七|八|九|十)?节");
@@ -71,6 +72,7 @@ public final class ScheduleImport {
 
     public static ParsedData parsePayload(JSONObject payload) {
         ParsedData result = new ParsedData();
+        result.primaryDataSemester = payload.optString("primarySemesterId", "").trim();
         JSONArray semesters = payload.optJSONArray("semesters");
         JSONArray courses = payload.optJSONArray("courses");
         if (semesters != null) {
@@ -151,6 +153,48 @@ public final class ScheduleImport {
         saved.weekCount = term.weekCount;
         saved.startDate = term.startDate;
         saved.endDate = term.endDate;
+    }
+
+    static int findSemesterIndex(List<ScheduleModels.Semester> semesters, RawSemester raw) {
+        if (semesters == null || raw == null) return -1;
+        String rawId = raw.dataSemester == null ? "" : raw.dataSemester.trim();
+        if (!rawId.isEmpty() && !"current".equals(rawId)) {
+            for (int i = 0; i < semesters.size(); i++) {
+                ScheduleModels.Semester s = semesters.get(i);
+                if (s != null && s.dataSemester != null && rawId.equals(s.dataSemester.trim())) {
+                    return i;
+                }
+            }
+        }
+        String rawName = raw.name == null ? "" : raw.name.trim();
+        if (!rawName.isEmpty()) {
+            for (int i = 0; i < semesters.size(); i++) {
+                ScheduleModels.Semester s = semesters.get(i);
+                if (s != null && s.name != null && rawName.equals(s.name.trim())) {
+                    return i;
+                }
+            }
+        }
+        return -1;
+    }
+
+    static void sortSemesters(List<ScheduleModels.Semester> semesters) {
+        if (semesters == null || semesters.size() <= 1) return;
+        semesters.sort((a, b) -> {
+            String sa = a == null || a.startDate == null ? "" : a.startDate.trim();
+            String sb = b == null || b.startDate == null ? "" : b.startDate.trim();
+            if (!sa.isEmpty() && !sb.isEmpty()) {
+                int cmp = sb.compareTo(sa);
+                if (cmp != 0) return cmp;
+            } else if (!sa.isEmpty()) {
+                return -1;
+            } else if (!sb.isEmpty()) {
+                return 1;
+            }
+            String na = a == null || a.name == null ? "" : a.name.trim();
+            String nb = b == null || b.name == null ? "" : b.name.trim();
+            return nb.compareTo(na);
+        });
     }
 
     private static String identity(ScheduleModels.Course course) {

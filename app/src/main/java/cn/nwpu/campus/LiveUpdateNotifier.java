@@ -17,6 +17,9 @@ import android.os.Bundle;
 
 import org.json.JSONObject;
 
+import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -28,6 +31,11 @@ import java.util.Set;
  */
 final class LiveUpdateNotifier {
     static final String CHANNEL_ID = "live_updates";
+    static final String PREF_MODE = "live_update_mode";
+    static final String MODE_DEFAULT = "default";
+    static final String MODE_NORMAL = "normal";
+    static final String MODE_ISLAND = "island";
+    private static final String TEST_EVENT_KEY = "test:live_update_preview";
     private static final String EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing";
     private static final String EXTRA_MIUI_FOCUS_PARAM = "miui.focus.param";
     private static final String EXTRA_MIUI_FOCUS_PICS = "miui.focus.pics";
@@ -38,6 +46,44 @@ final class LiveUpdateNotifier {
     private static final int ID_SPAN = 900;
 
     private LiveUpdateNotifier() {}
+
+    static String normalizeMode(String raw) {
+        if (MODE_NORMAL.equals(raw)) return MODE_NORMAL;
+        if (MODE_ISLAND.equals(raw)) return MODE_ISLAND;
+        return MODE_DEFAULT;
+    }
+
+    static String loadMode(SharedPreferences store) {
+        if (store == null) return MODE_DEFAULT;
+        return normalizeMode(store.getString(PREF_MODE, MODE_DEFAULT));
+    }
+
+    /**
+     * 判断当前通知样式在当前设备上是否预期以灵动岛 / Live Updates 形态展示。
+     */
+    static boolean isIslandEffective(Context context, String rawMode) {
+        String mode = normalizeMode(rawMode);
+        if (MODE_NORMAL.equals(mode)) return false;
+        if (MODE_ISLAND.equals(mode)) return true;
+        if (Build.VERSION.SDK_INT >= 36) {
+            if (isHyperOsDevice()) return true;
+            if (context != null) {
+                NotificationManager nm = context.getSystemService(NotificationManager.class);
+                if (nm != null) {
+                    try {
+                        return nm.canPostPromotedNotifications();
+                    } catch (Exception ignored) {}
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isHyperOsDevice() {
+        String brand = ((Build.BRAND == null ? "" : Build.BRAND) + " "
+                + (Build.MANUFACTURER == null ? "" : Build.MANUFACTURER)).toLowerCase(Locale.US);
+        return brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco");
+    }
 
     static void ensureChannel(Context context) {
         if (Build.VERSION.SDK_INT < 26) return;
@@ -71,16 +117,62 @@ final class LiveUpdateNotifier {
         store.edit().putStringSet(PREF_DISMISSED_KEYS, next).apply();
     }
 
+    static void clearDismissed(SharedPreferences store, String key) {
+        if (store == null || key == null || key.isEmpty()) return;
+        Set<String> prev = store.getStringSet(PREF_DISMISSED_KEYS, null);
+        if (prev == null || !prev.contains(key)) return;
+        Set<String> next = new HashSet<>(prev);
+        next.remove(key);
+        store.edit().putStringSet(PREF_DISMISSED_KEYS, next).apply();
+    }
+
     static boolean post(Context context, SharedPreferences store,
                         CampusReminderPolicy.ReminderEvent event, long now) {
+        return postInternal(context, store, event, now, loadMode(store), false);
+    }
+
+    static boolean postTest(Context context, SharedPreferences store, String modeOverride) {
+        if (context == null || store == null) return false;
+        clearDismissed(store, TEST_EVENT_KEY);
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager != null) {
+            manager.cancel(notificationIdFor(TEST_EVENT_KEY));
+        }
+        long now = System.currentTimeMillis();
+        LocalTime sampleTime = Instant.ofEpochMilli(now + 15L * 60_000L)
+                .atZone(ZoneId.systemDefault())
+                .toLocalTime();
+        String clock = String.format(Locale.US, "%02d:%02d", sampleTime.getHour(), sampleTime.getMinute());
+        CampusReminderPolicy.ReminderEvent sample = new CampusReminderPolicy.ReminderEvent(
+                TEST_EVENT_KEY,
+                CampusReminderPolicy.KIND_COURSE,
+                "测试课程提醒",
+                clock,
+                "教西C3-103",
+                now + 15L * 60_000L,
+                now + 2L * 60_000L,
+                15L * 60_000L,
+                1);
+        String mode = (modeOverride == null || modeOverride.isEmpty())
+                ? loadMode(store)
+                : normalizeMode(modeOverride);
+        return postInternal(context, store, sample, now, mode, true);
+    }
+
+    private static boolean postInternal(Context context, SharedPreferences store,
+                                        CampusReminderPolicy.ReminderEvent event, long now,
+                                        String rawMode, boolean isTest) {
         if (context == null || store == null || event == null) return false;
-        if (isDismissed(store, event.key)) return false;
+        if (!isTest && isDismissed(store, event.key)) return false;
         if (Build.VERSION.SDK_INT >= 33
                 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return false;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) return false;
         ensureChannel(context);
+
+        String mode = normalizeMode(rawMode);
+        boolean normalOnly = MODE_NORMAL.equals(mode);
 
         int id = notificationIdFor(event.key);
         int accentColor = resolveAccentColor(context, store);
@@ -99,14 +191,6 @@ final class LiveUpdateNotifier {
         PendingIntent contentPending = PendingIntent.getActivity(context, id, openIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        Intent dismissIntent = new Intent(context, CampusReminderReceiver.class)
-                .setAction(CampusReminderReceiver.ACTION_DISMISS)
-                .setData(Uri.parse("aoxiang://liveupdate/" + Uri.encode(event.key)))
-                .putExtra(CampusReminderReceiver.EXTRA_EVENT_KEY, event.key)
-                .putExtra(CampusReminderReceiver.EXTRA_NOTIFICATION_ID, id);
-        PendingIntent dismissPending = PendingIntent.getBroadcast(context, id + 1000, dismissIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(context, CHANNEL_ID)
                 : new Notification.Builder(context);
@@ -119,38 +203,55 @@ final class LiveUpdateNotifier {
                 .setCategory(Notification.CATEGORY_EVENT)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setColor(accentColor)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setAutoCancel(false)
-                .setShowWhen(false)
+                .setOnlyAlertOnce(!isTest)
                 .setUsesChronometer(false)
-                .setContentIntent(contentPending)
-                .addAction(new Notification.Action.Builder(
-                        Icon.createWithResource(context, R.drawable.ic_arrow_back),
-                        "关闭提醒",
-                        dismissPending).build());
+                .setContentIntent(contentPending);
 
-        long remainingToEnd = event.windowEndMillis() - now;
-        if (Build.VERSION.SDK_INT >= 26 && remainingToEnd > 0L) {
-            builder.setTimeoutAfter(Math.max(15_000L, remainingToEnd));
+        if (normalOnly) {
+            builder.setOngoing(false)
+                    .setAutoCancel(true)
+                    .setShowWhen(true);
+        } else {
+            Intent dismissIntent = new Intent(context, CampusReminderReceiver.class)
+                    .setAction(CampusReminderReceiver.ACTION_DISMISS)
+                    .setData(Uri.parse("aoxiang://liveupdate/" + Uri.encode(event.key)))
+                    .putExtra(CampusReminderReceiver.EXTRA_EVENT_KEY, event.key)
+                    .putExtra(CampusReminderReceiver.EXTRA_NOTIFICATION_ID, id);
+            PendingIntent dismissPending = PendingIntent.getBroadcast(context, id + 1000, dismissIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+            builder.setOngoing(true)
+                    .setAutoCancel(false)
+                    .setShowWhen(false)
+                    .addAction(new Notification.Action.Builder(
+                            Icon.createWithResource(context, R.drawable.ic_arrow_back),
+                            "关闭提醒",
+                            dismissPending).build());
+
+            Bundle extras = new Bundle();
+            if (Build.VERSION.SDK_INT >= 36) {
+                extras.putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true);
+                builder.setShortCriticalText(chipText);
+            } else if (MODE_ISLAND.equals(mode)) {
+                extras.putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true);
+            }
+            String focusParam = buildHyperIslandParam(leftText, rightText, title, text, accentColor);
+            if (focusParam != null) {
+                extras.putString(EXTRA_MIUI_FOCUS_PARAM, focusParam);
+                Bundle pics = new Bundle();
+                pics.putParcelable(KEY_FOCUS_PIC_ICON, whiteIcon);
+                extras.putBundle(EXTRA_MIUI_FOCUS_PICS, pics);
+            }
+            builder.addExtras(extras);
         }
 
-        Bundle extras = new Bundle();
-        if (Build.VERSION.SDK_INT >= 36) {
-            extras.putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true);
-            builder.setShortCriticalText(chipText);
+        long timeoutMs = isTest ? 2L * 60_000L : (event.windowEndMillis() - now);
+        if (Build.VERSION.SDK_INT >= 26 && timeoutMs > 0L) {
+            builder.setTimeoutAfter(Math.max(15_000L, timeoutMs));
         }
-        String focusParam = buildHyperIslandParam(leftText, rightText, title, text, accentColor);
-        if (focusParam != null) {
-            extras.putString(EXTRA_MIUI_FOCUS_PARAM, focusParam);
-            Bundle pics = new Bundle();
-            pics.putParcelable(KEY_FOCUS_PIC_ICON, whiteIcon);
-            extras.putBundle(EXTRA_MIUI_FOCUS_PICS, pics);
-        }
-        builder.addExtras(extras);
 
         manager.notify(id, builder.build());
-        rememberActiveId(store, id);
+        if (!isTest) rememberActiveId(store, id);
         return true;
     }
 
@@ -214,6 +315,20 @@ final class LiveUpdateNotifier {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager != null) manager.cancel(id);
         if (store != null) forgetActiveId(store, id);
+    }
+
+    static void cancelAllActive(Context context, SharedPreferences store) {
+        if (context == null || store == null) return;
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        Set<String> prev = store.getStringSet(PREF_ACTIVE_IDS, null);
+        if (prev != null && manager != null) {
+            for (String raw : prev) {
+                try {
+                    manager.cancel(Integer.parseInt(raw));
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+        store.edit().putStringSet(PREF_ACTIVE_IDS, new HashSet<>()).apply();
     }
 
     static void reconcileActive(Context context, SharedPreferences store, Set<Integer> currentActiveIds) {

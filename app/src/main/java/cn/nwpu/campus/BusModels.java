@@ -25,29 +25,93 @@ public final class BusModels {
         return date == null ? "" : date.toString();
     }
 
-    /** yyyy/M/d、yyyy-MM-dd、yyyy/M/d HH:mm 都能解析，失败返回 null。 */
+    /** yyyy/M/d、yyyy-MM-dd、yyyy.M.d、yyyy年M月d日、今天/明天/后天、M月d日 以及带时刻的字符串都能解析，失败返回 null。 */
     public static LocalDate parseDate(String raw) {
+        return parseDate(raw, LocalDate.now());
+    }
+
+    public static LocalDate parseDate(String raw, LocalDate today) {
         String value = raw == null ? "" : raw.trim();
         if (value.isEmpty()) return null;
         int space = value.indexOf(' ');
-        if (space > 0) value = value.substring(0, space);
+        String head = space > 0 ? value.substring(0, space) : value;
         try {
-            return LocalDate.parse(value, DateTimeFormatter.ISO_LOCAL_DATE);
+            return LocalDate.parse(head, DateTimeFormatter.ISO_LOCAL_DATE);
         } catch (DateTimeParseException ignored) {}
         try {
-            return LocalDate.parse(value, API_DATE);
+            return LocalDate.parse(head, API_DATE);
         } catch (DateTimeParseException ignored) {}
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(\\d{4})[-/.年](\\d{1,2})[-/.月](\\d{1,2})")
+                .matcher(value);
+        if (m.find()) {
+            try {
+                return LocalDate.of(
+                        Integer.parseInt(m.group(1)),
+                        Integer.parseInt(m.group(2)),
+                        Integer.parseInt(m.group(3)));
+            } catch (Exception ignored) {}
+        }
+        java.util.regex.Matcher compact = java.util.regex.Pattern
+                .compile("^(\\d{4})(\\d{2})(\\d{2})(?:\\D.*)?$")
+                .matcher(value);
+        if (compact.find()) {
+            try {
+                return LocalDate.of(
+                        Integer.parseInt(compact.group(1)),
+                        Integer.parseInt(compact.group(2)),
+                        Integer.parseInt(compact.group(3)));
+            } catch (Exception ignored) {}
+        }
+        java.util.regex.Matcher dotNet = java.util.regex.Pattern
+                .compile("/Date\\((-?\\d+)(?:[+-]\\d{4})?\\)/")
+                .matcher(value);
+        if (dotNet.find()) {
+            try {
+                long millis = Long.parseLong(dotNet.group(1));
+                return java.time.Instant.ofEpochMilli(millis)
+                        .atZone(java.time.ZoneId.systemDefault())
+                        .toLocalDate();
+            } catch (Exception ignored) {}
+        }
+        LocalDate base = today == null ? LocalDate.now() : today;
+        if (value.contains("大后天")) return base.plusDays(3);
+        if (value.contains("后天") || value.contains("后日")) return base.plusDays(2);
+        if (value.contains("明天") || value.contains("明日")) return base.plusDays(1);
+        if (value.contains("今天") || value.contains("今日")) return base;
+        if (value.contains("昨天") || value.contains("昨日")) return base.minusDays(1);
+        if (value.contains("前天")) return base.minusDays(2);
+        java.util.regex.Matcher md = java.util.regex.Pattern
+                .compile("(?<![\\d:])(\\d{1,2})[-/.月](\\d{1,2})(?:日|号)?(?![\\d:])")
+                .matcher(value);
+        if (md.find()) {
+            try {
+                int month = Integer.parseInt(md.group(1));
+                int day = Integer.parseInt(md.group(2));
+                LocalDate candidate = LocalDate.of(base.getYear(), month, day);
+                if (candidate.isBefore(base.minusDays(180))) {
+                    candidate = LocalDate.of(base.getYear() + 1, month, day);
+                }
+                return candidate;
+            } catch (Exception ignored) {}
+        }
         return null;
     }
 
-    /** HH:mm / H:mm / HH:mm:ss 都能解析，失败返回 null。 */
+    /** HH:mm / H:mm / HH:mm:ss / yyyy-MM-dd HH:mm / 08:30-09:00 都能解析，失败返回 null。 */
     public static LocalTime parseTime(String raw) {
         String value = raw == null ? "" : raw.trim();
         if (value.isEmpty()) return null;
-        if (value.length() > 5) value = value.substring(0, 5);
-        try {
-            return LocalTime.parse(value, CLOCK);
-        } catch (DateTimeParseException ignored) {}
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(\\d{1,2}):(\\d{2})")
+                .matcher(value);
+        if (m.find()) {
+            try {
+                return LocalTime.of(
+                        Integer.parseInt(m.group(1)),
+                        Integer.parseInt(m.group(2)));
+            } catch (Exception ignored) {}
+        }
         return null;
     }
 
