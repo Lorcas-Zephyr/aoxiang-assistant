@@ -26,8 +26,9 @@ public final class BusStorage {
     }
 
     static String resolveIdentity(SharedPreferences store, String fallback) {
-        String saved = cleanIdentity(store.getString(KEY_NO, ""));
-        return saved.isEmpty() ? cleanIdentity(fallback) : saved;
+        String account = cleanIdentity(fallback);
+        if (!account.isEmpty()) return account;
+        return cleanIdentity(store.getString(KEY_NO, ""));
     }
 
     static void rememberIdentity(SharedPreferences store, Object value) {
@@ -36,6 +37,12 @@ public final class BusStorage {
         if (!identity.equals(store.getString(KEY_NO, ""))) {
             store.edit().putString(KEY_NO, identity).apply();
         }
+    }
+
+    /** Only seeds KEY_NO when no verified account/student code is saved yet. */
+    static void rememberFallbackIdentity(SharedPreferences store, Object value) {
+        if (!cleanIdentity(store.getString(KEY_NO, "")).isEmpty()) return;
+        rememberIdentity(store, value);
     }
 
     public static BusModels.Snapshot load(SharedPreferences store) {

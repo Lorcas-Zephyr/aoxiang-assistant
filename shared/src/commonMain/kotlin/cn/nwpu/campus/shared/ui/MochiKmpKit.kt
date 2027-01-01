@@ -1003,6 +1003,42 @@ internal fun mochiRubberBand(overshoot: Float, dimension: Float, maxPull: Float)
 }
 
 /**
+ * Settings-style switch row where tapping anywhere on the row (or tapping/dragging the switch)
+ * toggles the value cleanly with Mochi press feedback and tactile haptics, matching MochiKmpListPickerRow.
+ */
+@Composable
+fun MochiKmpSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    showDivider: Boolean = false,
+) {
+    val haptic = rememberMochiHaptic()
+    MochiKmpRow(
+        title = title,
+        modifier = modifier,
+        subtitle = subtitle,
+        leading = leading,
+        trailing = {
+            MochiKmpSwitch(
+                checked = checked,
+                onCheckedChange = { next -> if (enabled) onCheckedChange(next) },
+            )
+        },
+        enabled = enabled,
+        showDivider = showDivider,
+        onClick = {
+            haptic(MochiHapticKind.Click)
+            onCheckedChange(!checked)
+        },
+    )
+}
+
+/**
  * Tactile Mochi Switch supporting BOTH tap AND finger drag-to-toggle with live thumb tracking,
  * press thumb elongation (`24.dp -> 29.dp`), outer-track micro rubber-band, and crisp haptics.
  */

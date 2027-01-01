@@ -3781,6 +3781,17 @@ public class MainActivity extends ComponentActivity {
                         } else if ("waiting".equals(phase) || "api_waiting".equals(phase)) {
                             status.setText("正在读取数据…");
                         } else if ("target_error".equals(phase)) {
+                            String message = payload.optString("message", "接口读取失败，请稍后重试");
+                            String urlHost = "";
+                            try {
+                                String curUrl = web.getUrl();
+                                if (curUrl != null) urlHost = String.valueOf(Uri.parse(curUrl).getHost());
+                            } catch (Exception ignoredHost) {}
+                            Log.w(TAG, "Target error target=" + target
+                                    + " host=" + urlHost
+                                    + " busNoLen=" + busIdentity().length()
+                                    + " msg=" + message
+                                    + " diag=" + payload.optString("diag", ""));
                             if (initialSyncInProgress) {
                                 cancelAutomation();
                                 finishInitialSyncStep(target, false);
@@ -3790,7 +3801,6 @@ public class MainActivity extends ComponentActivity {
                                 cancelAutomaticAttempt(target);
                                 return;
                             }
-                            String message = payload.optString("message", "接口读取失败，请稍后重试");
                             status.setText(message);
                             cancelAutomation();
                             showTab(currentTab);
@@ -3828,7 +3838,11 @@ public class MainActivity extends ComponentActivity {
                             }
                             JSONArray gradeResponses = payload.optJSONArray("gradeResponses");
                             JSONArray rows = PortalApiParsers.gradeRows(gradeResponses);
-                            if (rows.length() > 0) BusStorage.rememberIdentity(store, payload.opt("studentId"));
+                            if (rows.length() > 0) {
+                                String code = BusStorage.cleanIdentity(payload.opt("studentCode"));
+                                if (!code.isEmpty()) BusStorage.rememberIdentity(store, code);
+                                else BusStorage.rememberFallbackIdentity(store, payload.opt("studentId"));
+                            }
                             double apiGpa = PortalApiParsers.gpa(payload.optJSONObject("gpaResponse"));
                             if (rows.length() > 0) {
                                 StudentProfile.fillFromGrades(store, payload);
@@ -3857,6 +3871,14 @@ public class MainActivity extends ComponentActivity {
                                     semester,
                                     payload.optJSONObject("printData"),
                                     payload.optString("primarySemesterId", ""));
+                            if (schedulePayload.optString("studentCode", "").isEmpty()) {
+                                String code = BusStorage.cleanIdentity(payload.opt("studentCode"));
+                                if (!code.isEmpty()) schedulePayload.put("studentCode", code);
+                            }
+                            if (schedulePayload.optString("studentId", "").isEmpty()) {
+                                String sid = BusStorage.cleanIdentity(payload.opt("studentId"));
+                                if (!sid.isEmpty()) schedulePayload.put("studentId", sid);
+                            }
                             JSONArray examRows = payload.optJSONArray("examRows");
                             String examSemesterId = "";
                             if (semester != null) {
@@ -4118,7 +4140,9 @@ public class MainActivity extends ComponentActivity {
 
         ScheduleImport.sortSemesters(updatedSemesters);
         StudentProfile.updateFromSchedule(store, payload);
-        BusStorage.rememberIdentity(store, payload.opt("studentId"));
+        String scheduleStudentCode = BusStorage.cleanIdentity(payload.opt("studentCode"));
+        if (!scheduleStudentCode.isEmpty()) BusStorage.rememberIdentity(store, scheduleStudentCode);
+        else BusStorage.rememberFallbackIdentity(store, payload.opt("studentId"));
         semesters = updatedSemesters;
         courses = updatedCourses;
         List<String> changedCourses = UpdateDiff.changedNames(
@@ -4175,10 +4199,12 @@ public class MainActivity extends ComponentActivity {
         recordSuccessfulSync("electricity", wasAutomatic);
     }
 
-    /** 校车身份参数：优先用采集时确认过的值，否则回退到已保存的账号。 */
+    /** 校车身份参数：优先用已保存账号或长期会话学号，否则回退到已确认或缓存的校车身份。 */
     private String busIdentity() {
         String[] credentials = readCredentials();
-        return BusStorage.resolveIdentity(store, credentials[0]);
+        String fallback = !credentials[0].isEmpty()
+                ? credentials[0] : AxxtSession.readAccountFromToken(this, store);
+        return BusStorage.resolveIdentity(store, fallback);
     }
 
     /**
@@ -4188,6 +4214,14 @@ public class MainActivity extends ComponentActivity {
     private boolean handleCollectedBus(JSONObject payload) {
         BusSyncData.Result result = BusSyncData.merge(
                 payload, busSnapshot, System.currentTimeMillis(), LocalDate.now());
+        Log.i(TAG, "Bus sync routes=" + result.snapshot.routes.size()
+                + " trips=" + result.snapshot.trips.size()
+                + " reservations=" + result.snapshot.reservations.size()
+                + " routesOk=" + result.routesComplete
+                + " tripsOk=" + result.tripsComplete
+                + " resOk=" + result.reservationsComplete
+                + " err=" + payload.optString("reservationError", "")
+                + " diag=" + payload.optString("reservationDiag", ""));
         if (!result.hasUpdate()) return false;
         BusModels.Snapshot next = result.snapshot;
         String reservationError = payload.optString("reservationError", "").trim();
@@ -7524,8 +7558,8 @@ public class MainActivity extends ComponentActivity {
             String account = busIdentity();
             if (account.isEmpty()) return;
             String value = JSONObject.quote(account);
-            view.evaluateJavascript("(function(){try{localStorage.setItem('NO'," + value
-                    + ");window.__aoxiangBusNo=" + value + "}catch(e){}})();", null);
+            view.evaluateJavascript("(function(){try{if(!localStorage.getItem('NO'))localStorage.setItem('NO',"
+                    + value + ");window.__aoxiangBusNo=" + value + "}catch(e){}})();", null);
         } catch (Exception ignored) {}
     }
 

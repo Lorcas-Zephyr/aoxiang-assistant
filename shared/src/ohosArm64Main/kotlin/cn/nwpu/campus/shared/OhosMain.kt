@@ -51,6 +51,7 @@ class OhosCampusBridge(
                 "grade_right_display" -> if (v is String) p = p.copy(gradeRightDisplay = v)
                 "mochi_monet_enabled" -> if (v is Boolean) p = p.copy(monetEnabled = v)
                 "grade_indicator_disabled" -> if (v is Boolean) p = p.copy(gradeIndicatorDisabled = v)
+                "grade_show_detail" -> if (v is Boolean) p = p.copy(gradeShowDetail = v)
                 "schedule_theme_color" -> if (v is String) p = p.copy(themeColor = v)
                 "schedule_show_exams" -> if (v is Boolean) p = p.copy(scheduleShowExams = v)
                 "schedule_view" -> if (v is String) p = p.copy(scheduleView = v)

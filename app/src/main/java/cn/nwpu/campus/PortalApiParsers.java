@@ -41,8 +41,12 @@ final class PortalApiParsers {
                     if (grade == null) continue;
                     // An unevaluated course can already have a result. Ignore empty placeholders.
                     double point = grade.optDouble("gp", Double.NaN);
+                    String rawGaGrade = grade.isNull("gaGrade") ? "" : grade.optString("gaGrade", "").trim();
+                    boolean hasGaGrade = !rawGaGrade.isEmpty() && !"--".equals(rawGaGrade)
+                            && !"-".equals(rawGaGrade) && !"null".equalsIgnoreCase(rawGaGrade)
+                            && !"undefined".equalsIgnoreCase(rawGaGrade);
                     if (!grade.optBoolean("published", true) && !Double.isFinite(point)
-                            && !Double.isFinite(grade.optDouble("gaGrade", Double.NaN))) continue;
+                            && !hasGaGrade) continue;
                     JSONObject course = grade.optJSONObject("course");
                     String name = firstNonEmpty(course == null ? "" : course.optString("nameZh"),
                             grade.optString("lessonNameZh"));
@@ -255,6 +259,11 @@ final class PortalApiParsers {
                 String studentId = BusStorage.cleanIdentity(table.opt("id"));
                 if (!studentId.isEmpty()) put(payload, "studentId", studentId);
             }
+            if (payload.optString("studentCode", "").isEmpty()) {
+                String studentCode = firstCleanIdentity(
+                        table.opt("code"), table.opt("studentCode"), table.opt("stdCode"), table.opt("xh"));
+                if (!studentCode.isEmpty()) put(payload, "studentCode", studentCode);
+            }
         }
         JSONArray activities = table == null ? null : table.optJSONArray("activities");
         if (activities == null && printData != null) {
@@ -440,6 +449,14 @@ final class PortalApiParsers {
     private static String firstNonEmpty(String... values) {
         for (String value : values) {
             if (value != null && !value.trim().isEmpty()) return value.trim();
+        }
+        return "";
+    }
+
+    private static String firstCleanIdentity(Object... values) {
+        for (Object value : values) {
+            String cleaned = BusStorage.cleanIdentity(value);
+            if (!cleaned.isEmpty()) return cleaned;
         }
         return "";
     }

@@ -54,6 +54,22 @@ public class GradeRecordTest {
         assertEquals("--", grade("课程", 91.0, Double.NaN).pointText());
     }
 
+    @Test public void preservesPassFailGradeTextAndPrefersPassOnRetake() throws Exception {
+        GradeRecord np = GradeRecord.from(new org.json.JSONArray()
+                .put("劳动教育").put(1.0).put(org.json.JSONObject.NULL).put("NP").put("总评:NP"));
+        GradeRecord p = GradeRecord.from(new org.json.JSONArray()
+                .put("劳动教育").put(1.0).put(org.json.JSONObject.NULL).put("P").put("总评:P"));
+
+        assertEquals("NP", np.gradeText);
+        assertEquals("P", p.gradeText);
+        GradeRecord roundTripped = GradeRecord.from(p.json());
+        assertEquals("P", roundTripped.gradeText);
+
+        List<GradeRecord> best = GradeRecord.keepHighest(Arrays.asList(np, p));
+        assertEquals(1, best.size());
+        assertEquals("P", best.get(0).gradeText);
+    }
+
     private static GradeRecord grade(String course, Double score, Double point) {
         return new GradeRecord(course, 2.0, point, score, "课程", "");
     }

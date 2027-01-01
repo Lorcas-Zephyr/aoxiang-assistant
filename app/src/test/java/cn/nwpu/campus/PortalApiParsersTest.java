@@ -50,13 +50,16 @@ public class PortalApiParsersTest {
     @Test public void ignoresEmptyGradePlaceholdersButKeepsZero() throws Exception {
         JSONArray grades = new JSONArray().put(JSONObject.NULL)
                 .put(new JSONObject().put("published", false).put("lessonNameZh", "未出分").put("gaGrade", "--"))
-                .put(new JSONObject().put("published", false).put("lessonNameZh", "实验").put("gp", "").put("gaGrade", 0));
+                .put(new JSONObject().put("published", false).put("lessonNameZh", "实验").put("gp", "").put("gaGrade", 0))
+                .put(new JSONObject().put("published", false).put("lessonNameZh", "劳动实践").put("gp", "").put("gaGrade", "P"));
         JSONObject response = new JSONObject().put("semesterId2studentGrades", new JSONObject().put("362", grades));
         JSONArray rows = PortalApiParsers.gradeRows(new JSONArray().put(response));
-        assertEquals(1, rows.length());
+        assertEquals(2, rows.length());
         assertEquals("实验", rows.getJSONArray(0).getString(0));
         assertTrue(rows.getJSONArray(0).isNull(2));
         assertEquals(0, rows.getJSONArray(0).getDouble(3), 0.001);
+        assertEquals("劳动实践", rows.getJSONArray(1).getString(0));
+        assertEquals("P", rows.getJSONArray(1).getString(3));
     }
 
     @Test public void readsGpaFromWrappedStringFieldAndCleansGradeDetailHtml() throws Exception {

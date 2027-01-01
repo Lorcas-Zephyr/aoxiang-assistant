@@ -57,7 +57,7 @@ import cn.nwpu.campus.shared.ui.MochiKmpSection
 import cn.nwpu.campus.shared.ui.MochiKmpSectionCrossfade
 import cn.nwpu.campus.shared.ui.MochiKmpSegmentedControl
 import cn.nwpu.campus.shared.ui.MochiKmpSwipeRow
-import cn.nwpu.campus.shared.ui.MochiKmpSwitch
+import cn.nwpu.campus.shared.ui.MochiKmpSwitchRow
 import cn.nwpu.campus.shared.ui.MochiKmpTextField
 import cn.nwpu.campus.shared.ui.MochiKmpTheme
 import cn.nwpu.campus.shared.ui.MochiKmpTimeField
@@ -468,9 +468,10 @@ fun MattersScreen(ui: CampusAppController) {
                 modifier = Modifier.fillMaxWidth(),
             )
             MochiKmpSection {
-                MochiKmpRow(
+                MochiKmpSwitchRow(
                     title = "设置截止时间",
-                    trailing = { MochiKmpSwitch(checked = clHasDeadline, onCheckedChange = { clHasDeadline = it }) },
+                    checked = clHasDeadline,
+                    onCheckedChange = { clHasDeadline = it },
                     showDivider = true,
                 )
                 MochiKmpExpandable(visible = clHasDeadline) {
@@ -592,9 +593,10 @@ fun MattersScreen(ui: CampusAppController) {
                     trailing = { MochiKmpTimeField(time = evEnd, onTimeChange = { evEnd = it }) },
                     showDivider = true,
                 )
-                MochiKmpRow(
+                MochiKmpSwitchRow(
                     title = "每周重复",
-                    trailing = { MochiKmpSwitch(checked = evWeekly, onCheckedChange = { evWeekly = it }) },
+                    checked = evWeekly,
+                    onCheckedChange = { evWeekly = it },
                     showDivider = true,
                 )
                 MochiKmpExpandable(visible = evWeekly) {

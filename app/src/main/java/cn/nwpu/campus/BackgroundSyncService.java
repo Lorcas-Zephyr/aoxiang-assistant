@@ -248,13 +248,17 @@ public class BackgroundSyncService extends Service {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 unifiedAuthTracker.record(url);
-                injectBusIdentity(view, url, BusStorage.resolveIdentity(store, credentials[0]));
+                String fallback = !credentials[0].isEmpty()
+                        ? credentials[0] : AxxtSession.readAccountFromToken(BackgroundSyncService.this, store);
+                injectBusIdentity(view, url, BusStorage.resolveIdentity(store, fallback));
                 super.onPageStarted(view, url, favicon);
             }
 
             @Override public void onPageFinished(WebView view, String url) {
                 unifiedAuthTracker.record(url);
-                injectBusIdentity(view, url, BusStorage.resolveIdentity(store, credentials[0]));
+                String fallback = !credentials[0].isEmpty()
+                        ? credentials[0] : AxxtSession.readAccountFromToken(BackgroundSyncService.this, store);
+                injectBusIdentity(view, url, BusStorage.resolveIdentity(store, fallback));
                 layoutHeadlessWebView();
                 super.onPageFinished(view, url);
             }
@@ -305,8 +309,8 @@ public class BackgroundSyncService extends Service {
             String host = Uri.parse(url).getHost();
             if (host == null || !(host.equals("hq-bus.nwpu.edu.cn") || host.endsWith(".hq-bus.nwpu.edu.cn"))) return;
             String value = JSONObject.quote(account.trim());
-            view.evaluateJavascript("(function(){try{localStorage.setItem('NO'," + value
-                    + ");window.__aoxiangBusNo=" + value + "}catch(e){}})();", null);
+            view.evaluateJavascript("(function(){try{if(!localStorage.getItem('NO'))localStorage.setItem('NO',"
+                    + value + ");window.__aoxiangBusNo=" + value + "}catch(e){}})();", null);
         } catch (Exception ignored) {}
     }
 
@@ -396,7 +400,11 @@ public class BackgroundSyncService extends Service {
                             }
                             JSONArray gradeResponses = payload.optJSONArray("gradeResponses");
                             JSONArray rows = PortalApiParsers.gradeRows(gradeResponses);
-                            if (rows.length() > 0) BusStorage.rememberIdentity(store, payload.opt("studentId"));
+                            if (rows.length() > 0) {
+                                String code = BusStorage.cleanIdentity(payload.opt("studentCode"));
+                                if (!code.isEmpty()) BusStorage.rememberIdentity(store, code);
+                                else BusStorage.rememberFallbackIdentity(store, payload.opt("studentId"));
+                            }
                             double gpa = PortalApiParsers.gpa(payload.optJSONObject("gpaResponse"));
                             if (rows.length() > 0) {
                                 StudentProfile.fillFromGrades(store, payload);
@@ -428,6 +436,14 @@ public class BackgroundSyncService extends Service {
                                     semester,
                                     payload.optJSONObject("printData"),
                                     payload.optString("primarySemesterId", ""));
+                            if (schedulePayload.optString("studentCode", "").isEmpty()) {
+                                String code = BusStorage.cleanIdentity(payload.opt("studentCode"));
+                                if (!code.isEmpty()) schedulePayload.put("studentCode", code);
+                            }
+                            if (schedulePayload.optString("studentId", "").isEmpty()) {
+                                String sid = BusStorage.cleanIdentity(payload.opt("studentId"));
+                                if (!sid.isEmpty()) schedulePayload.put("studentId", sid);
+                            }
                             JSONArray parsedSemesters = schedulePayload.optJSONArray("semesters");
                             Log.i(TAG, "Background schedule sync semesters="
                                     + (parsedSemesters == null ? 0 : parsedSemesters.length())
@@ -478,11 +494,13 @@ public class BackgroundSyncService extends Service {
                     } catch (Exception ignored) {}
                     if (running) handler.postDelayed(this, 1000L);
                 };
-                if (!apiScript.isEmpty()) {
+        String busFallback = !credentials[0].isEmpty()
+                ? credentials[0] : AxxtSession.readAccountFromToken(BackgroundSyncService.this, store);
+        if (!apiScript.isEmpty()) {
                     String apiSource = apiScript.replace("__MODE__", target)
                             .replace("__NEEDS_PROFILE__", Boolean.toString(StudentProfile.missing(store)))
                             .replace("__BUS_NO__", JSONObject.quote(
-                                    BusStorage.resolveIdentity(store, credentials[0])))
+                                    BusStorage.resolveIdentity(store, busFallback)))
                             .replace("__AXXT_TOKEN__", JSONObject.quote(AxxtSession.readUsableToken(BackgroundSyncService.this, store)))
                             .replace("__ALLOW_NAV__", Boolean.toString(
                                     System.currentTimeMillis() >= navigationCooldownUntil[0]));
@@ -624,7 +642,9 @@ public class BackgroundSyncService extends Service {
         if (importedCount > 0 || importedEmptySchedule) {
             ScheduleImport.sortSemesters(semesters);
             StudentProfile.updateFromSchedule(store, payload);
-            BusStorage.rememberIdentity(store, payload.opt("studentId"));
+            String code = BusStorage.cleanIdentity(payload.opt("studentCode"));
+            if (!code.isEmpty()) BusStorage.rememberIdentity(store, code);
+            else BusStorage.rememberFallbackIdentity(store, payload.opt("studentId"));
             List<String> changedCourses = UpdateDiff.changedNames(
                     previousItems, UpdateDiff.scheduleItems(courses));
             ScheduleStorage.saveSemesters(store, semesters);

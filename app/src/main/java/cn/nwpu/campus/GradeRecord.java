@@ -17,6 +17,8 @@ final class GradeRecord {
     double credits;
     Double point;
     Double score;
+    /** 非百分制原始等级文本（如 P / NP / 通过 / 不通过 / 优秀）。 */
+    String gradeText = "";
     /** 教务系统内部课程 ID，用于匹配教学班排名；旧数据与页面采集为空。 */
     String courseId = "";
     String publishedAt = "";
@@ -92,8 +94,9 @@ final class GradeRecord {
     String diffSignature() {
         // Component-score markup can be reformatted or reordered by the portal on every
         // fetch. Only stable final grade fields participate in update notifications.
-        return diffKey() + "|" + numberSignature(credits) + "|"
+        String base = diffKey() + "|" + numberSignature(credits) + "|"
                 + numberSignature(point) + "|" + numberSignature(score);
+        return gradeText == null || gradeText.isEmpty() ? base : base + "|" + gradeText;
     }
 
     JSONObject json() {
@@ -110,6 +113,7 @@ final class GradeRecord {
                     .put("firstSeenAt", firstSeenAt)
                     .put("semesterStart", semesterStart)
                     .put("gradeId", gradeId);
+            if (gradeText != null && !gradeText.isEmpty()) object.put("gradeText", gradeText);
         } catch (Exception ignored) {}
         return object;
     }
@@ -123,6 +127,7 @@ final class GradeRecord {
                 object.optString("category", "课程"),
                 cleanDetail(object.optString("detail", ""))
         );
+        record.gradeText = cleanGradeText(object.optString("gradeText", ""), record.score);
         record.courseId = object.optString("courseId", "");
         record.publishedAt = publication(object);
         record.firstSeenAt = object.optLong("firstSeenAt", 0L);
@@ -135,10 +140,12 @@ final class GradeRecord {
         String course = cells.optString(0);
         double credits = parse(cells.optString(1));
         double point = parse(cells.optString(2));
-        double score = parse(cells.optString(3));
+        String rawScore = cells.optString(3, "");
+        double score = parse(rawScore);
         GradeRecord record = new GradeRecord(course, Double.isNaN(credits) ? 0 : credits,
                 Double.isNaN(point) ? null : point, Double.isNaN(score) ? null : score,
                 "课程", cleanDetail(cells.optString(4)));
+        record.gradeText = cleanGradeText(rawScore, record.score);
         // 第 6 格为课程 ID；页面采集的旧行没有该格。
         record.courseId = cells.optString(5);
         record.publishedAt = cleanDate(cells.opt(6));
@@ -181,6 +188,25 @@ final class GradeRecord {
                 .replaceAll("\\s+", " ").trim();
     }
 
+    private static String cleanGradeText(String raw, Double parsedScore) {
+        if (parsedScore != null || raw == null) return "";
+        String value = raw.trim();
+        if (value.isEmpty() || "--".equals(value) || "-".equals(value)
+                || "null".equalsIgnoreCase(value) || "undefined".equalsIgnoreCase(value)) {
+            return "";
+        }
+        return value;
+    }
+
+    private static int passFailRank(String text) {
+        if (text == null) return 0;
+        String upper = text.trim().toUpperCase(Locale.ROOT);
+        if (upper.equals("P") || upper.equals("PASS") || upper.equals("通过") || upper.equals("合格")) return 2;
+        if (upper.equals("NP") || upper.equals("N/P") || upper.equals("NO PASS")
+                || upper.equals("FAIL") || upper.equals("不通过") || upper.equals("不合格")) return 1;
+        return 0;
+    }
+
     private static boolean isHigher(GradeRecord candidate, GradeRecord current) {
         if (candidate.score != null || current.score != null) {
             if (candidate.score == null) return false;
@@ -188,8 +214,13 @@ final class GradeRecord {
             int scoreComparison = Double.compare(candidate.score, current.score);
             if (scoreComparison != 0) return scoreComparison > 0;
         }
-        if (candidate.point == null) return false;
-        return current.point == null || candidate.point > current.point;
+        if (candidate.point != null || current.point != null) {
+            if (candidate.point == null) return false;
+            if (current.point == null) return true;
+            int pointComparison = Double.compare(candidate.point, current.point);
+            if (pointComparison != 0) return pointComparison > 0;
+        }
+        return passFailRank(candidate.gradeText) > passFailRank(current.gradeText);
     }
 
     private static String numberSignature(Double value) {
