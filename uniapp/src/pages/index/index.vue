@@ -12,6 +12,7 @@
     </scroll-view>
     <scroll-view v-show="!roomSeed" :scroll-top="scroll" @scroll="position=$event.detail.scrollTop" :key="activeTab" class="page-scroll" scroll-y :show-scrollbar="false" enable-back-to-top>
       <component
+        ref="activePage"
         :is="currentComponent"
         :key="activeTab"
         :state="state"
@@ -42,7 +43,7 @@
     </scroll-view>
     <view class="bottom-shell safe-bottom"><view class="bottom-nav">
       <view v-for="tab in tabs" :key="tab.id" class="nav-item" :class="{ selected: activeTab === tab.id }" @tap="go(tab.id)">
-        <view class="nav-icon-wrap"><LineIcon :name="tab.id" /><view v-if="tab.id === 'matters' && pendingCount" class="nav-dot"></view></view>
+        <view class="nav-icon-wrap"><LineIcon :name="tab.id" /><view v-if="tab.id === 'matters' && pendingCount" class="nav-dot">{{ pendingCount > 99 ? '99+' : pendingCount }}</view></view>
         <text class="nav-label">{{ tab.title }}</text>
       </view>
     </view></view>
@@ -108,9 +109,9 @@ const metadata = [
   { id: 'schedule', title: '课表', icon: '▦' },
   { id: 'grades', title: '成绩', icon: 'G' },
   { id: 'matters', title: '事项', icon: '✓' },
-  { id: 'manage', title: '管理', icon: '◈' },
   { id: 'settings', title: '设置', icon: '⚙' },
 ]
+const activePage = ref(null)
 const tabs = computed(() => metadata.filter((item) => enabledTabs().includes(item.id)))
 const currentComponent = computed(() => pages[activeTab.value] || HomeDashboard)
 const pendingCount = computed(() => state.checklists.reduce((sum, list) => sum + (list.items || []).filter((item) => !item.done).length, 0))
@@ -160,6 +161,7 @@ onBackPress(() => {
     cancelSync()
     return true
   }
+  if (activePage.value?.onBack?.()) { top(); return true }
   while (backStack.length) {
     const page = backStack.pop()
     if (page === activeTab.value || (page !== 'bus' && !enabledTabs().includes(page))) continue
@@ -224,6 +226,7 @@ function go(id, seed = {}) {
   }
   if (roomSeed.value) closeRooms()
   if (id === 'matters' && !state.preferences.mattersEnabled) return
+  if (id === 'schedule' && seed.view) setPreference('scheduleView', seed.view)
   if (!pages[id] || id === activeTab.value) return
   // #ifdef APP-HARMONY
   backStack.push(activeTab.value)
@@ -392,12 +395,16 @@ async function runManualSync(target, studentId) {
   const revision = ++queueRevision
   const academic = state.profile.name ? ['grades', 'schedule'] : ['schedule', 'grades']
   const targets = target ? [target] : [...academic, 'electricity', 'networkFee', 'bus']
+  let examsUnavailable = false
   let completed = 0
   let failure = ''
   for (const id of targets) {
     if (revision !== queueRevision) return
     if (!foreground) break
-    try { await collect(id, false, studentId); completed++ }
+    try {
+      if (await collect(id, false, studentId)) examsUnavailable = true
+      completed++
+    }
     catch (error) {
       failure = error.message
       if (/锁定|取消|关闭|不支持|认证|超时/.test(failure)) break
@@ -411,6 +418,10 @@ async function runManualSync(target, studentId) {
     // #endif
   }
   if (revision !== queueRevision) return
+  if (examsUnavailable) {
+    uni.showToast({title:target ? '课表已更新，考试同步未完成' : '部分更新完成，考试同步未完成',icon:'none'})
+    return
+  }
   const success = completed === targets.length
   const name=({grades:'成绩',schedule:'课表',electricity:'电费',networkFee:'网费',bus:'校车'})[target]
   uni.showToast({title:success?(name?`${name}更新成功`:'同步完成'):completed?`已更新 ${completed} 项`:failure||'同步失败',icon:success?'success':'none'})
@@ -439,6 +450,7 @@ function collect(target, automatic, studentId = '') {
     state.sync[target]=Date.now()
     delete state.sync[`${target}RetryAt`]
     persistState()
+    return target === 'schedule' && !Array.isArray(result.exams)
   }).finally(() => {
     syncStatus.value = ''
     // #ifdef APP-HARMONY
@@ -547,7 +559,7 @@ function checkReminders(){
     return reconcileReminders(pendingReminders(state,now,Boolean(command)),now,uni,command,notify)
   }).catch(error=>console.warn('提醒更新失败',error))
 }
-watch(()=>[state.checklists,state.events,state.bus.reservations,state.preferences.mattersEnabled,state.preferences.busNotices,state.preferences.busDepartureReminder],checkReminders,{deep:true})
+watch(()=>[state.courses,state.semesters,state.preferences.courseReminderEnabled,state.preferences.courseReminderMinutes,state.checklists,state.events,state.bus.reservations,state.preferences.mattersEnabled,state.preferences.busNotices,state.preferences.busDepartureReminder],checkReminders,{deep:true})
 onUnmounted(()=>{clearInterval(foregroundTimer);cancelPortalCollection()})
 </script>
 
@@ -563,5 +575,5 @@ onUnmounted(()=>{clearInterval(foregroundTimer);cancelPortalCollection()})
 .bottom-nav{pointer-events:auto;display:flex;align-items:center;min-height:122rpx;padding:7rpx;border:1px solid var(--rim);border-radius:56rpx;background:var(--glass);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);box-shadow:var(--shadow),0 0 20rpx rgba(38,58,107,.08)}
 .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4rpx;min-width:0;height:103rpx;border-radius:46rpx;color:var(--muted);transition:background .18s}
 .nav-item.selected{color:var(--link);background:var(--tint);box-shadow:inset 0 1px 1px var(--rim)}
-.nav-icon-wrap{position:relative;display:flex;align-items:center;justify-content:center;transform:translateY(2rpx);font-size:42rpx}.nav-label{font-size:22rpx;font-weight:600;white-space:nowrap}.nav-dot{position:absolute;top:-2rpx;right:-8rpx;width:13rpx;height:13rpx;border:2rpx solid var(--rim);border-radius:50%;background:#ff7969}
+.nav-icon-wrap{position:relative;display:flex;align-items:center;justify-content:center;transform:translateY(2rpx);font-size:42rpx}.nav-label{font-size:22rpx;font-weight:600;white-space:nowrap}.nav-dot{position:absolute;top:-8rpx;left:72%;min-width:28rpx;padding:0 5rpx;text-align:center;font-size:18rpx;line-height:26rpx;color:white;border:2rpx solid var(--rim);border-radius:18rpx;background:#ff7969}
 </style>

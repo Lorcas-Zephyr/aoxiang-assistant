@@ -201,7 +201,7 @@ export function applySchedule(state, result) {
   const next = kept.concat([...incoming.values()])
   const exams = freshExamSnapshot
     ? result.exams.map(exam => ({ ...exam, semesterId: id })) : oldExams
-  const merged = { ...term, id }
+  const merged = { ...term, id, examSyncFailed: !freshExamSnapshot }
   if (existing) {
     if (existing.sectionTimes?.length) {
       merged.sectionTimes = existing.sectionTimes

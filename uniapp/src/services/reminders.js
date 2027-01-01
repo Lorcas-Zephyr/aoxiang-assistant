@@ -1,4 +1,4 @@
-import { dateKey, shiftDate } from './scheduleMath.js'
+import { dateKey, shiftDate, entriesForDate } from './scheduleMath.js'
 
 export const reservationKey = row => String(row.orderNo || row.yydh || row.reservationNo || row.id || [row.routeName || '', row.date || '', row.departTime || row.startTime || ''].join('|'))
 export const reservationStatus = row => String(row.status || row.YYZT || row.yyzt || row.summary || '')
@@ -6,6 +6,7 @@ export const checklistReminderKey = list => `aoxiang.reminded.${list.id}.${list.
 
 export function pendingReminders(state, now, includeManualEvents = false) {
   const out = []
+  if (state.preferences.courseReminderEnabled) out.push(...courseReminders(state, now))
   if (state.preferences.mattersEnabled) {
     for (const list of state.checklists) {
       if (!list.deadline || !(Number(list.reminderMinutes) >= 0) || (list.items.length && list.items.every(item => item.done))) continue
@@ -27,6 +28,30 @@ export function pendingReminders(state, now, includeManualEvents = false) {
     }
   }
   return out.sort((a,b)=>a.at-b.at)
+}
+
+export const courseLeadTimes = [5, 10, 15, 20, 30, 45, 60]
+
+function courseReminders(state, now) {
+  const lead = Number(state.preferences.courseReminderMinutes)
+  const minutes = courseLeadTimes.includes(lead) ? lead : 15
+  const result = new Map()
+  const schedule = { courses: state.courses || [], preferences: {} }
+  for (let offset = 0; offset <= 7; offset++) {
+    const day = shiftDate(new Date(now), offset)
+    const date = dateKey(day)
+    // Browsing another term should never change which classes trigger alerts.
+    const term = state.semesters?.find(t => t.startDate && t.startDate <= date && (!t.endDate || t.endDate >= date))
+    if (!term) continue
+    for (const row of entriesForDate(schedule, day, term)) {
+      const start = Date.parse(date + 'T' + row.startTime)
+      const at = start - minutes * 60000
+      if (!Number.isFinite(at) || at < now - 60000) continue
+      const key = ['aoxiang.course', term.id, date, row.id || row.name, row.first].join('.')
+      result.set(key, { key, at, title: '上课提醒', content: [row.startTime, row.name, row.location].filter(Boolean).join('　') })
+    }
+  }
+  return [...result.values()]
 }
 
 function manualEventReminders(events, now) {
@@ -58,12 +83,22 @@ function manualEventReminders(events, now) {
 export async function reconcileReminders(entries, now, storage, command, notify) {
   const indexKey = 'aoxiang.scheduled.v1'
   const booked = storage.getStorageSync(indexKey) || {}
+  // Course occurrences have a short foreground grace period. Keep a bounded
+  // delivery record instead of leaving one storage entry per class forever.
+  const recentKey = 'aoxiang.course.delivered'
+  const recent = storage.getStorageSync(recentKey) || {}
+  for (const [key, at] of Object.entries(recent)) if (at < now - 60000) delete recent[key]
+  function markDelivered(key, at) {
+    if (!key.startsWith('aoxiang.course.')) return storage.setStorageSync(key, at)
+    recent[key] = at
+    storage.setStorageSync(recentKey, recent)
+  }
   const wanted = new Map(entries.map(entry => [entry.key,entry]))
   const save = () => storage.setStorageSync(indexKey, booked)
   for (const [key, old] of Object.entries(booked)) {
     const entry = wanted.get(key)
     if (old.at <= now) {
-      storage.setStorageSync(key, old.at)
+      markDelivered(key, old.at)
     } else if (!entry || old.at !== entry.at || old.label !== labelHash(entry)) {
       try { await command('cancel', String(old.handle)) } catch { continue }
     } else continue
@@ -71,11 +106,11 @@ export async function reconcileReminders(entries, now, storage, command, notify)
     save()
   }
   for (const entry of entries) {
-    const deliveredAt = storage.getStorageSync(entry.key)
+    const deliveredAt = recent[entry.key] ?? storage.getStorageSync(entry.key)
     if (booked[entry.key] || deliveredAt === entry.at || (deliveredAt === true && entry.at <= now)) continue
     if (entry.at <= now) {
       await notify(entry.title, entry.content)
-      storage.setStorageSync(entry.key, entry.at)
+      markDelivered(entry.key, entry.at)
     } else if (command) {
       try {
         const {title,content,at} = entry

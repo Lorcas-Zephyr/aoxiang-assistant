@@ -12,6 +12,7 @@ const semester = { id: 40, nameZh: '秋季学期', startDate: '2026-08-31', endD
 const activity = { courseName: '高等数学', courseCode: 'M1', weekday: 1, startUnit: 2, endUnit: 3,
   weekIndexes: [1, 3, 4], campus: '长安', building: '教西', room: '206', teachers: [{ nameZh: '教师甲' }] }
 
+const examSource = await readFile(new URL('../src/model/portal-exams.js', import.meta.url), 'utf8')
 test('normalizes and deduplicates structured course data and retains the official exam-week boundary', () => {
   const result = parsePortalSchedule({ semester, activities: [activity, activity,
     { ...activity, weekday: 3 }, { ...activity, courseName: '网课' }] })
@@ -61,7 +62,7 @@ test('reads the authenticated course-table and print-data pages in the WebView f
   const locations = []
   const location = { origin: 'https://jwxt.nwpu.edu.cn', pathname: '/student/home', set href(url) { locations.push(url) } }
   const window = Object.create(null)
-  const source = await readFile(new URL('../src/model/portal-schedule-page.js', import.meta.url), 'utf8')
+  const source = (await readFile(new URL('../src/model/portal-schedule-page.js', import.meta.url), 'utf8')).replace('__collectCampusExams__', () => examSource)
   const scriptString = JSON.stringify(JSON.stringify([semester])).slice(1, -1)
   const html = `<input id="studentId" value="fixture-identity"><script>var semesters = JSON.parse('${scriptString}');</script>`
   const rows = Array.from({ length: 10 }, (_, index) => ({ ...activity, courseCode: `M${index}` }))
@@ -76,8 +77,8 @@ test('reads the authenticated course-table and print-data pages in the WebView f
     parseFromString(html) {
       assert.equal(html, examHtml)
       const time = { textContent: '2027-01-11 9:30~11:30', parentElement: { querySelectorAll: () => [{ textContent: '长安' }] } }
-      const name = { querySelector: selector => ({ textContent: selector === 'span' ? '高等数学' : '期末考试' }) }
-      const row = { querySelector: selector => selector === '.time' ? time : name }
+      const name = { querySelector: selector => ({ textContent: selector.startsWith('span') ? '高等数学' : '期末考试' }) }
+      const row = { querySelector: selector => selector === '.time' ? time : selector.startsWith('td') ? name : null }
       return { querySelector: selector => selector === '#exams' ? { querySelectorAll: () => [row] } : null }
     }
   }
@@ -102,7 +103,7 @@ test('reads the authenticated course-table and print-data pages in the WebView f
   assert.ok(!response.includes('fixture-identity'))
   const result = parsePortalSchedule(JSON.parse(response))
   assert.equal(result.courses[0].name, '高等数学')
-  assert.deepEqual(result.examRows, [{ name: '高等数学', date: '2027-01-11', startTime: '9:30', endTime: '11:30',
+  assert.deepEqual(result.examRows, [{ name: '高等数学', date: '2027-01-11', startTime: '09:30', endTime: '11:30',
     location: '长安', type: '期末考试' }])
 
   calls.length = 0
@@ -164,6 +165,7 @@ test('Android waits for the live timetable after SSO before collecting the stude
   const modules = {
     fflate: { strFromU8 },
     './portal-schedule-page.js?raw': pageSource,
+    './portal-exams.js?raw': examSource,
     './portal-grades-page.js?raw': '',
     './campus-balance-page.js?raw': '',
     './portal-bus-page.js?raw': '',
@@ -214,7 +216,8 @@ test('Android waits for the live timetable after SSO before collecting the stude
   await Promise.resolve()
   currentUrl = `${origin}${coursePath}/?view=week`
   const schedule = await result
-  assert.deepEqual(requests, ['/student/ws/semester/get/40', printPath, '/student/for-std/exam-arrange/info/runtime-student'])
+  assert.deepEqual(requests, ['/student/ws/semester/get/40', printPath, '/student/for-std/exam-arrange/info/runtime-student',
+    '/student/for-std/exam-arrange', '/student/for-std/student-portrait/getExamInfos?studentAssoc=runtime-student'])
   assert.deepEqual(titles, ['已登录，正在打开课表', '正在识别学生信息', '正在读取教务课表', '正在读取考试安排'])
   assert.ok(resultReads > 1)
   assert.equal(schedule.courses.length, rows.length)
@@ -228,7 +231,7 @@ test('Android waits for the live timetable after SSO before collecting the stude
 })
 
 test('uses the live selected timetable after print-data returns 500 and rejects a different term', async () => {
-  const source = await readFile(new URL('../src/model/portal-schedule-page.js', import.meta.url), 'utf8')
+  const source = (await readFile(new URL('../src/model/portal-schedule-page.js', import.meta.url), 'utf8')).replace('__collectCampusExams__', () => examSource)
   const control = { selectize: { items: ['40'] } }
   const header = { textContent: '高等数学', querySelectorAll: () => [] }
   const cell = { classList: ['td-content', '1'], querySelectorAll: () => [], childNodes: [

@@ -1,15 +1,40 @@
 <template>
   <view class="page-stack">
-    <PageHeading title="课表"><GlassSelect :options="state.semesters" label-key="name" :value="semesterIndex" placeholder="选择学期" title="学期" @change="selectTerm"/></PageHeading>
-    <view class="segmented"><text v-for="[id,name] in modes" :key="id" :class="{active:mode===id}" @tap="$emit('preference','scheduleView',id)">{{ name }}</text></view>
-    <template v-if="mode!=='all'">
+    <PageHeading title="课表"><GlassSelect :options="state.semesters" label-key="name" :value="semesterIndex" placeholder="选择学期" title="学期" @change="selectTerm"/><text class="glass-pill" @tap="$emit('sync','schedule')">↻</text></PageHeading>
+    <view class="segmented"><text v-for="[id,name] in modes" :key="id" :class="{active:mode===id || (id==='week' && mode==='month')}" @tap="$emit('preference','scheduleView',id)">{{ name }}</text></view>
+    <template v-if="mode==='exam'">
+      <GlassCard v-if="semester?.examSyncFailed">
+        <view class="entry between" @tap="$emit('sync','schedule')">
+          <text class="muted">{{ examGroups.length ? '考试同步未完成，以下为上次的安排' : '暂时无法获取考试安排' }}</text>
+          <text class="control">重试　↻</text>
+        </view>
+      </GlassCard>
+      <template v-for="group in examGroups" :key="group.title">
+        <text class="section-title">{{ group.title }} · {{ group.rows.length }}</text>
+        <GlassCard>
+          <view v-for="exam in group.rows" :key="exam.id" class="entry row" @tap="detail(exam)">
+            <view class="stack filler">
+              <text class="name">{{ exam.name || exam.course }}</text>
+              <text>{{ exam.date }}　{{ [exam.startTime,exam.endTime].filter(Boolean).join('–') }}</text>
+              <text class="muted">{{ [exam.type,exam.location,exam.seat && '座位 '+exam.seat].filter(Boolean).join(' · ') }}</text>
+            </view>
+            <text class="control" v-if="exam.remaining">{{ exam.remaining }}</text><text class="muted">›</text>
+          </view>
+        </GlassCard>
+      </template>
+      <GlassCard v-if="!examGroups.length && !semester?.examSyncFailed"><view class="blank">本学期暂无考试安排</view></GlassCard>
+    </template>
+    <template v-else-if="mode!=='all'">
       <view class="between">
         <view class="row">
           <text class="glass-pill arrow" @tap="move(-1)">‹</text>
           <picker mode="date" :value="key" @change="chooseDate"><text class="section-title">{{ caption }}</text></picker>
           <text class="glass-pill arrow" @tap="move(1)">›</text>
         </view>
-        <view class="control" @tap="today">今天</view>
+        <view class="row">
+          <text class="control" @tap="$emit('preference','scheduleView',mode==='month'?'week':'month')">{{mode==='month'?'周视图':'月历'}}</text>
+          <text class="control" @tap="today">今天</text>
+        </view>
       </view>
       <GlassCard>
         <view class="board">
@@ -60,7 +85,7 @@
 </template>
 <script setup>
 import { showGlassModal, showGlassActionSheet } from '../services/dialogs.js'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onUnmounted } from 'vue'
 import GlassCard from './GlassCard.vue'
 import PageHeading from './PageHeading.vue'
 import CourseCard from './CourseCard.vue'
@@ -68,7 +93,7 @@ import GlassSelect from './GlassSelect.vue'
 import {dateKey,mondayOf,shiftDate,selectedSemester,semesterWeek,entriesForDate,slotLabel,sectionTimes} from '../services/scheduleMath.js'
 import {WEEK_PAGER_CENTER,shiftPagerWeek,weekPagerSwipe} from '../services/weekPager.js'
 const props=defineProps({state:Object})
-const emit=defineEmits(['open','preference'])
+const emit=defineEmits(['open','preference','sync'])
 let lastRoomPress = 0
 function findRoom(date,unit) {
   lastRoomPress = Date.now()
@@ -79,7 +104,24 @@ function chooseRoom(date,unit) {
   showGlassModal({title:'查询空闲教室',content:date+' · 第 '+unit+' 节',confirmText:'查询',
     success:({confirm})=>{if(confirm)findRoom(date,unit)}})
 }
-const modes=[['week','周课表'],['month','月历'],['all','全部课程']]
+const clock = ref(new Date())
+const timer = setInterval(() => { clock.value = new Date() }, 60000)
+onUnmounted(() => clearInterval(timer))
+const examGroups = computed(() => {
+  const upcoming = [], past = []
+  const today = Date.parse(dateKey(clock.value))
+  for (const exam of props.state.exams) {
+    const term = props.state.semesters.find(t => exam.semesterId && (t.id === exam.semesterId || t.dataSemester === exam.semesterId))
+    if (term && semester.value && term.id !== semester.value.id) continue
+    const days = (Date.parse(exam.date) - today) / 86400000
+    const end = Date.parse(exam.date + 'T' + (exam.endTime || '23:59:59'))
+    if (end <= +clock.value || exam.finished) past.push(exam)
+    else upcoming.push({...exam, remaining: days > 0 ? '还有 ' + days + ' 天' : '今天'})
+  }
+  const compare = (a,b) => (a.date+a.startTime).localeCompare(b.date+b.startTime)
+  return [{title:'未结束',rows:upcoming.sort(compare)}, {title:'已结束',rows:past.sort(compare).reverse()}].filter(group => group.rows.length)
+})
+const modes=[['week','周课表'],['exam','考试'],['all','全部课程']]
 const weekdays=[...'一二三四五六日']
 const mode=computed(()=>props.state.preferences.scheduleView || 'week')
 const semester=computed(()=>selectedSemester(props.state))

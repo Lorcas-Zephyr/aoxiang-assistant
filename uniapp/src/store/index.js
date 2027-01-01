@@ -27,6 +27,8 @@ const empty = () => ({
     autoBus: false,
     electricityThreshold: 20,
     busDepartureReminder: true,
+    courseReminderEnabled: false,
+    courseReminderMinutes: 15,
     busStatusReminder: true,
     scheduleView: 'week',
     selectedSemesterId: '',

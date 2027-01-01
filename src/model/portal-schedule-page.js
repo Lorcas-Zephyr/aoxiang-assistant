@@ -147,25 +147,6 @@ async function collectTimetable(replyUrl, today, reportProgress) {
     return new Date(start + offset * 86400000).toISOString().slice(0, 10)
   }
 
-  function examRowsFrom(html) {
-    const page = new DOMParser().parseFromString(html, 'text/html')
-    const table = page.querySelector('#exams')
-    if (!table) return null
-    const rows = []
-    for (const row of table.querySelectorAll('tbody tr')) {
-      const time = row.querySelector('.time')
-      if (!time && row.querySelectorAll('td').length <= 1) continue
-      const match = time?.textContent?.trim().match(/(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2})\s*~\s*(\d{1,2}:\d{2})/)
-      const nameCell = row.querySelector('td:nth-child(2)')
-      const name = nameCell?.querySelector('span')?.textContent?.trim()
-      if (!match || !name) return null
-      const location = Array.from(time.parentElement?.querySelectorAll('div:not(.time) span') ?? [],
-        part => part.textContent?.trim() ?? '').filter(Boolean).join(' ')
-      rows.push({ name, date: match[1], startTime: match[2], endTime: match[3], location,
-        type: nameCell.querySelector('.tag-span')?.textContent?.trim() ?? '' })
-    }
-    return rows
-  }
 
   try {
     const html = onCoursePage && document.documentElement?.outerHTML
@@ -237,7 +218,7 @@ async function collectTimetable(replyUrl, today, reportProgress) {
     if (student) {
       reportProgress?.('exams')
       try {
-        examRows = examRowsFrom(await request(`/student/for-std/exam-arrange/info/${encodeURIComponent(student)}`))
+        examRows = await (__collectCampusExams__)(student, request)
       } catch { /* A failed exam request leaves the previous exam cache in place. */ }
     }
     deliver({ ok: true, semester: { id, code, nameZh, name, startDate, endDate }, activities, examRows })

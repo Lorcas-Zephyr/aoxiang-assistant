@@ -162,3 +162,14 @@ test('full exam refresh removes ambiguous legacy rows without a semester',()=>{
   })
   assert.deepEqual(state.exams.map(e=>e.name),['其他学期考试','新考试'])
 })
+
+test('distinguishes unavailable exam data from a confirmed empty term', () => {
+  const state = { semesters:[], courses:[], exams:[{semesterId:'s1',name:'数学'}], preferences:{}, sync:{} }
+  const result = { semesters:[{id:'s1', name:'秋'}], courses:[], exams:null }
+  applySchedule(state,result)
+  assert.equal(state.semesters[0].examSyncFailed,true)
+  assert.equal(state.exams.length,1)
+  applySchedule(state,{...result, exams:[]})
+  assert.equal(state.semesters[0].examSyncFailed,false)
+  assert.equal(state.exams.length,0)
+})

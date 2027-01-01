@@ -279,8 +279,6 @@
     const choice = chooseInitialSemester(extractSemesters(pageHtml),
       localDateString(new Date()));
     const today = localDateString(new Date());
-    const exams = fetchText("/student/for-std/exam-arrange/info/" + encodeURIComponent(studentId))
-      .then(collectExamRows).catch(() => null);
     let index = choice.index;
     let semester;
     let printData;
@@ -298,58 +296,8 @@
       if (!effectiveEnd || today <= effectiveEnd || index >= choice.sorted.length - 1) break;
       index++;
     }
-    // 考试安排与课表同源，搭车一次读取；失败只影响考试数据，不影响课表更新。
-    // 数据来自考试信息页面（HTML 表格，与成绩/课表页面的采集方式一致），
-    // URL 为 /student/for-std/exam-arrange/info/{studentId}。请求失败时保持
-    // null，原生层据此保留旧数据；成功但无考试时为空数组。
-    const examRows = await exams;
+    const examRows = await (__collectCampusExams__)(studentId, (path, json) => json ? fetchJson(path) : fetchText(path));
     return { phase: "schedule_api_raw", semester, printData, examRows, studentId };
-  };
-
-  // 解析考试信息页面 #exams 表格：每行的 .time 为 "yyyy-MM-dd HH:mm~HH:mm"，
-  // 第一个 td 内其余 span 是校区/楼栋/教室，第二个 td 是课程名与考试类型标签，
-  // 行 class finished/unfinished 标记是否已结束。座位号由页面脚本另行渲染，
-  // 原始 HTML 中不可得，保持为空。
-  const collectExamRows = (html) => {
-    const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
-    const rows = [];
-    doc.querySelectorAll("#exams tbody tr").forEach((tr) => {
-      const timeEl = tr.querySelector(".time");
-      if (!timeEl) return;
-      const match = String(timeEl.textContent || "").trim()
-        .match(/(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2})\s*~\s*(\d{1,2}:\d{2})/);
-      if (!match) return;
-      let location = "";
-      const firstCell = timeEl.parentElement;
-      if (firstCell) {
-        const parts = [];
-        firstCell.querySelectorAll("div:not(.time) span").forEach((span) => {
-          const text = String(span.textContent || "").trim();
-          if (text) parts.push(text);
-        });
-        location = parts.join(" ");
-      }
-      let name = "";
-      let type = "";
-      const nameCell = tr.querySelector("td:nth-child(2)");
-      if (nameCell) {
-        name = String(nameCell.querySelector("span")
-          && nameCell.querySelector("span").textContent || "").trim();
-        type = String(nameCell.querySelector(".tag-span")
-          && nameCell.querySelector(".tag-span").textContent || "").trim();
-      }
-      if (!name) return;
-      rows.push({
-        name,
-        date: match[1],
-        startTime: match[2],
-        endTime: match[3],
-        location,
-        type,
-        finished: tr.classList.contains("finished")
-      });
-    });
-    return rows;
   };
 
   const electricityApiResponse = (rootVue) => {

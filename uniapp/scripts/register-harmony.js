@@ -45,11 +45,13 @@ export function registerHarmony(root) {
   writeFileSync(join(dir, 'CampusCard.ets'), source.replace("'__MAIN_ABILITY__'", () => JSON.stringify(ability)))
   copyFileSync(join(project, 'harmony/CampusFormAbility.ets'), join(dir, 'CampusFormAbility.ets'))
   for (const file of ['CardPortal.ets','cardData.d.ts']) copyFileSync(join(project,'harmony',file), join(dir,file))
-  const script = name => JSON.stringify(readFileSync(join(project,'../src/model',name + '.js'),'utf8'))
+  const portalSource = name => readFileSync(join(project,'../src/model',name + '.js'),'utf8')
+  const script = name => JSON.stringify(portalSource(name))
   buildSync({
     entryPoints:[join(project, 'harmony/cardData.js')], outfile:join(dir,'cardData.js'),
     bundle:true, format:'esm', target:'es2020', charset:'utf8',
-    define:{ GRADES_SOURCE:script('portal-grades-page'), SCHEDULE_SOURCE:script('portal-schedule-page'),
+    define:{ GRADES_SOURCE:script('portal-grades-page'), SCHEDULE_SOURCE:JSON.stringify(
+      portalSource('portal-schedule-page').replace('__collectCampusExams__', () => portalSource('portal-exams'))),
       BALANCE_SOURCE:script('campus-balance-page') },
   })
   copyFileSync(join(project, 'src/uni_modules/ao-campus/utssdk/app-harmony/cards.ets'), join(dir, 'cards.ets'))

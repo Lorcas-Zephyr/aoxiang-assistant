@@ -1,8 +1,11 @@
-import pageSource from './portal-schedule-page.js?raw'
+import examSource from './portal-exams.js?raw'
+import scheduleSource from './portal-schedule-page.js?raw'
 import { campusNavigation, isAuthenticatedPortalPage, PortalReply, portalEntry } from './portal-bridge'
 import { localDateText } from './agenda'
 import { parsePortalSchedule } from './portal-schedule'
 import type { PortalScheduleResult } from './portal-schedule'
+
+const pageSource = scheduleSource.replace('__collectCampusExams__', () => examSource)
 
 // #ifdef APP-PLUS || APP-HARMONY
 import gradesSource from './portal-grades-page.js?raw'

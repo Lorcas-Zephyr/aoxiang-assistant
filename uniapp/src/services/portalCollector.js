@@ -1,10 +1,12 @@
-import apiTemplate from '../assets/api_collect.js?raw'
+import examSource from '../../../src/model/portal-exams.js?raw'
+import apiSource from '../assets/api_collect.js?raw'
 import pageTemplate from '../assets/auto_collect.js?raw'
 import webviewSdk from '../assets/uni.webview.1.5.8.js?raw'
 import { collectorSource } from './collectorSource.js'
 import { missingGrades } from './syncDiff.js'
 import { parsePortalResult } from './portalParsers.js'
 
+const apiTemplate = apiSource.replace('__collectCampusExams__', () => examSource)
 export const PORTAL_ENTRY = {
   grades: 'https://jwxt.nwpu.edu.cn/student/sso-login',
   schedule: 'https://jwxt.nwpu.edu.cn/student/sso-login',
