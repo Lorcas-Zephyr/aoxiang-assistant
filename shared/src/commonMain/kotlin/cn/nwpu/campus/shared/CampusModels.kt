@@ -520,7 +520,14 @@ object CampusSharedFormatters {
         val roomMatch = Regex("""(?:教[东西南北中]?|启真楼|启翔楼|实验楼|翼鲲楼|诚字楼|勇字楼|毅字楼|公字楼)?\s*[A-Za-z]?\d{1,2}\s*[-—]\s*\d{2,4}""").find(lastLine)
         if (roomMatch != null) return roomMatch.value.replace(Regex("""\s+"""), "")
         val tokens = lastLine.split(Regex("""\s+""")).filter { it.isNotEmpty() }
-        return if (tokens.size >= 2) tokens.last() else lastLine
+        if (tokens.size >= 2) {
+            val last = tokens.last()
+            if (last.any { it in '\u4E00'..'\u9FFF' }) return last
+            val prev = tokens[tokens.size - 2]
+            if (!prev.endsWith("校区")) return prev + last
+            return last
+        }
+        return lastLine
     }
 
     fun isExamFinished(exam: ExamModel, today: CampusDate, nowTime: CampusTime): Boolean {

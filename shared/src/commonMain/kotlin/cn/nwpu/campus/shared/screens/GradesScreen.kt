@@ -132,7 +132,7 @@ private fun resolveIndicatorTier(grade: GradeModel, disabled: Boolean): GradeInd
         return when {
             point >= 4.0 - eps -> GradeIndicatorTier.Rainbow
             point >= 3.3 - eps -> GradeIndicatorTier.Green
-            point >= 1.3 - eps -> GradeIndicatorTier.Yellow
+            point >= 1.0 - eps -> GradeIndicatorTier.Yellow
             else -> GradeIndicatorTier.Red
         }
     }

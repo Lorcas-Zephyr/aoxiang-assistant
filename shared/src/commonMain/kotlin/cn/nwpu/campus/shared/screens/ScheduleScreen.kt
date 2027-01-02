@@ -33,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,11 +56,18 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import cn.nwpu.campus.shared.CampusAppController
 import cn.nwpu.campus.shared.CampusDate
 import cn.nwpu.campus.shared.CampusSharedFormatters
@@ -792,10 +800,16 @@ private fun WeekTimetablePage(
                             COURSE_FALLBACK_COLORS[courseIdx % COURSE_FALLBACK_COLORS.size],
                         )
                         val bgAlpha = if (c.isDark) 0.30f else 0.16f
+                        val span = (group.last - group.first + 1).coerceAtLeast(1)
                         val topOffset = rowHeight * (group.first - 1) + 2.dp
-                        val blockHeight = (rowHeight * (group.last - group.first + 1) - 4.dp).coerceAtLeast(32.dp)
+                        val blockHeight = (rowHeight * span - 4.dp).coerceAtLeast(32.dp)
                         val blockInteraction = remember { MutableInteractionSource() }
                         val blockPressed by blockInteraction.collectIsPressedAsState()
+                        val compactLoc = remember(head.location) {
+                            CampusSharedFormatters.compactLocation(head.location)
+                        }
+                        val titleFontSize = if (span >= 2) 11.sp else 10.sp
+                        val titleLineHeight = if (span >= 2) 13.5.sp else 11.5.sp
                         Box(
                             modifier = Modifier
                                 .offset(y = topOffset)
@@ -806,39 +820,216 @@ private fun WeekTimetablePage(
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(baseColor.copy(alpha = if (blockPressed) bgAlpha + 0.12f else bgAlpha))
                                 .clickable(interactionSource = blockInteraction, indication = null) { onBlockClick(group) }
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                                .padding(horizontal = 3.dp, vertical = 4.dp),
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = head.name,
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (c.isDark) Color.White else c.onSurface,
-                                    maxLines = if (group.last > group.first) 3 else 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (group.entries.size > 1) {
-                                    Text(
-                                        text = "+${group.entries.size - 1}",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = c.primary,
-                                        maxLines = 1,
-                                    )
-                                } else if (head.location.isNotBlank()) {
-                                    Text(
-                                        text = head.location,
-                                        fontSize = 9.sp,
-                                        lineHeight = 11.sp,
-                                        color = if (c.isDark) Color.White.copy(alpha = 0.82f) else c.onSurfaceVariant,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
+                            TimetableCardContent(
+                                title = head.name,
+                                footer = if (group.entries.size > 1) "+${group.entries.size - 1}" else compactLoc,
+                                footerIsBadge = group.entries.size > 1,
+                                titleFontSize = titleFontSize,
+                                titleLineHeight = titleLineHeight,
+                                titleColor = if (c.isDark) Color.White else c.onSurface,
+                                footerColor = if (group.entries.size > 1) {
+                                    c.primary
+                                } else if (c.isDark) {
+                                    Color.White.copy(alpha = 0.86f)
+                                } else {
+                                    c.onSurfaceVariant
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimetableCardContent(
+    title: String,
+    footer: String,
+    footerIsBadge: Boolean,
+    titleFontSize: TextUnit,
+    titleLineHeight: TextUnit,
+    titleColor: Color,
+    footerColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val textMeasurer = rememberTextMeasurer()
+    val baseStyle = LocalTextStyle.current
+    SubcomposeLayout(modifier = modifier) { constraints ->
+        val maxW = constraints.maxWidth.coerceAtLeast(0)
+        val maxH = constraints.maxHeight.coerceAtLeast(0)
+        val gap = 2.dp.roundToPx()
+        // Keep the original course title size (left-aligned lines inside a horizontally
+        // centered text block), while sizing the location footer to 4 CJK chars per line.
+        val footerFontPx = if (maxW > 0) {
+            (maxW / 4.16f).coerceIn(7.5.dp.toPx(), 10.dp.toPx())
+        } else {
+            9.dp.toPx()
+        }
+        val footerFontSize = footerFontPx.toSp()
+        val footerLineHeight = (footerFontPx * 1.20f).toSp()
+        val titleLinePx = titleLineHeight.toPx().coerceAtLeast(1f)
+        val footerLinePx = (footerFontPx * 1.20f).coerceAtLeast(1f)
+        val widthOnly = Constraints(maxWidth = maxW)
+
+        val titleStyle = baseStyle.copy(
+            fontSize = titleFontSize,
+            lineHeight = titleLineHeight,
+            letterSpacing = 0.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = titleColor,
+            textAlign = TextAlign.Start,
+        )
+        val footerStyle = baseStyle.copy(
+            fontSize = footerFontSize,
+            lineHeight = footerLineHeight,
+            letterSpacing = 0.sp,
+            fontWeight = if (footerIsBadge) FontWeight.Bold else FontWeight.Normal,
+            color = footerColor,
+            textAlign = TextAlign.Start,
+        )
+
+        fun TextLayoutResult.widestLinePx(): Float {
+            var widest = 0f
+            for (i in 0 until lineCount) {
+                val w = getLineRight(i) - getLineLeft(i)
+                if (w > widest) widest = w
+            }
+            return widest
+        }
+
+        val fullTitleLayout = textMeasurer.measure(
+            text = title,
+            style = titleStyle,
+            overflow = TextOverflow.Ellipsis,
+            constraints = widthOnly,
+        )
+
+        if (footer.isBlank()) {
+            val titleLines = if (fullTitleLayout.size.height > maxH) {
+                (maxH / titleLinePx).toInt().coerceAtLeast(1)
+            } else {
+                Int.MAX_VALUE
+            }
+            val finalTitleLayout = if (titleLines == Int.MAX_VALUE) {
+                fullTitleLayout
+            } else {
+                textMeasurer.measure(
+                    text = title,
+                    style = titleStyle,
+                    maxLines = titleLines,
+                    overflow = TextOverflow.Ellipsis,
+                    constraints = Constraints(maxWidth = maxW, maxHeight = maxH),
+                )
+            }
+            val titleX = ((maxW - finalTitleLayout.widestLinePx()) / 2f).roundToInt().coerceAtLeast(0)
+            val placedTitle = subcompose("title") {
+                Text(
+                    text = title,
+                    style = titleStyle,
+                    maxLines = titleLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }.firstOrNull()?.measure(Constraints(maxWidth = maxW, maxHeight = maxH))
+            layout(maxW, maxH) {
+                placedTitle?.placeRelative(titleX, 0)
+            }
+        } else {
+            val defaultFooterLines = if (footerIsBadge) 1 else Int.MAX_VALUE
+            val fullFooterLayout = textMeasurer.measure(
+                text = footer,
+                style = footerStyle,
+                maxLines = defaultFooterLines,
+                overflow = TextOverflow.Ellipsis,
+                constraints = widthOnly,
+            )
+
+            val naturalTitleH = fullTitleLayout.size.height
+            val naturalFooterH = fullFooterLayout.size.height
+
+            val titleLines: Int
+            val footerLines: Int
+            val finalTitleLayout: TextLayoutResult
+            val finalFooterLayout: TextLayoutResult
+            val titleMaxH: Int
+            val footerMaxH: Int
+
+            if (naturalTitleH + gap + naturalFooterH <= maxH) {
+                titleLines = Int.MAX_VALUE
+                footerLines = defaultFooterLines
+                finalTitleLayout = fullTitleLayout
+                finalFooterLayout = fullFooterLayout
+                titleMaxH = maxH
+                footerMaxH = maxH
+            } else {
+                val avail = (maxH - gap).coerceAtLeast(0)
+                val oneTitlePx = titleLinePx.toInt().coerceAtLeast(1)
+                val oneFooterPx = footerLinePx.toInt().coerceAtLeast(1)
+                val minTitle = minOf(naturalTitleH, maxOf(oneTitlePx, (avail * 0.55f).toInt()))
+                val footerBudget = minOf(naturalFooterH, (avail - minTitle).coerceAtLeast(oneFooterPx))
+
+                footerMaxH = footerBudget
+                if (naturalFooterH > footerBudget) {
+                    footerLines = if (footerIsBadge) 1 else (footerBudget / footerLinePx).toInt().coerceAtLeast(1)
+                    finalFooterLayout = textMeasurer.measure(
+                        text = footer,
+                        style = footerStyle,
+                        maxLines = footerLines,
+                        overflow = TextOverflow.Ellipsis,
+                        constraints = Constraints(maxWidth = maxW, maxHeight = footerBudget),
+                    )
+                } else {
+                    footerLines = defaultFooterLines
+                    finalFooterLayout = fullFooterLayout
+                }
+
+                val remainingTitle = (avail - finalFooterLayout.size.height).coerceAtLeast(oneTitlePx)
+                titleMaxH = remainingTitle
+                if (naturalTitleH > remainingTitle) {
+                    titleLines = (remainingTitle / titleLinePx).toInt().coerceAtLeast(1)
+                    finalTitleLayout = textMeasurer.measure(
+                        text = title,
+                        style = titleStyle,
+                        maxLines = titleLines,
+                        overflow = TextOverflow.Ellipsis,
+                        constraints = Constraints(maxWidth = maxW, maxHeight = remainingTitle),
+                    )
+                } else {
+                    titleLines = Int.MAX_VALUE
+                    finalTitleLayout = fullTitleLayout
+                }
+            }
+
+            val titleX = ((maxW - finalTitleLayout.widestLinePx()) / 2f).roundToInt().coerceAtLeast(0)
+            val footerX = ((maxW - finalFooterLayout.widestLinePx()) / 2f).roundToInt().coerceAtLeast(0)
+
+            val placedTitle = subcompose("title") {
+                Text(
+                    text = title,
+                    style = titleStyle,
+                    maxLines = titleLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }.firstOrNull()?.measure(Constraints(maxWidth = maxW, maxHeight = titleMaxH))
+            val placedFooter = subcompose("footer") {
+                Text(
+                    text = footer,
+                    style = footerStyle,
+                    maxLines = footerLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }.firstOrNull()?.measure(Constraints(maxWidth = maxW, maxHeight = footerMaxH))
+
+            layout(maxW, maxH) {
+                placedTitle?.placeRelative(titleX, 0)
+                if (placedFooter != null) {
+                    val minY = (placedTitle?.height ?: 0) + gap
+                    val footerY = (maxH - placedFooter.height).coerceAtLeast(minY)
+                    placedFooter.placeRelative(footerX, footerY)
                 }
             }
         }

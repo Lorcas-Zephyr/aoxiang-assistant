@@ -30,4 +30,30 @@ public class AuthenticationPolicyTest {
         assertFalse(AuthenticationPolicy.requiresInteractiveCollectionLogin("validate", "sms_required"));
         assertFalse(AuthenticationPolicy.requiresInteractiveCollectionLogin("grades", "data"));
     }
+
+    @Test public void auxiliarySubPortalAuthDoesNotInvalidateVerifiedPrimarySession() {
+        assertTrue(AuthenticationPolicy.isAuxiliaryTarget("electricity"));
+        assertTrue(AuthenticationPolicy.isAuxiliaryTarget("bus"));
+        assertFalse(AuthenticationPolicy.isAuxiliaryTarget("grades"));
+        assertFalse(AuthenticationPolicy.isAuxiliaryTarget("schedule"));
+
+        assertFalse(AuthenticationPolicy.shouldInvalidateGlobalSession("electricity", true));
+        assertFalse(AuthenticationPolicy.shouldInvalidateGlobalSession("bus", true));
+        assertTrue(AuthenticationPolicy.shouldInvalidateGlobalSession("electricity", false));
+        assertTrue(AuthenticationPolicy.shouldInvalidateGlobalSession("grades", true));
+        assertTrue(AuthenticationPolicy.shouldInvalidateGlobalSession("schedule", true));
+    }
+
+    @Test public void bootstrapLoopBreakerStopsRepeatedReauthForSameTarget() {
+        long passedAt = 100_000L;
+        assertTrue(AuthenticationPolicy.shouldBreakBootstrapLoop(
+                "electricity", "electricity", passedAt, passedAt + 5_000L));
+        assertFalse(AuthenticationPolicy.shouldBreakBootstrapLoop(
+                "electricity", "electricity", passedAt,
+                passedAt + AuthenticationPolicy.BOOTSTRAP_LOOP_COOLDOWN_MS));
+        assertFalse(AuthenticationPolicy.shouldBreakBootstrapLoop(
+                "grades", "electricity", passedAt, passedAt + 5_000L));
+        assertFalse(AuthenticationPolicy.shouldBreakBootstrapLoop(
+                "electricity", "electricity", 0L, 5_000L));
+    }
 }
