@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,6 +68,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -77,8 +79,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.nwpu.campus.shared.CampusDate
 import cn.nwpu.campus.shared.CampusTime
+import cn.nwpu.campus.shared.MochiGlassMaterial
+import cn.nwpu.campus.shared.MochiGlassVariant
 import cn.nwpu.campus.shared.MochiHapticKind
+import cn.nwpu.campus.shared.drawPlatformGlassShape
 import cn.nwpu.campus.shared.drawPlatformMetaball
+import cn.nwpu.campus.shared.rememberMochiGlassSurfaceHandle
 import cn.nwpu.campus.shared.rememberMochiHaptic
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -230,8 +236,8 @@ fun MochiDropdownOverlayHost(
         val contentHeightPx = rowHeightPx * req.options.size + panelPadPx * 2f
         val panelHeightPx = contentHeightPx.coerceAtMost(with(density) { 336.dp.toPx() }).coerceAtMost(screenH * 0.60f)
 
-        val anchor = req.anchorRectProvider?.invoke()?.takeIf { it != Rect.Zero } ?: req.anchorRect
-        val anchorRadius = min(anchor.width, anchor.height) * 0.5f
+        fun currentAnchor(): Rect = req.anchorRectProvider?.invoke()?.takeIf { it != Rect.Zero } ?: req.anchorRect
+        val anchor = currentAnchor()
         // Detached placement: opens 8.dp below the trigger button (or 8.dp above if near screen bottom) so trigger is NEVER covered!
         val openDown = (anchor.bottom + gapPx + panelHeightPx + marginPx) <= screenH ||
             (screenH - anchor.bottom) >= anchor.top
@@ -258,10 +264,12 @@ fun MochiDropdownOverlayHost(
                         (now - startNs) / 1e9f
                     }
                     val t = elapsed.coerceAtMost(MORPH_OPEN_SECONDS)
-                    morphFrame = computeMorphOpenFrame(t, anchor, targetCard, cardRadiusPx, density.density)
+                    morphFrame = computeMorphOpenFrame(t, currentAnchor(), targetCard, cardRadiusPx, density.density)
                     if (t >= MORPH_OPEN_SECONDS) break
                 }
             } else {
+                // Capture current platter at close start, and track live shrinking/growing anchor on every frame!
+                val closeStartCard = morphFrame.platter
                 var startNs = 0L
                 while (true) {
                     val elapsed = withFrameNanos { now ->
@@ -269,7 +277,7 @@ fun MochiDropdownOverlayHost(
                         (now - startNs) / 1e9f
                     }
                     val t = elapsed.coerceAtMost(MORPH_CLOSE_SECONDS)
-                    morphFrame = computeMorphCloseFrame(t, anchor, targetCard, cardRadiusPx, density.density)
+                    morphFrame = computeMorphCloseFrame(t, currentAnchor(), closeStartCard, cardRadiusPx, density.density)
                     if (t >= MORPH_CLOSE_SECONDS) {
                         controller.finishClose(req.id)
                         break
@@ -336,9 +344,17 @@ fun MochiDropdownOverlayHost(
             morphFrame.platter.mochiRubberStretched(rubberPull)
         }
         // Expanded dropdown panel dynamically follows the live trigger button color (updates instantly on dark/light switch!)
+        val glassMaterial = LocalMochiGlassMaterial.current
+        val rootBackdrop = LocalMochiRootBackdrop.current
+        val dropdownGlassHandle = rememberMochiGlassSurfaceHandle()
+        var canvasWindowTopLeft by remember { mutableStateOf(Offset.Zero) }
+        val isGlassDropdown = glassMaterial != MochiGlassMaterial.Default && rootBackdrop != null
+        val isLiquidDropdown = glassMaterial == MochiGlassMaterial.Liquid
         val liveAnchorColor = req.anchorColorProvider?.invoke() ?: req.anchorColor
         val panelColor = liveAnchorColor
-        val selectedRowBg = if (c.isDark) {
+        val selectedRowBg = if (isGlassDropdown) {
+            c.primary.copy(alpha = if (c.isDark) 0.30f else 0.22f)
+        } else if (c.isDark) {
             c.primary.copy(alpha = 0.28f).compositeOver(panelColor)
         } else {
             c.primary.copy(alpha = 0.24f).compositeOver(panelColor)
@@ -350,11 +366,10 @@ fun MochiDropdownOverlayHost(
         } else {
             c.outlineVariant.copy(alpha = 0.72f * morphFrame.reveal.coerceIn(0f, 1f))
         }
-        val dropletRect = if (req.anchorRectProvider != null) {
-            val scale = (morphFrame.droplet.width / req.anchorRect.width.coerceAtLeast(1f)).coerceIn(0.85f, 1.05f)
-            anchor.mochiScaleAround(scale, scale)
+        val dropletRect = if (controller.isClosing) {
+            anchor
         } else {
-            morphFrame.droplet
+            anchor.mochiScaleAround(morphFrame.dropletScale, morphFrame.dropletScale)
         }
         val dropletRadius = min(dropletRect.width, dropletRect.height) * 0.5f
         val proximity = mochiProximityFuse(dropletRect, stretchedPlatter, gapPx * 1.15f) *
@@ -364,29 +379,70 @@ fun MochiDropdownOverlayHost(
         val rimDetachedFade = 1f - mochiSmoothstep(0.5f, with(density) { 8.dp.toPx() }, effectiveFuse)
         val effectiveBorderColor = borderColor.copy(alpha = borderColor.alpha * rimDetachedFade)
 
-        // First-version liquid metaball droplet + expanding menu card + GPU shadow + crisp hairline rim (never clipped!)
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawPlatformMetaball(
-                rectA = dropletRect,
-                radiusA = dropletRadius,
-                rectB = stretchedPlatter,
-                radiusB = morphFrame.radius,
-                fusePx = effectiveFuse,
-                colorA = liveAnchorColor,
-                colorB = panelColor,
-                shadowColor = shadowColor,
-                shadowAlpha = morphFrame.settled,
-                merge = morphFrame.merge,
-            )
-            if (effectiveBorderColor.alpha > 0.005f) {
-                val r = morphFrame.radius.coerceAtMost(min(stretchedPlatter.width, stretchedPlatter.height) * 0.5f)
-                drawRoundRect(
-                    color = effectiveBorderColor,
-                    topLeft = stretchedPlatter.topLeft,
-                    size = stretchedPlatter.size,
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
-                    style = Stroke(width = 0.85.dp.toPx()),
+        // Liquid metaball droplet + expanding menu card: hardware blurred/refracted liquid glass when enabled, else M3 metaball!
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coords ->
+                    canvasWindowTopLeft = coords.positionInWindow()
+                },
+        ) {
+            val glassDrawn = if (isGlassDropdown) {
+                val ddTint = if (isLiquidDropdown) {
+                    panelColor.copy(alpha = 0.14f)
+                } else {
+                    panelColor.copy(alpha = 0.22f)
+                }
+                drawPlatformGlassShape(
+                    backdrop = rootBackdrop,
+                    handle = dropdownGlassHandle,
+                    material = glassMaterial,
+                    variant = MochiGlassVariant.Thick,
+                    surfaceWindowTopLeft = canvasWindowTopLeft,
+                    rectA = dropletRect,
+                    radiusA = dropletRadius,
+                    rectB = stretchedPlatter,
+                    radiusB = morphFrame.radius,
+                    fusePx = effectiveFuse,
+                    tintColor = ddTint,
+                    fallbackBackdropColor = c.background,
+                    blurRadiusDp = if (isLiquidDropdown) 11f else 19f,
+                    refractStrengthDp = 18f,
+                    bevelWidthDp = 20f,
+                    dispersion = 0.18f,
+                    saturation = if (isLiquidDropdown) 1.24f else 1.16f,
+                    rimAlpha = 1.0f,
+                    pressGlow = if (dragging && isLiquidDropdown) 0.22f else 0f,
+                    isDark = c.isDark,
+                    shadowColor = shadowColor,
+                    shadowAlpha = morphFrame.settled,
                 )
+            } else {
+                false
+            }
+            if (!glassDrawn) {
+                drawPlatformMetaball(
+                    rectA = dropletRect,
+                    radiusA = dropletRadius,
+                    rectB = stretchedPlatter,
+                    radiusB = morphFrame.radius,
+                    fusePx = effectiveFuse,
+                    colorA = liveAnchorColor,
+                    colorB = panelColor,
+                    shadowColor = shadowColor,
+                    shadowAlpha = morphFrame.settled,
+                    merge = morphFrame.merge,
+                )
+                if (effectiveBorderColor.alpha > 0.005f) {
+                    val r = morphFrame.radius.coerceAtMost(min(stretchedPlatter.width, stretchedPlatter.height) * 0.5f)
+                    drawRoundRect(
+                        color = effectiveBorderColor,
+                        topLeft = stretchedPlatter.topLeft,
+                        size = stretchedPlatter.size,
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                        style = Stroke(width = 0.85.dp.toPx()),
+                    )
+                }
             }
         }
 
@@ -604,16 +660,21 @@ fun MochiDropdownOverlayHost(
             }
             val shownAnchorLabel = req.options.getOrNull(if (committed) activeIndex else safeSelected).orEmpty()
             if (overlapFade > 0.01f) {
+                val contentScale = if (controller.isClosing) 1f else morphFrame.dropletScale
                 Box(
                     modifier = Modifier
                         .offset {
-                            IntOffset(dropletRect.left.roundToInt(), dropletRect.top.roundToInt())
+                            IntOffset(anchor.left.roundToInt(), anchor.top.roundToInt())
                         }
                         .size(
-                            width = with(density) { dropletRect.width.toDp() },
-                            height = with(density) { dropletRect.height.toDp() },
+                            width = with(density) { anchor.width.toDp() },
+                            height = with(density) { anchor.height.toDp() },
                         )
-                        .graphicsLayer { alpha = overlapFade }
+                        .graphicsLayer {
+                            this.alpha = overlapFade
+                            this.scaleX = contentScale
+                            this.scaleY = contentScale
+                        }
                         .clip(RoundedCornerShape(50))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -719,20 +780,37 @@ fun MochiKmpListPickerRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                MochiKmpBlurCrossfade(
-                    targetState = currentText,
-                    blurRadius = 4.dp,
-                    hiddenScale = 0.88f,
+                Box(
+                    modifier = Modifier.animateContentSize(
+                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                    ),
                     contentAlignment = Alignment.CenterEnd,
-                ) { label ->
+                ) {
+                    // Hidden target sizer commits new width on frame 0 so long<->short switches
+                    // glide smoothly in sync with dropdown closing instead of waiting for crossfade exit!
                     Text(
-                        text = label,
+                        text = currentText,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = MochiKmpTheme.colors.onSurface,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer { alpha = 0f },
                     )
+                    MochiKmpBlurCrossfade(
+                        targetState = currentText,
+                        blurRadius = 4.dp,
+                        hiddenScale = 0.88f,
+                        contentAlignment = Alignment.CenterEnd,
+                        modifier = Modifier.wrapContentWidth(align = Alignment.End, unbounded = true),
+                    ) { label ->
+                        Text(
+                            text = label,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MochiKmpTheme.colors.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
                 MochiKmpIcon(
                     name = "chevrons-up-down",
@@ -870,19 +948,35 @@ fun MochiKmpDropdownButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        MochiKmpBlurCrossfade(
-            targetState = label,
-            blurRadius = 4.dp,
-            hiddenScale = 0.88f,
-        ) { shown ->
+        Box(
+            modifier = Modifier.animateContentSize(
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+            ),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
             Text(
-                text = shown,
+                text = label,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                color = MochiKmpTheme.colors.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer { alpha = 0f },
             )
+            MochiKmpBlurCrossfade(
+                targetState = label,
+                blurRadius = 4.dp,
+                hiddenScale = 0.88f,
+                contentAlignment = Alignment.CenterEnd,
+                modifier = Modifier.wrapContentWidth(align = Alignment.End, unbounded = true),
+            ) { shown ->
+                Text(
+                    text = shown,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MochiKmpTheme.colors.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
         MochiKmpIcon(
             name = "chevrons-up-down",

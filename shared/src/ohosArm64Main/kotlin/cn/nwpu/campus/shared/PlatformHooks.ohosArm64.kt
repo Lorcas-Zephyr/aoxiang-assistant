@@ -2,6 +2,8 @@ package cn.nwpu.campus.shared
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -43,6 +45,60 @@ actual fun rememberMochiHaptic(): (MochiHapticKind) -> Unit {
         }
     }
 }
+
+actual fun platformSupportsGlassBlur(): Boolean = false
+
+actual fun platformSupportsLiquidGlass(): Boolean = false
+
+actual class MochiGlassBackdrop {
+    actual fun notifyContentMoved() {}
+}
+
+@Composable
+actual fun rememberMochiGlassBackdrop(): MochiGlassBackdrop = remember { MochiGlassBackdrop() }
+
+actual fun Modifier.mochiGlassBackdropSource(
+    backdrop: MochiGlassBackdrop,
+    enabled: Boolean,
+): Modifier = this
+
+actual class MochiGlassSurfaceHandle
+
+@Composable
+actual fun rememberMochiGlassSurfaceHandle(): MochiGlassSurfaceHandle = remember { MochiGlassSurfaceHandle() }
+
+actual fun DrawScope.drawPlatformGlassShape(
+    backdrop: MochiGlassBackdrop?,
+    handle: MochiGlassSurfaceHandle,
+    material: MochiGlassMaterial,
+    variant: MochiGlassVariant,
+    surfaceWindowTopLeft: Offset,
+    rectA: Rect,
+    radiusA: Float,
+    rectB: Rect,
+    radiusB: Float,
+    fusePx: Float,
+    tintColor: Color,
+    fallbackBackdropColor: Color,
+    blurRadiusDp: Float,
+    refractStrengthDp: Float,
+    bevelWidthDp: Float,
+    dispersion: Float,
+    saturation: Float,
+    rimAlpha: Float,
+    pressGlow: Float,
+    isDark: Boolean,
+    shadowColor: Color,
+    shadowAlpha: Float,
+    alpha: Float,
+): Boolean = false
+
+actual fun Modifier.mochiProgressiveTopEdgeBlur(
+    bandHeightPx: () -> Float,
+    scrimColor: Color,
+    isDark: Boolean,
+    enabled: Boolean,
+): Modifier = this
 
 actual fun DrawScope.drawPlatformMetaball(
     rectA: Rect,

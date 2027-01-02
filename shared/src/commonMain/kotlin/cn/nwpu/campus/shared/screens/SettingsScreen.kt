@@ -30,6 +30,8 @@ import cn.nwpu.campus.shared.CampusSharedFormatters
 import cn.nwpu.campus.shared.CampusSnapshotModel
 import cn.nwpu.campus.shared.CampusTabId
 import cn.nwpu.campus.shared.currentLocalDate
+import cn.nwpu.campus.shared.platformSupportsGlassBlur
+import cn.nwpu.campus.shared.platformSupportsLiquidGlass
 import cn.nwpu.campus.shared.rememberRetainedValue
 import cn.nwpu.campus.shared.ui.MochiKmpAvatar
 import cn.nwpu.campus.shared.ui.MochiKmpBackButton
@@ -49,6 +51,7 @@ import cn.nwpu.campus.shared.ui.MochiKmpSection
 import cn.nwpu.campus.shared.ui.MochiKmpSwitchRow
 import cn.nwpu.campus.shared.ui.MochiKmpTextField
 import cn.nwpu.campus.shared.ui.MochiKmpTheme
+import cn.nwpu.campus.shared.ui.MochiKmpScreenScaffold
 import cn.nwpu.campus.shared.ui.MochiKmpTopBar
 import cn.nwpu.campus.shared.ui.colorToHexKmp
 import cn.nwpu.campus.shared.ui.mochiOverscroll
@@ -114,12 +117,12 @@ fun SettingsScreen(
     }.takeIf { it.isNotEmpty() }?.joinToString("、") ?: "未开启"
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            MochiKmpTopBar(title = "设置")
-
+        MochiKmpScreenScaffold(
+            topBar = { MochiKmpTopBar(title = "设置") },
+        ) { topBarPadding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize().mochiOverscroll(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 122.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topBarPadding + 4.dp, bottom = 122.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 item(key = "settings-account") {
@@ -245,15 +248,17 @@ fun SettingsAppearancePage(
     val supportsMonet = snapshot.supportsDynamicColor
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            MochiKmpTopBar(
-                title = "外观与页面",
-                navigationIcon = { MochiKmpBackButton(onClick = onBack) },
-            )
-
+        MochiKmpScreenScaffold(
+            topBar = {
+                MochiKmpTopBar(
+                    title = "外观与页面",
+                    navigationIcon = { MochiKmpBackButton(onClick = onBack) },
+                )
+            },
+        ) { topBarPadding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize().mochiOverscroll(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topBarPadding + 4.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 item(key = "appearance-pages") {
@@ -323,6 +328,23 @@ fun SettingsAppearancePage(
                         "system" -> 2
                         else -> 0
                     }
+                    val supportsGlassBlur = remember { platformSupportsGlassBlur() }
+                    val supportsLiquidGlass = remember { platformSupportsLiquidGlass() }
+                    val materialOptions = remember(supportsLiquidGlass) {
+                        if (supportsLiquidGlass) {
+                            listOf("默认", "毛玻璃", "液态玻璃（实验性）")
+                        } else {
+                            listOf("默认", "毛玻璃")
+                        }
+                    }
+                    val materialValues = remember(supportsLiquidGlass) {
+                        if (supportsLiquidGlass) {
+                            listOf("default", "frosted", "liquid")
+                        } else {
+                            listOf("default", "frosted")
+                        }
+                    }
+                    val materialIdx = materialValues.indexOf(prefs.glassMaterial).coerceAtLeast(0)
                     MochiKmpSection(header = "主题与配色") {
                         MochiKmpListPickerRow(
                             title = "深色外观",
@@ -342,6 +364,20 @@ fun SettingsAppearancePage(
                                 )
                             },
                         )
+                        if (supportsGlassBlur) {
+                            MochiKmpListPickerRow(
+                                title = "界面材质",
+                                options = materialOptions,
+                                selectedIndex = materialIdx,
+                                leading = { MochiKmpIcon("sparkles") },
+                                showDivider = true,
+                                onSelect = { idx ->
+                                    materialValues.getOrNull(idx)?.let { value ->
+                                        ui.updatePreference("mochi_glass_material" to value)
+                                    }
+                                },
+                            )
+                        }
                         if (supportsMonet) {
                             MochiKmpSwitchRow(
                                 title = "壁纸动态取色",
@@ -418,15 +454,17 @@ fun SettingsNotificationsPage(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            MochiKmpTopBar(
-                title = "通知提醒",
-                navigationIcon = { MochiKmpBackButton(onClick = onBack) },
-            )
-
+        MochiKmpScreenScaffold(
+            topBar = {
+                MochiKmpTopBar(
+                    title = "通知提醒",
+                    navigationIcon = { MochiKmpBackButton(onClick = onBack) },
+                )
+            },
+        ) { topBarPadding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize().mochiOverscroll(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topBarPadding + 4.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 item(key = "notify-live-updates") {
@@ -650,15 +688,17 @@ fun SettingsAutoSyncPage(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            MochiKmpTopBar(
-                title = "自动同步",
-                navigationIcon = { MochiKmpBackButton(onClick = onBack) },
-            )
-
+        MochiKmpScreenScaffold(
+            topBar = {
+                MochiKmpTopBar(
+                    title = "自动同步",
+                    navigationIcon = { MochiKmpBackButton(onClick = onBack) },
+                )
+            },
+        ) { topBarPadding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize().mochiOverscroll(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topBarPadding + 4.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 item(key = "autosync-targets") {
@@ -753,15 +793,17 @@ fun SettingsSyncPage(
     val c = MochiKmpTheme.colors
     val today = remember(snapshot) { currentLocalDate() }
 
-    Column(modifier = Modifier.fillMaxSize().background(c.background)) {
-        MochiKmpTopBar(
-            title = "同步数据",
-            navigationIcon = { MochiKmpBackButton(onClick = onBack) },
-        )
-
+    MochiKmpScreenScaffold(
+        topBar = {
+            MochiKmpTopBar(
+                title = "同步数据",
+                navigationIcon = { MochiKmpBackButton(onClick = onBack) },
+            )
+        },
+    ) { topBarPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().mochiOverscroll(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topBarPadding + 4.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item(key = "sync-items") {
@@ -824,15 +866,17 @@ fun SettingsPermissionsPage(
     val snapshot = ui.snapshot
     val c = MochiKmpTheme.colors
 
-    Column(modifier = Modifier.fillMaxSize().background(c.background)) {
-        MochiKmpTopBar(
-            title = "系统权限",
-            navigationIcon = { MochiKmpBackButton(onClick = onBack) },
-        )
-
+    MochiKmpScreenScaffold(
+        topBar = {
+            MochiKmpTopBar(
+                title = "系统权限",
+                navigationIcon = { MochiKmpBackButton(onClick = onBack) },
+            )
+        },
+    ) { topBarPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().mochiOverscroll(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topBarPadding + 4.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item(key = "permissions-list") {
@@ -901,15 +945,17 @@ fun SettingsAboutPage(
     var showSupportSheet by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            MochiKmpTopBar(
-                title = "关于",
-                navigationIcon = { MochiKmpBackButton(onClick = onBack) },
-            )
-
+        MochiKmpScreenScaffold(
+            topBar = {
+                MochiKmpTopBar(
+                    title = "关于",
+                    navigationIcon = { MochiKmpBackButton(onClick = onBack) },
+                )
+            },
+        ) { topBarPadding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize().mochiOverscroll(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topBarPadding + 4.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 item(key = "about-list") {

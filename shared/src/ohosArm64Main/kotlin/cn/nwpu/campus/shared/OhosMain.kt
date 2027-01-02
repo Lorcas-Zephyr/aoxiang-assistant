@@ -48,6 +48,7 @@ class OhosCampusBridge(
                 "matters_enabled" -> if (v is Boolean) p = p.copy(mattersEnabled = v)
                 "schedule_dark_mode" -> if (v is Boolean) p = p.copy(darkMode = v)
                 "dark_mode_pref" -> if (v is String) p = p.copy(darkModePref = v)
+                "mochi_glass_material" -> if (v is String) p = p.copy(glassMaterial = v)
                 "grade_right_display" -> if (v is String) p = p.copy(gradeRightDisplay = v)
                 "mochi_monet_enabled" -> if (v is Boolean) p = p.copy(monetEnabled = v)
                 "grade_indicator_disabled" -> if (v is Boolean) p = p.copy(gradeIndicatorDisabled = v)

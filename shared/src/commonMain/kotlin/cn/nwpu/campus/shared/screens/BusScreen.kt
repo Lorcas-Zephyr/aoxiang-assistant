@@ -33,6 +33,7 @@ import cn.nwpu.campus.shared.ui.MochiKmpSectionCrossfade
 import cn.nwpu.campus.shared.ui.MochiKmpSegmentedControl
 import cn.nwpu.campus.shared.ui.MochiKmpSyncIcon
 import cn.nwpu.campus.shared.ui.MochiKmpTheme
+import cn.nwpu.campus.shared.ui.MochiKmpScreenScaffold
 import cn.nwpu.campus.shared.ui.MochiKmpTopBar
 import cn.nwpu.campus.shared.ui.mochiOverscroll
 import kotlinx.coroutines.delay
@@ -65,32 +66,35 @@ fun BusScreen(
     val c = MochiKmpTheme.colors
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            MochiKmpTopBar(
-                title = "校车",
-                navigationIcon = { MochiKmpBackButton(onClick = onBack) },
-                actions = {
-                    MochiKmpBarIconButton(onClick = { ui.sendAction("sync", "bus") }) {
-                        MochiKmpSyncIcon(
-                            spinning = ui.syncStatus.isNotEmpty(),
-                            tint = c.onSurface,
-                            size = 18.dp,
-                            contentDescription = "更新校车信息",
-                        )
-                    }
-                },
-            )
-
+        MochiKmpScreenScaffold(
+            topBar = {
+                MochiKmpTopBar(
+                    title = "校车",
+                    navigationIcon = { MochiKmpBackButton(onClick = onBack) },
+                    actions = {
+                        MochiKmpBarIconButton(onClick = { ui.sendAction("sync", "bus") }) {
+                            MochiKmpSyncIcon(
+                                spinning = ui.syncStatus.isNotEmpty(),
+                                tint = c.onSurface,
+                                size = 18.dp,
+                                contentDescription = "更新校车信息",
+                            )
+                        }
+                    },
+                )
+            },
+        ) { topBarPadding ->
             MochiKmpPullRefreshBox(
                 onRefresh = {
                     ui.sendAction("sync", "bus")
                     delay(500)
                 },
+                indicatorTopPadding = topBarPadding,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().mochiOverscroll(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 48.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topBarPadding + 8.dp, bottom = 48.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                 item(key = "bus-bookings") {

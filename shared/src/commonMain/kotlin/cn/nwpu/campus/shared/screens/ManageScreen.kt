@@ -37,6 +37,7 @@ import cn.nwpu.campus.shared.ui.MochiKmpSegmentedControl
 import cn.nwpu.campus.shared.ui.MochiKmpStat
 import cn.nwpu.campus.shared.ui.MochiKmpTextField
 import cn.nwpu.campus.shared.ui.MochiKmpTheme
+import cn.nwpu.campus.shared.ui.MochiKmpScreenScaffold
 import cn.nwpu.campus.shared.ui.MochiKmpTopBar
 import cn.nwpu.campus.shared.ui.mochiOverscroll
 
@@ -68,20 +69,22 @@ fun ManageScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            MochiKmpTopBar(
-                title = "管理",
-                navigationIcon = onBack?.let { back ->
-                    { MochiKmpBackButton(onClick = back) }
-                },
-            )
-
+        MochiKmpScreenScaffold(
+            topBar = {
+                MochiKmpTopBar(
+                    title = "管理",
+                    navigationIcon = onBack?.let { back ->
+                        { MochiKmpBackButton(onClick = back) }
+                    },
+                )
+            },
+        ) { topBarPadding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize().mochiOverscroll(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = 4.dp,
+                    top = topBarPadding + 4.dp,
                     bottom = if (onBack != null) 40.dp else 122.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(18.dp),

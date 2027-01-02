@@ -61,6 +61,7 @@ import cn.nwpu.campus.shared.ui.MochiKmpSwitchRow
 import cn.nwpu.campus.shared.ui.MochiKmpTextField
 import cn.nwpu.campus.shared.ui.MochiKmpTheme
 import cn.nwpu.campus.shared.ui.MochiKmpTimeField
+import cn.nwpu.campus.shared.ui.MochiKmpScreenScaffold
 import cn.nwpu.campus.shared.ui.MochiKmpTopBar
 import cn.nwpu.campus.shared.ui.colorToHexKmp
 import cn.nwpu.campus.shared.ui.mochiOverscroll
@@ -170,31 +171,33 @@ fun MattersScreen(ui: CampusAppController) {
     val reminderLabels = remember { REMINDER_OPTIONS.map(CampusSharedFormatters::reminderLabel) }
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            MochiKmpTopBar(
-                title = "事项",
-                subtitle = "${snapshot.pendingTodoCount} 件待办",
-                actions = {
-                    if (tabIndex != 2) {
-                        MochiKmpBarIconButton(
-                            onClick = {
-                                if (tabIndex == 0) openChecklistEditor(null) else openEventEditor(null)
-                            },
-                        ) {
-                            MochiKmpIcon(
-                                "plus",
-                                tint = c.onSurface,
-                                size = 18.dp,
-                                contentDescription = if (tabIndex == 0) "新建清单" else "新建日程",
-                            )
+        MochiKmpScreenScaffold(
+            topBar = {
+                MochiKmpTopBar(
+                    title = "事项",
+                    subtitle = "${snapshot.pendingTodoCount} 件待办",
+                    actions = {
+                        if (tabIndex != 2) {
+                            MochiKmpBarIconButton(
+                                onClick = {
+                                    if (tabIndex == 0) openChecklistEditor(null) else openEventEditor(null)
+                                },
+                            ) {
+                                MochiKmpIcon(
+                                    "plus",
+                                    tint = c.onSurface,
+                                    size = 18.dp,
+                                    contentDescription = if (tabIndex == 0) "新建清单" else "新建日程",
+                                )
+                            }
                         }
-                    }
-                },
-            )
-
+                    },
+                )
+            },
+        ) { topBarPadding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize().mochiOverscroll(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 122.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topBarPadding + 4.dp, bottom = 122.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 item(key = "matters-seg") {

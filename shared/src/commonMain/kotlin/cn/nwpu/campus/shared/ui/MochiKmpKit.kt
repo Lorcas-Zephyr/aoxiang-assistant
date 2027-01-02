@@ -8,6 +8,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -48,6 +49,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +60,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -74,12 +77,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,6 +102,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
@@ -106,6 +114,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
@@ -120,10 +131,17 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.nwpu.campus.shared.CampusToastModel
+import cn.nwpu.campus.shared.MochiGlassBackdrop
+import cn.nwpu.campus.shared.MochiGlassMaterial
+import cn.nwpu.campus.shared.MochiGlassVariant
 import cn.nwpu.campus.shared.MochiHapticKind
 import cn.nwpu.campus.shared.PlatformBackHandler
 import cn.nwpu.campus.shared.ProvideNoPlatformOverscroll
+import cn.nwpu.campus.shared.drawPlatformGlassShape
 import cn.nwpu.campus.shared.drawPlatformMetaball
+import cn.nwpu.campus.shared.mochiProgressiveTopEdgeBlur
+import cn.nwpu.campus.shared.platformSupportsGlassBlur
+import cn.nwpu.campus.shared.rememberMochiGlassSurfaceHandle
 import cn.nwpu.campus.shared.rememberMochiHaptic
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -174,6 +192,169 @@ data class MochiKmpColors(
 
 private val LocalMochiKmpColors = compositionLocalOf {
     buildMochiKmpColors(Color(0xFF5F7FE8), dark = false)
+}
+
+val LocalMochiGlassMaterial = compositionLocalOf { MochiGlassMaterial.Default }
+val LocalMochiRootBackdrop = compositionLocalOf<MochiGlassBackdrop?> { null }
+val LocalMochiTabBackdrop = compositionLocalOf<MochiGlassBackdrop?> { null }
+
+@Stable
+internal class MochiPortalSlot(
+    val id: Int,
+    initialContent: @Composable () -> Unit,
+) {
+    var content by mutableStateOf(initialContent)
+}
+
+/**
+ * Root-level overlay portal host so in-page dialogs and bottom sheets render ABOVE the floating
+ * tab bar and OUTSIDE `rootBackdrop` recording, allowing true hardware glass backdrop sampling.
+ */
+@Stable
+class MochiPortalOverlayController {
+    private var nextId = 1
+    internal val slots = mutableStateListOf<MochiPortalSlot>()
+
+    fun allocateId(): Int = nextId++
+
+    fun upsert(id: Int, content: @Composable () -> Unit) {
+        val idx = slots.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            slots[idx].content = content
+        } else {
+            slots.add(MochiPortalSlot(id, content))
+        }
+    }
+
+    fun remove(id: Int) {
+        slots.removeAll { it.id == id }
+    }
+}
+
+val LocalMochiPortalHost = compositionLocalOf<MochiPortalOverlayController?> { null }
+
+@Composable
+fun MochiPortalOverlayHost(
+    controller: MochiPortalOverlayController,
+    modifier: Modifier = Modifier,
+) {
+    if (controller.slots.isEmpty()) return
+    CompositionLocalProvider(LocalMochiPortalHost provides null) {
+        Box(modifier = modifier.fillMaxSize()) {
+            controller.slots.forEach { slot ->
+                androidx.compose.runtime.key(slot.id) {
+                    slot.content()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Reusable hardware-glass surface container for dialogs, bottom sheets, toasts, and floating pills.
+ * - `MochiGlassMaterial.Default` or HarmonyOS: renders standard translucent/opaque M3 Surface.
+ * - Android 12+ `Frosted` / Android 13+ `Liquid`: samples & blurs/refracts live backdrop pixels behind the panel.
+ */
+@Composable
+fun MochiKmpGlassPanel(
+    cornerRadius: Dp,
+    fallbackColor: Color,
+    glassTintColor: Color,
+    frostedTintColor: Color,
+    modifier: Modifier = Modifier,
+    variant: MochiGlassVariant = MochiGlassVariant.Regular,
+    flatBottom: Boolean = false,
+    blurRadiusDp: Float = 18f,
+    refractStrengthDp: Float = 16f,
+    bevelWidthDp: Float = 20f,
+    dispersion: Float = 0.16f,
+    saturation: Float = 1.22f,
+    rimAlpha: Float = 1.0f,
+    shadowElevation: Dp = 18.dp,
+    fallbackBorder: BorderStroke? = null,
+    content: @Composable () -> Unit,
+) {
+    val c = MochiKmpTheme.colors
+    val material = LocalMochiGlassMaterial.current
+    val backdrop = LocalMochiRootBackdrop.current
+    val shape = remember(cornerRadius, flatBottom) {
+        if (flatBottom) {
+            RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
+        } else {
+            RoundedCornerShape(cornerRadius)
+        }
+    }
+
+    if (material == MochiGlassMaterial.Default || backdrop == null) {
+        Surface(
+            shape = shape,
+            color = fallbackColor,
+            shadowElevation = shadowElevation,
+            border = fallbackBorder,
+            modifier = modifier,
+            content = content,
+        )
+        return
+    }
+
+    val handle = rememberMochiGlassSurfaceHandle()
+    var windowTopLeft by remember { mutableStateOf(Offset.Zero) }
+    val isLiquid = material == MochiGlassMaterial.Liquid
+    val activeTint = if (isLiquid) glassTintColor else frostedTintColor
+    val activeBlur = if (isLiquid) blurRadiusDp else max(blurRadiusDp, 18f)
+    val activeRim = if (isLiquid) rimAlpha else (rimAlpha * 0.90f)
+    val activeShadowAlpha = (shadowElevation.value / 24f).coerceIn(0.25f, 0.85f)
+    val shadowColor = if (c.isDark) Color.Black.copy(alpha = 0.92f) else Color(0xFF0F172A).copy(alpha = 0.56f)
+
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { coords ->
+                windowTopLeft = coords.positionInWindow()
+            }
+            .drawBehind {
+                val rPx = cornerRadius.toPx().coerceAtMost(min(size.width, size.height) * 0.5f)
+                val rect = if (flatBottom) {
+                    Rect(0f, 0f, size.width, size.height + rPx)
+                } else {
+                    Rect(0f, 0f, size.width, size.height)
+                }
+                val drawn = drawPlatformGlassShape(
+                    backdrop = backdrop,
+                    handle = handle,
+                    material = material,
+                    variant = variant,
+                    surfaceWindowTopLeft = windowTopLeft,
+                    rectA = rect,
+                    radiusA = rPx,
+                    rectB = rect,
+                    radiusB = rPx,
+                    fusePx = 0f,
+                    tintColor = activeTint,
+                    fallbackBackdropColor = c.background,
+                    blurRadiusDp = activeBlur,
+                    refractStrengthDp = refractStrengthDp,
+                    bevelWidthDp = bevelWidthDp,
+                    dispersion = dispersion,
+                    saturation = if (isLiquid) saturation else 1.15f,
+                    rimAlpha = activeRim,
+                    pressGlow = 0f,
+                    isDark = c.isDark,
+                    shadowColor = shadowColor,
+                    shadowAlpha = activeShadowAlpha,
+                )
+                if (!drawn) {
+                    drawRoundRect(
+                        color = fallbackColor,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = CornerRadius(rPx, rPx),
+                    )
+                }
+            }
+            .clip(shape),
+    ) {
+        content()
+    }
 }
 
 object MochiKmpTheme {
@@ -332,10 +513,12 @@ fun MochiKmpThemeProvider(
 fun Modifier.mochiOverscroll(maxOffsetDp: Dp = 76.dp): Modifier = composed {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val tabBackdrop = LocalMochiTabBackdrop.current
+    val glassMaterial = LocalMochiGlassMaterial.current
     val maxPx = with(density) { maxOffsetDp.toPx() }
     val offsetY = remember { Animatable(0f) }
 
-    val connection = remember(maxPx) {
+    val connection = remember(maxPx, tabBackdrop, glassMaterial) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val cur = offsetY.value
@@ -345,6 +528,7 @@ fun Modifier.mochiOverscroll(maxOffsetDp: Dp = 76.dp): Modifier = composed {
                         val next = if (cur > 0f) (cur + available.y).coerceAtLeast(0f) else (cur + available.y).coerceAtMost(0f)
                         val consumed = next - cur
                         scope.launch { offsetY.snapTo(next) }
+                        if (glassMaterial != MochiGlassMaterial.Default) tabBackdrop?.notifyContentMoved()
                         return Offset(0f, consumed)
                     }
                 }
@@ -352,6 +536,9 @@ fun Modifier.mochiOverscroll(maxOffsetDp: Dp = 76.dp): Modifier = composed {
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (glassMaterial != MochiGlassMaterial.Default && (consumed != Offset.Zero || available != Offset.Zero)) {
+                    tabBackdrop?.notifyContentMoved()
+                }
                 if (source == NestedScrollSource.Drag && available.y != 0f) {
                     val cur = offsetY.value
                     val resistance = 0.36f / (1f + abs(cur) / (maxPx * 0.85f))
@@ -521,8 +708,8 @@ fun MochiKmpSectionCrossfade(
     MochiKmpBlurCrossfade(
         targetState = targetIndex,
         modifier = modifier,
-        blurRadius = 3.5.dp,
-        hiddenScale = 0.97f,
+        blurRadius = 0.dp,
+        hiddenScale = 0.98f,
         contentAlignment = Alignment.TopCenter,
     ) { idx ->
         content(idx)
@@ -533,6 +720,7 @@ fun MochiKmpSectionCrossfade(
 fun MochiKmpPullRefreshBox(
     onRefresh: suspend () -> Unit,
     modifier: Modifier = Modifier,
+    indicatorTopPadding: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
     val c = MochiKmpTheme.colors
@@ -602,13 +790,14 @@ fun MochiKmpPullRefreshBox(
             content()
         }
         if (pullY.value > 4f || refreshing) {
+            val baseOffsetPx = with(density) { indicatorTopPadding.roundToPx() }
             Surface(
                 shape = CircleShape,
                 color = c.surfaceCard,
                 shadowElevation = 6.dp,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .offset { IntOffset(0, (pullY.value * 0.48f - 12f).roundToInt().coerceAtLeast(4)) }
+                    .offset { IntOffset(0, baseOffsetPx + (pullY.value * 0.48f - 12f).roundToInt().coerceAtLeast(4)) }
                     .size(34.dp)
                     .graphicsLayer {
                         val s = if (refreshing) 1f else (0.55f + 0.45f * progress)
@@ -638,6 +827,75 @@ fun MochiKmpPullRefreshBox(
     }
 }
 
+private val LocalMochiFloatingTopBar = compositionLocalOf { false }
+
+/**
+ * Screen scaffold that keeps a single stable composition tree across Default / Frosted / Liquid material switches
+ * (preserving LazyColumn scroll state and dropdown anchor identities!), rendering an opaque TopBar in
+ * Default/HarmonyOS mode and upgrading seamlessly to an iOS 26 / Mochi progressive variable-blur floating TopBar
+ * in Frosted / Liquid Glass mode.
+ */
+@Composable
+fun MochiKmpScreenScaffold(
+    topBar: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (topPadding: Dp) -> Unit,
+) {
+    val c = MochiKmpTheme.colors
+    val glassMaterial = LocalMochiGlassMaterial.current
+    val useProgressiveGlassTopBar = glassMaterial != MochiGlassMaterial.Default && platformSupportsGlassBlur()
+
+    val density = LocalDensity.current
+    val initialStatusPx = WindowInsets.statusBars.getTop(density)
+    val defaultBarPx = initialStatusPx + with(density) { 64.dp.roundToPx() }
+    var topBarHeightPx by remember { mutableIntStateOf(defaultBarPx) }
+    var scrollRedrawTick by remember { mutableIntStateOf(0) }
+    val scrollRefreshConnection = remember(useProgressiveGlassTopBar) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (useProgressiveGlassTopBar && (consumed.y != 0f || available.y != 0f)) {
+                    scrollRedrawTick++
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    val extraFeatherPx = with(density) { 28.dp.toPx() }
+    val topPaddingDp = with(density) { topBarHeightPx.toDp() }
+
+    Box(modifier = modifier.fillMaxSize().background(c.background)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(scrollRefreshConnection)
+                .mochiProgressiveTopEdgeBlur(
+                    bandHeightPx = {
+                        @Suppress("UNUSED_VARIABLE")
+                        val tick = scrollRedrawTick
+                        topBarHeightPx.toFloat() + extraFeatherPx
+                    },
+                    scrimColor = c.background,
+                    isDark = c.isDark,
+                    enabled = useProgressiveGlassTopBar,
+                ),
+        ) {
+            content(topPaddingDp)
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .onSizeChanged { size ->
+                    if (size.height > 0) topBarHeightPx = size.height
+                },
+        ) {
+            CompositionLocalProvider(LocalMochiFloatingTopBar provides useProgressiveGlassTopBar) {
+                topBar()
+            }
+        }
+    }
+}
+
 @Composable
 fun MochiKmpTopBar(
     title: String,
@@ -646,10 +904,11 @@ fun MochiKmpTopBar(
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val c = MochiKmpTheme.colors
+    val floating = LocalMochiFloatingTopBar.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(c.background)
+            .background(if (floating) Color.Transparent else c.background)
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
@@ -704,6 +963,7 @@ fun MochiKmpBarIconButton(
     content: @Composable () -> Unit,
 ) {
     val c = MochiKmpTheme.colors
+    val glassEnabled = LocalMochiGlassMaterial.current != MochiGlassMaterial.Default && platformSupportsGlassBlur()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -715,18 +975,31 @@ fun MochiKmpBarIconButton(
         targetValue = when {
             filled && pressed -> lerp(c.primary, Color.Black, 0.14f)
             filled -> c.primary
+            glassEnabled && pressed -> if (c.isDark) c.surfaceContainerHighest.copy(alpha = 0.66f) else Color.White.copy(alpha = 0.78f)
+            glassEnabled -> if (c.isDark) c.surfaceContainerHigh.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.54f)
             pressed -> c.outlineVariant.copy(alpha = 0.85f)
             else -> c.surfaceContainerLow
         },
         animationSpec = tween(120),
         label = "btnBg",
     )
+    val glassBorderModifier = if (glassEnabled && !filled) {
+        val rimBrush = if (c.isDark) {
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f)))
+        } else {
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.90f), Color(0xFF0F172A).copy(alpha = 0.10f)))
+        }
+        Modifier.border(width = 0.75.dp, brush = rimBrush, shape = CircleShape)
+    } else {
+        Modifier
+    }
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .size(38.dp)
             .clip(CircleShape)
             .background(bg)
+            .then(glassBorderModifier)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -1487,6 +1760,7 @@ fun MochiKmpFloatingTabBar(
     var springVel by remember { mutableFloatStateOf(0f) }
     var barOffset by remember { mutableStateOf(Offset.Zero) }
     val lift = remember { Animatable(1f) }
+    val lensProgress = remember { Animatable(0f) }
 
     val padPx = with(density) { 4.dp.toPx() }
     val barHeightPx = with(density) { 64.dp.toPx() }
@@ -1567,6 +1841,11 @@ fun MochiKmpFloatingTabBar(
     val barBorder = if (c.isDark) c.outlineVariant.copy(alpha = 0.65f) else c.outlineVariant.copy(alpha = 0.70f)
     val barShadow = if (c.isDark) Color.Black.copy(alpha = 0.85f) else Color(0xFF0F172A).copy(alpha = 0.55f)
     val visualIndex = springPos.roundToInt().coerceIn(0, n - 1)
+    val glassMaterial = LocalMochiGlassMaterial.current
+    val tabBackdrop = LocalMochiTabBackdrop.current
+    val barGlassHandle = rememberMochiGlassSurfaceHandle()
+    val pillGlassHandle = rememberMochiGlassSurfaceHandle()
+    var barBoxWindowTopLeft by remember { mutableStateOf(Offset.Zero) }
 
     Box(
         modifier = modifier
@@ -1579,6 +1858,9 @@ fun MochiKmpFloatingTabBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
+                .onGloballyPositioned { coords ->
+                    barBoxWindowTopLeft = coords.positionInWindow()
+                }
                 .drawBehind {
                     val w = size.width
                     val h = size.height
@@ -1603,59 +1885,147 @@ fun MochiKmpFloatingTabBar(
                     )
                     val barR = bar.height * 0.5f
 
-                    // 1. Soft GPU outer bar shadow + container + crisp 0.8dp hairline rim (moves & stretches smoothly with finger!)
+                    // 1. Outer floating pill bar: hardware blurred & AGSL refracted glass when enabled, else M3 metaball container.
                     val raised = ((lv - 1f) / 0.12f).coerceIn(0f, 1f)
-                    drawPlatformMetaball(
-                        rectA = bar,
-                        radiusA = barR,
-                        rectB = bar,
-                        radiusB = barR,
-                        fusePx = 0f,
-                        colorA = barBg,
-                        colorB = barBg,
-                        shadowColor = barShadow,
-                        shadowAlpha = mochiLerp(0.45f, 0.78f, raised),
-                        merge = 1f,
-                    )
-                    drawRoundRect(
-                        color = barBorder,
-                        topLeft = bar.topLeft,
-                        size = bar.size,
-                        cornerRadius = CornerRadius(barR, barR),
-                        style = Stroke(width = 0.8.dp.toPx()),
-                    )
+                    val isLiquid = glassMaterial == MochiGlassMaterial.Liquid
+                    val barGlassDrawn = if (glassMaterial != MochiGlassMaterial.Default) {
+                        val barTint = if (isLiquid) {
+                            (if (c.isDark) c.surfaceContainerHigh else Color.White).copy(alpha = if (c.isDark) 0.08f else 0.06f)
+                        } else {
+                            (if (c.isDark) c.surfaceContainerHigh else Color.White).copy(alpha = if (c.isDark) 0.14f else 0.14f)
+                        }
+                        drawPlatformGlassShape(
+                            backdrop = tabBackdrop,
+                            handle = barGlassHandle,
+                            material = glassMaterial,
+                            variant = MochiGlassVariant.Regular,
+                            surfaceWindowTopLeft = barBoxWindowTopLeft,
+                            rectA = bar,
+                            radiusA = barR,
+                            rectB = bar,
+                            radiusB = barR,
+                            fusePx = 0f,
+                            tintColor = barTint,
+                            fallbackBackdropColor = c.background,
+                            blurRadiusDp = if (isLiquid) 7.5f else 18f,
+                            refractStrengthDp = 18f,
+                            bevelWidthDp = 18f,
+                            dispersion = 0.18f,
+                            saturation = if (isLiquid) 1.24f else 1.18f,
+                            rimAlpha = 1.0f,
+                            pressGlow = if (isLiquid) raised * 0.22f else 0f,
+                            isDark = c.isDark,
+                            shadowColor = barShadow,
+                            shadowAlpha = mochiLerp(0.45f, 0.78f, raised),
+                        )
+                    } else {
+                        false
+                    }
+                    if (!barGlassDrawn) {
+                        drawPlatformMetaball(
+                            rectA = bar,
+                            radiusA = barR,
+                            rectB = bar,
+                            radiusB = barR,
+                            fusePx = 0f,
+                            colorA = barBg,
+                            colorB = barBg,
+                            shadowColor = barShadow,
+                            shadowAlpha = mochiLerp(0.45f, 0.78f, raised),
+                            merge = 1f,
+                        )
+                        drawRoundRect(
+                            color = barBorder,
+                            topLeft = bar.topLeft,
+                            size = bar.size,
+                            cornerRadius = CornerRadius(barR, barR),
+                            style = Stroke(width = 0.8.dp.toPx()),
+                        )
+                    }
 
-                    // 2. Exact Mochi `drawTabIndicator`: trailing droplet + clamped `fuseCap` so top/bottom NEVER bulge!
+                    // 2. Active capsule slider + trailing droplet:
+                    // In Liquid Glass mode while held/dragged, turns into a clear optical refractive water-drop lens!
                     val dropletPos = springPos + mochiRubberBand(springTail - springPos, 1f, 0.5f)
                     val gap = abs(springPos - dropletPos)
                     val indR = min(ind.width, ind.height) * 0.5f
-                    if (gap > 0.03f && fusePx > 0f) {
+                    val hasDroplet = gap > 0.03f && fusePx > 0f
+                    val drop: Rect
+                    val dropR: Float
+                    val activeFuse: Float
+                    if (hasDroplet) {
                         val k = mochiLerp(0.66f, 0.45f, mochiSmoothstep(0.3f, 1.4f, gap))
                         val cell = slot(dropletPos).translate(barOffset)
                         val hw = cell.width * k * 0.5f
                         val hh = ind.height * k * 0.5f
-                        val drop = Rect(cell.center.x - hw, cell.center.y - hh, cell.center.x + hw, cell.center.y + hh)
-                        val dropR = min(drop.width, drop.height) * 0.5f
+                        drop = Rect(cell.center.x - hw, cell.center.y - hh, cell.center.x + hw, cell.center.y + hh)
+                        dropR = min(drop.width, drop.height) * 0.5f
                         val fuseCap = max(0f, ind.height - drop.height) * 0.5f * 0.95f
                         val rawFuse = fusePx * mochiProximityFuse(drop, ind, tabW * 1.1f) * mochiSmoothstep(0.03f, 0.2f, gap)
-                        drawPlatformMetaball(
+                        activeFuse = min(rawFuse, fuseCap)
+                    } else {
+                        drop = ind
+                        dropR = indR
+                        activeFuse = 0f
+                    }
+
+                    val lp = if (barGlassDrawn && isLiquid) lensProgress.value.coerceIn(0f, 1f) else 0f
+                    val basePillAlpha = if (barGlassDrawn) {
+                        if (isLiquid) (if (c.isDark) 0.44f else 0.40f) else (if (c.isDark) 0.54f else 0.52f)
+                    } else {
+                        1f
+                    }
+                    val fadedBaseAlpha = basePillAlpha * (1f - lp)
+                    if (fadedBaseAlpha > 0.01f) {
+                        val pillColor = c.secondaryContainer.copy(alpha = fadedBaseAlpha)
+                        if (hasDroplet) {
+                            drawPlatformMetaball(
+                                rectA = drop,
+                                radiusA = dropR,
+                                rectB = ind,
+                                radiusB = indR,
+                                fusePx = activeFuse,
+                                colorA = pillColor,
+                                colorB = pillColor,
+                                shadowColor = Color.Transparent,
+                                shadowAlpha = 0f,
+                                merge = 1f,
+                            )
+                        } else {
+                            drawRoundRect(
+                                color = pillColor,
+                                topLeft = ind.topLeft,
+                                size = ind.size,
+                                cornerRadius = CornerRadius(indR, indR),
+                            )
+                        }
+                    }
+
+                    if (lp > 0.01f) {
+                        val lensTint = c.secondaryContainer.copy(alpha = mochiLerp(0.32f, 0.14f, lp))
+                        drawPlatformGlassShape(
+                            backdrop = tabBackdrop,
+                            handle = pillGlassHandle,
+                            material = MochiGlassMaterial.Liquid,
+                            variant = MochiGlassVariant.ClearLens,
+                            surfaceWindowTopLeft = barBoxWindowTopLeft,
                             rectA = drop,
                             radiusA = dropR,
                             rectB = ind,
                             radiusB = indR,
-                            fusePx = min(rawFuse, fuseCap),
-                            colorA = c.secondaryContainer,
-                            colorB = c.secondaryContainer,
-                            shadowColor = Color.Transparent,
-                            shadowAlpha = 0f,
-                            merge = 1f,
-                        )
-                    } else {
-                        drawRoundRect(
-                            color = c.secondaryContainer,
-                            topLeft = ind.topLeft,
-                            size = ind.size,
-                            cornerRadius = CornerRadius(indR, indR),
+                            fusePx = activeFuse,
+                            tintColor = lensTint,
+                            fallbackBackdropColor = c.background,
+                            blurRadiusDp = mochiLerp(7f, 2.5f, lp),
+                            refractStrengthDp = mochiLerp(12f, 24f, lp),
+                            bevelWidthDp = 16f,
+                            dispersion = 0.26f * lp,
+                            saturation = 1.28f,
+                            rimAlpha = lp,
+                            pressGlow = lp * 0.55f,
+                            isDark = c.isDark,
+                            shadowColor = barShadow,
+                            shadowAlpha = 0.22f * lp,
+                            alpha = lp,
                         )
                     }
                 }
@@ -1672,6 +2042,12 @@ fun MochiKmpFloatingTabBar(
                         dragging = false
                         held = true
                         scope.launch { lift.animateTo(1.12f, spring(dampingRatio = 0.65f, stiffness = 500f)) }
+                        // Delay clear-lens morph slightly so quick taps slide cleanly with zero flash,
+                        // while press-and-hold or dragging smoothly engages the refractive crystal droplet lens!
+                        val holdLensJob = scope.launch {
+                            delay(115L)
+                            lensProgress.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 420f))
+                        }
 
                         var released = false
                         var dragged = false
@@ -1687,6 +2063,10 @@ fun MochiKmpFloatingTabBar(
                                 if (!dragged && (ch.position - down.position).getDistance() > slop) {
                                     dragged = true
                                     dragging = true
+                                    holdLensJob.cancel()
+                                    scope.launch {
+                                        lensProgress.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 440f))
+                                    }
                                 }
                                 if (dragged) {
                                     finger = indexAt(ch.position.x)
@@ -1695,6 +2075,7 @@ fun MochiKmpFloatingTabBar(
                                 ch.consume()
                             }
                         } finally {
+                            holdLensJob.cancel()
                             val chosen = if (released) {
                                 (if (dragged) finger.roundToInt() else initialTab).coerceIn(0, n - 1)
                             } else {
@@ -1712,6 +2093,7 @@ fun MochiKmpFloatingTabBar(
                                 }
                             }
                             scope.launch { lift.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 420f)) }
+                            scope.launch { lensProgress.animateTo(0f, spring(dampingRatio = 0.80f, stiffness = 440f)) }
                         }
                     }
                 },
@@ -1835,9 +2217,15 @@ fun MochiKmpToastHost(
             ) + fadeOut(tween(140)) + scaleOut(targetScale = 0.90f, animationSpec = tween(150)),
         ) {
             val shown = retained ?: return@AnimatedVisibility
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = c.inverseSurface,
+            MochiKmpGlassPanel(
+                cornerRadius = 24.dp,
+                fallbackColor = c.inverseSurface,
+                glassTintColor = c.inverseSurface.copy(alpha = 0.50f),
+                frostedTintColor = c.inverseSurface.copy(alpha = 0.64f),
+                blurRadiusDp = 12f,
+                refractStrengthDp = 14f,
+                bevelWidthDp = 16f,
+                dispersion = 0.20f,
                 shadowElevation = 12.dp,
                 modifier = Modifier
                     .offset { IntOffset(0, toastDragY.value.roundToInt()) }
@@ -2181,7 +2569,8 @@ data class MochiKmpDialogButton(
 )
 
 /**
- * Centered pure-Compose modal dialog with Mochi spring scale-pop entrance & IME-safe centering.
+ * Centered pure-Compose modal dialog with Mochi spring scale-pop entrance, IME-safe centering,
+ * and automatic root portal hoisting so it covers the floating tab bar and renders real glass.
  */
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -2194,12 +2583,68 @@ fun MochiKmpDialog(
     dismissOnOutsideTap: Boolean = true,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    val portalHost = LocalMochiPortalHost.current
+    if (portalHost != null) {
+        val slotId = remember(portalHost) { portalHost.allocateId() }
+        var mounted by remember { mutableStateOf(visible) }
+        if (visible && !mounted) mounted = true
+        val latestVisible by rememberUpdatedState(visible)
+        val latestDismiss by rememberUpdatedState(onDismissRequest)
+        val latestTitle by rememberUpdatedState(title)
+        val latestMessage by rememberUpdatedState(message)
+        val latestButtons by rememberUpdatedState(buttons)
+        val latestOutside by rememberUpdatedState(dismissOnOutsideTap)
+        val latestContent by rememberUpdatedState(content)
+        SideEffect {
+            if (mounted) {
+                portalHost.upsert(slotId) {
+                    MochiKmpDialogImpl(
+                        visible = latestVisible,
+                        onDismissRequest = latestDismiss,
+                        title = latestTitle,
+                        message = latestMessage,
+                        buttons = latestButtons,
+                        dismissOnOutsideTap = latestOutside,
+                        content = latestContent,
+                    )
+                }
+            }
+        }
+        DisposableEffect(portalHost, slotId) {
+            onDispose { portalHost.remove(slotId) }
+        }
+        return
+    }
+    MochiKmpDialogImpl(
+        visible = visible,
+        onDismissRequest = onDismissRequest,
+        title = title,
+        message = message,
+        buttons = buttons,
+        dismissOnOutsideTap = dismissOnOutsideTap,
+        content = content,
+    )
+}
+
+@OptIn(ExperimentalAnimationApi::class)
+@Composable
+private fun MochiKmpDialogImpl(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    title: String,
+    message: String? = null,
+    buttons: List<MochiKmpDialogButton> = emptyList(),
+    dismissOnOutsideTap: Boolean = true,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
     val c = MochiKmpTheme.colors
+    val visibleState = remember { MutableTransitionState(false) }
+    visibleState.targetState = visible
     PlatformBackHandler(enabled = visible && dismissOnOutsideTap) {
         onDismissRequest()
     }
     AnimatedVisibility(
-        visible = visible,
+        visibleState = visibleState,
         enter = fadeIn(tween(180)),
         exit = fadeOut(tween(150)),
     ) {
@@ -2217,11 +2662,19 @@ fun MochiKmpDialog(
                 .padding(horizontal = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = if (c.isDark) c.surfaceContainerHigh else c.surfaceContainerLowest,
+            val dialogSurface = if (c.isDark) c.surfaceContainerHigh else c.surfaceContainerLowest
+            MochiKmpGlassPanel(
+                cornerRadius = 26.dp,
+                variant = MochiGlassVariant.Thick,
+                fallbackColor = dialogSurface,
+                glassTintColor = dialogSurface.copy(alpha = 0.16f),
+                frostedTintColor = dialogSurface.copy(alpha = 0.24f),
+                blurRadiusDp = 14f,
+                refractStrengthDp = 16f,
+                bevelWidthDp = 22f,
+                dispersion = 0.14f,
                 shadowElevation = 20.dp,
-                border = if (c.isDark) BorderStroke(0.8.dp, c.outlineVariant.copy(alpha = 0.6f)) else null,
+                fallbackBorder = if (c.isDark) BorderStroke(0.8.dp, c.outlineVariant.copy(alpha = 0.6f)) else null,
                 modifier = Modifier
                     .animateEnterExit(
                         enter = scaleIn(
@@ -2295,7 +2748,8 @@ fun MochiKmpDialog(
 }
 
 /**
- * Pure-Compose bottom sheet overlay with smooth spring slide-up + interactive drag-down to dismiss.
+ * Pure-Compose bottom sheet overlay with smooth spring slide-up, interactive drag-down to dismiss,
+ * and automatic root portal hoisting so it covers the floating tab bar and renders real glass.
  */
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -2306,9 +2760,57 @@ fun MochiKmpBottomSheet(
     actions: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val portalHost = LocalMochiPortalHost.current
+    if (portalHost != null) {
+        val slotId = remember(portalHost) { portalHost.allocateId() }
+        var mounted by remember { mutableStateOf(visible) }
+        if (visible && !mounted) mounted = true
+        val latestVisible by rememberUpdatedState(visible)
+        val latestDismiss by rememberUpdatedState(onDismissRequest)
+        val latestTitle by rememberUpdatedState(title)
+        val latestActions by rememberUpdatedState(actions)
+        val latestContent by rememberUpdatedState(content)
+        SideEffect {
+            if (mounted) {
+                portalHost.upsert(slotId) {
+                    MochiKmpBottomSheetImpl(
+                        visible = latestVisible,
+                        onDismissRequest = latestDismiss,
+                        title = latestTitle,
+                        actions = latestActions,
+                        content = latestContent,
+                    )
+                }
+            }
+        }
+        DisposableEffect(portalHost, slotId) {
+            onDispose { portalHost.remove(slotId) }
+        }
+        return
+    }
+    MochiKmpBottomSheetImpl(
+        visible = visible,
+        onDismissRequest = onDismissRequest,
+        title = title,
+        actions = actions,
+        content = content,
+    )
+}
+
+@OptIn(ExperimentalAnimationApi::class)
+@Composable
+private fun MochiKmpBottomSheetImpl(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    title: String,
+    actions: (@Composable RowScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val c = MochiKmpTheme.colors
     val scope = rememberCoroutineScope()
     val dragY = remember { Animatable(0f) }
+    val visibleState = remember { MutableTransitionState(false) }
+    visibleState.targetState = visible
 
     LaunchedEffect(visible) {
         if (visible) dragY.snapTo(0f)
@@ -2319,7 +2821,7 @@ fun MochiKmpBottomSheet(
     }
 
     AnimatedVisibility(
-        visible = visible,
+        visibleState = visibleState,
         enter = fadeIn(tween(200)),
         exit = fadeOut(tween(180)),
     ) {
@@ -2334,11 +2836,20 @@ fun MochiKmpBottomSheet(
                 ),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            Surface(
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = if (c.isDark) c.surfaceContainerLow else c.surfaceContainerLowest,
+            val sheetSurface = if (c.isDark) c.surfaceContainerLow else c.surfaceContainerLowest
+            MochiKmpGlassPanel(
+                cornerRadius = 28.dp,
+                variant = MochiGlassVariant.Thick,
+                flatBottom = true,
+                fallbackColor = sheetSurface,
+                glassTintColor = sheetSurface.copy(alpha = 0.18f),
+                frostedTintColor = sheetSurface.copy(alpha = 0.26f),
+                blurRadiusDp = 14f,
+                refractStrengthDp = 16f,
+                bevelWidthDp = 22f,
+                dispersion = 0.12f,
                 shadowElevation = 22.dp,
-                border = if (c.isDark) BorderStroke(0.8.dp, c.outlineVariant.copy(alpha = 0.55f)) else null,
+                fallbackBorder = if (c.isDark) BorderStroke(0.8.dp, c.outlineVariant.copy(alpha = 0.55f)) else null,
                 modifier = Modifier
                     .animateEnterExit(
                         enter = slideInVertically(

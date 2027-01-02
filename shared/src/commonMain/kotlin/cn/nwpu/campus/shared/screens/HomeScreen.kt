@@ -32,6 +32,7 @@ import cn.nwpu.campus.shared.ui.MochiKmpButton
 import cn.nwpu.campus.shared.ui.MochiKmpIcon
 import cn.nwpu.campus.shared.ui.MochiKmpPullRefreshBox
 import cn.nwpu.campus.shared.ui.MochiKmpRow
+import cn.nwpu.campus.shared.ui.MochiKmpScreenScaffold
 import cn.nwpu.campus.shared.ui.MochiKmpSection
 import cn.nwpu.campus.shared.ui.MochiKmpStat
 import cn.nwpu.campus.shared.ui.MochiKmpSyncIcon
@@ -90,31 +91,35 @@ fun HomeScreen(
     val nextTrip = activeBookings.firstOrNull()
     val c = MochiKmpTheme.colors
 
-    Column(modifier = Modifier.fillMaxSize().background(c.background)) {
-        MochiKmpTopBar(
-            title = "翱翔助手",
-            subtitle = dateSubtitle,
-            actions = {
-                MochiKmpBarIconButton(onClick = { ui.sendAction("sync", "all") }) {
-                    MochiKmpSyncIcon(
-                        spinning = ui.syncStatus.isNotEmpty(),
-                        tint = c.onSurface,
-                        size = 18.dp,
-                        contentDescription = "同步全部数据",
-                    )
-                }
-            },
-        )
+    MochiKmpScreenScaffold(
+        topBar = {
+            MochiKmpTopBar(
+                title = "翱翔助手",
+                subtitle = dateSubtitle,
+                actions = {
+                    MochiKmpBarIconButton(onClick = { ui.sendAction("sync", "all") }) {
+                        MochiKmpSyncIcon(
+                            spinning = ui.syncStatus.isNotEmpty(),
+                            tint = c.onSurface,
+                            size = 18.dp,
+                            contentDescription = "同步全部数据",
+                        )
+                    }
+                },
+            )
+        },
+    ) { topBarPadding ->
         MochiKmpPullRefreshBox(
             onRefresh = {
                 ui.sendAction("sync", "all")
                 delay(500)
             },
+            indicatorTopPadding = topBarPadding,
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().mochiOverscroll(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 122.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topBarPadding + 8.dp, bottom = 122.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
             item(key = "home-hero") {

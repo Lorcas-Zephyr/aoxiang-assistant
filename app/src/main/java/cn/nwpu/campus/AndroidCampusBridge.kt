@@ -395,10 +395,17 @@ internal class AndroidCampusBridge(
             runCatching { activity.getColor(android.R.color.system_accent1_500) }.getOrNull()
         } else null
 
+        val storedGlass = store.getString("mochi_glass_material", null)
+        val glassMaterial = when (storedGlass) {
+            "default", "frosted", "liquid" -> storedGlass
+            else -> if (store.getBoolean("mochi_liquid_glass", false)) "liquid" else "default"
+        }
+
         val prefs = CampusPrefsModel(
             mattersEnabled = store.getBoolean("matters_enabled", true),
             darkMode = ScheduleStorage.resolveDarkMode(activity, store),
             darkModePref = ScheduleStorage.loadDarkModePref(store),
+            glassMaterial = glassMaterial,
             monetEnabled = monetEnabled,
             gradeIndicatorDisabled = store.getBoolean("grade_indicator_disabled", false),
             gradeShowDetail = store.getBoolean("grade_show_detail", true),

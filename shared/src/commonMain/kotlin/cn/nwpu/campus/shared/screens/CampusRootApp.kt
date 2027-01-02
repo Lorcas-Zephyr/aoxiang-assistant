@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,17 +42,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.nwpu.campus.shared.CampusAppController
 import cn.nwpu.campus.shared.CampusTabId
+import cn.nwpu.campus.shared.MochiGlassMaterial
 import cn.nwpu.campus.shared.PlatformBackHandler
+import cn.nwpu.campus.shared.mochiGlassBackdropSource
+import cn.nwpu.campus.shared.platformSupportsGlassBlur
+import cn.nwpu.campus.shared.platformSupportsLiquidGlass
+import cn.nwpu.campus.shared.rememberMochiGlassBackdrop
 import cn.nwpu.campus.shared.rememberRetainedValue
 import cn.nwpu.campus.shared.ui.LocalMochiDropdownHost
+import cn.nwpu.campus.shared.ui.LocalMochiGlassMaterial
 import cn.nwpu.campus.shared.ui.LocalMochiModalHost
+import cn.nwpu.campus.shared.ui.LocalMochiPortalHost
+import cn.nwpu.campus.shared.ui.LocalMochiRootBackdrop
+import cn.nwpu.campus.shared.ui.LocalMochiTabBackdrop
 import cn.nwpu.campus.shared.ui.MochiDropdownOverlayController
 import cn.nwpu.campus.shared.ui.MochiDropdownOverlayHost
 import cn.nwpu.campus.shared.ui.MochiKmpDialog
 import cn.nwpu.campus.shared.ui.MochiModalOverlayController
 import cn.nwpu.campus.shared.ui.MochiModalOverlayHost
+import cn.nwpu.campus.shared.ui.MochiPortalOverlayController
+import cn.nwpu.campus.shared.ui.MochiPortalOverlayHost
 import cn.nwpu.campus.shared.ui.MochiKmpDialogButton
 import cn.nwpu.campus.shared.ui.MochiKmpFloatingTabBar
+import cn.nwpu.campus.shared.ui.MochiKmpGlassPanel
 import cn.nwpu.campus.shared.ui.MochiKmpIcon
 import cn.nwpu.campus.shared.ui.MochiKmpNavContainer
 import cn.nwpu.campus.shared.ui.MochiKmpTabContent
@@ -94,15 +107,39 @@ fun CampusRootApp(ui: CampusAppController) {
         else -> systemDark
     }
 
+    val effectiveGlassMaterial = remember(prefs.glassMaterial) {
+        when (MochiGlassMaterial.fromPref(prefs.glassMaterial)) {
+            MochiGlassMaterial.Liquid -> when {
+                platformSupportsLiquidGlass() -> MochiGlassMaterial.Liquid
+                platformSupportsGlassBlur() -> MochiGlassMaterial.Frosted
+                else -> MochiGlassMaterial.Default
+            }
+            MochiGlassMaterial.Frosted -> if (platformSupportsGlassBlur()) {
+                MochiGlassMaterial.Frosted
+            } else {
+                MochiGlassMaterial.Default
+            }
+            MochiGlassMaterial.Default -> MochiGlassMaterial.Default
+        }
+    }
+    val glassEnabled = effectiveGlassMaterial != MochiGlassMaterial.Default
+
     MochiKmpThemeProvider(
         seedColor = seedColor,
         darkMode = effectiveDark,
     ) {
         val dropdownHost = remember { MochiDropdownOverlayController() }
         val modalHost = remember { MochiModalOverlayController() }
+        val portalHost = remember { MochiPortalOverlayController() }
+        val rootBackdrop = rememberMochiGlassBackdrop()
+        val tabBackdrop = rememberMochiGlassBackdrop()
         CompositionLocalProvider(
             LocalMochiDropdownHost provides dropdownHost,
             LocalMochiModalHost provides modalHost,
+            LocalMochiPortalHost provides portalHost,
+            LocalMochiGlassMaterial provides effectiveGlassMaterial,
+            LocalMochiRootBackdrop provides rootBackdrop,
+            LocalMochiTabBackdrop provides tabBackdrop,
         ) {
         val c = MochiKmpTheme.colors
         var navStack by remember { mutableStateOf(listOf(ROUTE_TABS)) }
@@ -217,11 +254,36 @@ fun CampusRootApp(ui: CampusAppController) {
         }
         val selectedTabIdx = enabledTabs.indexOf(currentTab).coerceAtLeast(0)
 
+        val rootOverlayActive = glassEnabled && (
+            portalHost.slots.isNotEmpty() ||
+                dropdownHost.activeRequest != null ||
+                modalHost.content != null ||
+                ui.toastEvent != null ||
+                ui.syncStatus.isNotEmpty()
+            )
+
+        // Keep floating glass tab bar & active overlays synced during tab/theme/route transitions without idle overhead.
+        LaunchedEffect(selectedTabIdx, effectiveDark, seedColor, currentRoute, effectiveGlassMaterial, rootOverlayActive) {
+            if (!glassEnabled) return@LaunchedEffect
+            var startNs = 0L
+            while (true) {
+                val elapsedMs = withFrameNanos { now ->
+                    if (startNs == 0L) startNs = now
+                    (now - startNs) / 1_000_000L
+                }
+                if (navStack.size == 1) tabBackdrop.notifyContentMoved()
+                if (rootOverlayActive) rootBackdrop.notifyContentMoved()
+                if (elapsedMs >= 260L) break
+            }
+        }
+
         Box(modifier = Modifier.fillMaxSize()) {
             MochiKmpNavContainer(
                 currentKey = currentRoute,
                 depth = navStack.size,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .mochiGlassBackdropSource(rootBackdrop, enabled = rootOverlayActive),
             ) { route ->
                 when (route) {
                     ROUTE_BUS -> BusScreen(
@@ -244,7 +306,9 @@ fun CampusRootApp(ui: CampusAppController) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             MochiKmpTabContent(
                                 tabIndex = selectedTabIdx,
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .mochiGlassBackdropSource(tabBackdrop, enabled = glassEnabled),
                             ) { idx ->
                                 when (enabledTabs.getOrNull(idx) ?: CampusTabId.Home) {
                                     CampusTabId.Home -> HomeScreen(
@@ -296,9 +360,15 @@ fun CampusRootApp(ui: CampusAppController) {
                         fadeIn() + scaleIn(initialScale = 0.88f),
                     exit = slideOutVertically { -it - 18 } + fadeOut() + scaleOut(targetScale = 0.90f),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = c.primaryContainer,
+                    MochiKmpGlassPanel(
+                        cornerRadius = 24.dp,
+                        fallbackColor = c.primaryContainer,
+                        glassTintColor = c.primaryContainer.copy(alpha = if (c.isDark) 0.34f else 0.32f),
+                        frostedTintColor = c.primaryContainer.copy(alpha = if (c.isDark) 0.46f else 0.48f),
+                        blurRadiusDp = if (effectiveGlassMaterial == MochiGlassMaterial.Liquid) 9f else 18f,
+                        refractStrengthDp = 14f,
+                        bevelWidthDp = 16f,
+                        dispersion = 0.20f,
                         shadowElevation = 6.dp,
                         modifier = Modifier.clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -333,6 +403,12 @@ fun CampusRootApp(ui: CampusAppController) {
                 }
             }
 
+            // Hoisted in-page dialogs & bottom sheets (rendered above floating tab bar with real glass!)
+            MochiPortalOverlayHost(
+                controller = portalHost,
+                modifier = Modifier.fillMaxSize(),
+            )
+
             // Full-screen root single-capsule Q弹 dropdown overlay
             MochiDropdownOverlayHost(
                 controller = dropdownHost,
@@ -340,10 +416,12 @@ fun CampusRootApp(ui: CampusAppController) {
             )
 
             // Full-screen root modal overlay (2D spectrum color picker, calendar date picker, time picker)
-            MochiModalOverlayHost(
-                controller = modalHost,
-                modifier = Modifier.fillMaxSize(),
-            )
+            CompositionLocalProvider(LocalMochiPortalHost provides null) {
+                MochiModalOverlayHost(
+                    controller = modalHost,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
 
             // Unified top capsule toast host
             MochiKmpToastHost(
@@ -353,9 +431,11 @@ fun CampusRootApp(ui: CampusAppController) {
             )
 
             // Unified centered IME-safe native modals
-            NativeDecisionModalHost(ui)
-            NativeCredentialsModalHost(ui)
-            NativeSmsModalHost(ui)
+            CompositionLocalProvider(LocalMochiPortalHost provides null) {
+                NativeDecisionModalHost(ui)
+                NativeCredentialsModalHost(ui)
+                NativeSmsModalHost(ui)
+            }
         }
         }
     }

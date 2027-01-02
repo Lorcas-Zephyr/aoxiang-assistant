@@ -335,6 +335,7 @@ data class CampusPrefsModel(
     val mattersEnabled: Boolean = true,
     val darkMode: Boolean = false,
     val darkModePref: String = "off",
+    val glassMaterial: String = "default",
     val monetEnabled: Boolean = false,
     val gradeIndicatorDisabled: Boolean = false,
     val gradeShowDetail: Boolean = true,

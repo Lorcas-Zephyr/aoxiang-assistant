@@ -93,6 +93,7 @@ import cn.nwpu.campus.shared.ui.MochiKmpSectionCrossfade
 import cn.nwpu.campus.shared.ui.MochiKmpSegmentedControl
 import cn.nwpu.campus.shared.ui.MochiKmpSyncIcon
 import cn.nwpu.campus.shared.ui.MochiKmpTheme
+import cn.nwpu.campus.shared.ui.MochiKmpScreenScaffold
 import cn.nwpu.campus.shared.ui.MochiKmpTopBar
 import cn.nwpu.campus.shared.ui.mochiOverscroll
 import cn.nwpu.campus.shared.ui.mochiPressScale
@@ -304,37 +305,39 @@ fun ScheduleScreen(
     val c = MochiKmpTheme.colors
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            MochiKmpTopBar(
-                title = "课表",
-                subtitle = semester?.name,
-                actions = {
-                    MochiKmpBarIconButton(onClick = { ui.sendAction("sync", "schedule") }) {
-                        MochiKmpSyncIcon(
-                            spinning = ui.syncStatus.isNotEmpty(),
-                            tint = c.onSurface,
-                            size = 18.dp,
-                            contentDescription = "同步课表与考试",
-                        )
-                    }
-                    if (semesterNames.isNotEmpty()) {
-                        MochiKmpBarIconDropdown(
-                            options = semesterNames,
-                            selectedIndex = semesterIdx,
-                            onSelect = { idx ->
-                                snapshot.semesters.getOrNull(idx)?.let { picked ->
-                                    if (picked.id != semester?.id) {
-                                        jumpWithFade(picked.id, defaultDateForSemester(picked))
-                                    }
-                                }
-                            },
-                        ) {
-                            MochiKmpIcon("calendar", tint = c.onSurface, size = 18.dp, contentDescription = "选择学期")
+        MochiKmpScreenScaffold(
+            topBar = {
+                MochiKmpTopBar(
+                    title = "课表",
+                    subtitle = semester?.name,
+                    actions = {
+                        MochiKmpBarIconButton(onClick = { ui.sendAction("sync", "schedule") }) {
+                            MochiKmpSyncIcon(
+                                spinning = ui.syncStatus.isNotEmpty(),
+                                tint = c.onSurface,
+                                size = 18.dp,
+                                contentDescription = "同步课表与考试",
+                            )
                         }
-                    }
-                },
-            )
-
+                        if (semesterNames.isNotEmpty()) {
+                            MochiKmpBarIconDropdown(
+                                options = semesterNames,
+                                selectedIndex = semesterIdx,
+                                onSelect = { idx ->
+                                    snapshot.semesters.getOrNull(idx)?.let { picked ->
+                                        if (picked.id != semester?.id) {
+                                            jumpWithFade(picked.id, defaultDateForSemester(picked))
+                                        }
+                                    }
+                                },
+                            ) {
+                                MochiKmpIcon("calendar", tint = c.onSurface, size = 18.dp, contentDescription = "选择学期")
+                            }
+                        }
+                    },
+                )
+            },
+        ) { topBarPadding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -352,7 +355,7 @@ fun ScheduleScreen(
                     }
                     .mochiOverscroll()
                     .verticalScroll(verticalScrollState)
-                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 122.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = topBarPadding + 6.dp, bottom = 122.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 MochiKmpSegmentedControl(

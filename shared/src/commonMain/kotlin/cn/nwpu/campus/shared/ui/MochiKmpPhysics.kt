@@ -271,6 +271,7 @@ internal data class MochiDropdownMorphFrame(
     val platter: Rect,
     val radius: Float,
     val droplet: Rect,
+    val dropletScale: Float,
     val blend: Float,
     val settled: Float,
     val reveal: Float,
@@ -353,6 +354,7 @@ internal fun computeMorphOpenFrame(
         platter = platter,
         radius = radius,
         droplet = droplet,
+        dropletScale = dropletExtent,
         blend = blend,
         settled = settled,
         reveal = reveal,
@@ -363,7 +365,8 @@ internal fun computeMorphOpenFrame(
 }
 
 /**
- * First-version Mochi liquid-droplet detach close (pulls smoothly back into anchor with reverse liquid re-fusion).
+ * First-version Mochi liquid-droplet detach close (pulls smoothly back into live anchor with reverse liquid re-fusion).
+ * Always converges strictly inside the live [anchor] bounds (even when the trigger label changed from long to short!).
  */
 internal fun computeMorphCloseFrame(
     t: Float,
@@ -374,25 +377,36 @@ internal fun computeMorphCloseFrame(
 ): MochiDropdownMorphFrame {
     val ringing = 1f - EaseIn.transform(((t - 0.36f) / 0.10f).coerceIn(0f, 1f))
     val progress = 1f + (morphDropletSpring(t) - 1f) * ringing
+    val pc = progress.coerceIn(0f, 1f)
     val toCard = card.center.y - anchor.center.y
     val away = sign(toCard)
     val dist = abs(toCard) / density.coerceAtLeast(1e-3f)
     val dip = min(0.21f * dist, 22f) * density * riseAndFall(t, 0.072f, 2.4f)
-    val scale = lerpF(1f, PLATTER_IN_CONTROL * min(anchor.width, anchor.height) / max(card.width, card.height).coerceAtLeast(1f), progress)
-    val beyond = beyondRound(anchor)
-    val pc = progress.coerceIn(0f, 1f)
-    val platterW = max(2f, card.width * scale + beyond.width * pc)
-    val platterH = max(2f, lerpF(card.height, card.width, progress) * scale + beyond.height * pc)
-    val platterCenter = Offset(
-        lerpF(card.center.x, anchor.center.x, progress),
-        lerpF(card.center.y, anchor.center.y, progress) + away * dip * ringing,
-    )
-    val platter = rectAt(platterCenter, platterW, platterH)
-    val radius = max(0f, lerpF(cardRadius, card.width / 2f, progress) * scale)
+
+    // Converge dimensions directly to a nested capsule strictly inside the live anchor
+    // so long->short option switches NEVER leave a thin horizontal stick protruding out the side.
+    val endW = max(2f, anchor.width * PLATTER_IN_CONTROL)
+    val endH = max(2f, anchor.height * PLATTER_IN_CONTROL)
+    val rawW = max(2f, lerpF(card.width, endW, pc))
+    val rawH = max(2f, lerpF(card.height, endH, pc))
+    val clampBlend = mochiSmoothstep(0.72f, 0.96f, pc)
+    val platterW = min(rawW, lerpF(rawW, anchor.width * 0.92f, clampBlend)).coerceAtLeast(2f)
+    val platterH = min(rawH, lerpF(rawH, anchor.height * 0.92f, clampBlend)).coerceAtLeast(2f)
+
+    val centerX = lerpF(card.center.x, anchor.center.x, pc)
+    val centerY = lerpF(card.center.y, anchor.center.y, progress) + away * dip * ringing
+    val platter = rectAt(Offset(centerX, centerY), platterW, platterH)
+    val radius = lerpF(cardRadius, min(platterW, platterH) * 0.5f, pc)
+        .coerceIn(0f, min(platterW, platterH) * 0.5f)
     val droplet = anchor
 
     val absorbed = EaseInOut.transform(((t / MORPH_CLOSE_SECONDS - 0.62f) / 0.30f).coerceIn(0f, 1f))
-    val blend = containedBlend(MORPH_BLEND_DP * density * min(1f, t / 0.06f) * (1f - absorbed), platter, radius, droplet)
+    val rawBlend = MORPH_BLEND_DP * density * min(1f, t / 0.06f) * (1f - absorbed)
+    val blend = if (isMerged(droplet, min(droplet.width, droplet.height) * 0.5f, platter, rawBlend)) {
+        0f
+    } else {
+        containedBlend(rawBlend, platter, radius, droplet)
+    }
     val out = EaseOut.transform((t / CONTENT_OUT).coerceIn(0f, 1f))
     val reveal = (1f - out).coerceIn(0f, 1f)
     val blur = MAX_CONTENT_BLUR * (1f - reveal)
@@ -401,6 +415,7 @@ internal fun computeMorphCloseFrame(
         platter = platter,
         radius = radius,
         droplet = droplet,
+        dropletScale = 1f,
         blend = blend,
         settled = (1f - pc).coerceIn(0f, 1f),
         reveal = reveal,
