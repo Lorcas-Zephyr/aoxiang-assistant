@@ -234,6 +234,9 @@ public class MainActivity extends ComponentActivity {
     private String settingsPanel = "";
     private String interactiveResumeTarget = "validate";
     private boolean interactiveResumeAutomatic;
+    private String lastBootstrapPassedTarget = "";
+    private long lastBootstrapPassedAt;
+    private boolean bootstrapPreservedVerifiedSession;
     private double electricityBalance = Double.NaN;
     private double electricityAlertThreshold = 20.0;
     private double portraitGpa = Double.NaN;
@@ -3203,12 +3206,23 @@ public class MainActivity extends ComponentActivity {
         // A session setup is only resumed for the user's current explicit request.
         interactiveResumeTarget = "session".equals(resumeTarget) ? resumeTarget : validAutomationTarget(resumeTarget);
         interactiveResumeAutomatic = resumeAutomatic;
-        rememberInteractiveLoginRequired(interactiveResumeTarget);
+        boolean webVerified = store.getBoolean("web_session_verified", false);
+        boolean currentlyVerified = webVerified && store.getBoolean("credentials_verified", true);
+        bootstrapPreservedVerifiedSession = currentlyVerified && isCollectionTarget(interactiveResumeTarget);
+        if (AuthenticationPolicy.shouldInvalidateGlobalSession(interactiveResumeTarget, webVerified)) {
+            rememberInteractiveLoginRequired(interactiveResumeTarget);
+        }
         cancelScheduledUpdates();
         stopBackgroundService();
         CookieManager cookies = CookieManager.getInstance();
         cookies.flush();
         if (!isFinishing()) openPortal("bootstrap", false);
+    }
+
+    private String bootstrapServiceUrl() {
+        if ("electricity".equals(interactiveResumeTarget)) return ELECTRICITY_SSO;
+        if ("bus".equals(interactiveResumeTarget)) return BUS_SSO;
+        return EDUCATION_SSO;
     }
 
     private void openRequiredInteractiveLogin() {
@@ -3237,9 +3251,39 @@ public class MainActivity extends ComponentActivity {
 
     private void requireInteractiveLoginForCollection(String target, TextView status) {
         status.setText("需要在统一认证页完成登录");
+        long now = System.currentTimeMillis();
+        if (AuthenticationPolicy.shouldBreakBootstrapLoop(
+                target, lastBootstrapPassedTarget, lastBootstrapPassedAt, now)) {
+            Log.w(TAG, "Breaking repeated bootstrap login loop for target=" + target);
+            boolean wasAutomatic = automaticRun;
+            cancelAutomation();
+            if (store.getBoolean("web_session_verified", false)) {
+                store.edit().putBoolean("credentials_verified", true)
+                        .remove(INTERACTIVE_AUTH_REQUIRED)
+                        .remove(INTERACTIVE_AUTH_TARGET)
+                        .apply();
+                refreshAccountPageIfVisible();
+            }
+            if (initialSyncInProgress) {
+                finishInitialSyncStep(target, false);
+                return;
+            }
+            if (wasAutomatic) {
+                recordAutomaticAttempt(target, true);
+                return;
+            }
+            showTab(currentTab);
+            showToast(automationLabel(target) + "认证暂未生效，请稍后重试", true);
+            return;
+        }
         if (automaticRun && !initialSyncInProgress) {
-            rememberInteractiveLoginRequired(target);
-            sendAuthenticationNotification("自动更新需要统一认证，请打开翱翔助手完成登录");
+            if (AuthenticationPolicy.shouldInvalidateGlobalSession(
+                    target, store.getBoolean("web_session_verified", false))) {
+                rememberInteractiveLoginRequired(target);
+                sendAuthenticationNotification("自动更新需要统一认证，请打开翱翔助手完成登录");
+            } else {
+                Log.w(TAG, "Auxiliary target " + target + " needs CAS auth during automatic sync; keeping primary session");
+            }
             cancelAutomaticAttempt(target);
             return;
         }
@@ -3250,6 +3294,9 @@ public class MainActivity extends ComponentActivity {
     private void handleInteractiveLoginPassed() {
         String resumeTarget = interactiveResumeTarget;
         boolean resumeAutomatic = interactiveResumeAutomatic || initialSyncInProgress;
+        bootstrapPreservedVerifiedSession = false;
+        lastBootstrapPassedTarget = resumeTarget;
+        lastBootstrapPassedAt = System.currentTimeMillis();
         cancelAutomation();
         CookieManager.getInstance().flush();
         markCredentialsVerified();
@@ -3483,7 +3530,8 @@ public class MainActivity extends ComponentActivity {
             if (web.getUrl() != null && !web.getUrl().isEmpty() && !"about:blank".equals(web.getUrl())) {
                 web.reload();
             } else {
-                String fallbackUrl = "bus".equals(target) ? BUS_SSO
+                String fallbackUrl = "bootstrap".equals(target) ? bootstrapServiceUrl()
+                        : "bus".equals(target) ? BUS_SSO
                         : "electricity".equals(target) ? ELECTRICITY_SSO : EDUCATION_SSO;
                 web.loadUrl("bootstrap".equals(target)
                         ? fallbackUrl
@@ -3537,7 +3585,8 @@ public class MainActivity extends ComponentActivity {
             campusShell.view().bringToFront();
         }
         startAutomation(web, status);
-        String serviceUrl = "bus".equals(target) ? BUS_SSO
+        String serviceUrl = "bootstrap".equals(target) ? bootstrapServiceUrl()
+                : "bus".equals(target) ? BUS_SSO
                 : "electricity".equals(target) ? ELECTRICITY_SSO : EDUCATION_SSO;
         // Interactive login ("bootstrap") must always load clean SSO without any stale idToken.
         String launchUrl = "bootstrap".equals(target)
@@ -3635,6 +3684,7 @@ public class MainActivity extends ComponentActivity {
         final Object[] collectedRankResponse = {null};
         final boolean[] credentialsSubmitted = {false};
         final boolean[] smsSubmitted = {false};
+        final int[] authRequiredStreak = {0};
         final String target = automationTarget;
         final long busApiReadyAt = "bus".equals(target)
                 ? System.currentTimeMillis() + 5000L : 0L;
@@ -3718,9 +3768,18 @@ public class MainActivity extends ComponentActivity {
                             return;
                         }
                         if (AuthenticationPolicy.requiresInteractiveCollectionLogin(target, phase)) {
+                            if ("credentials_required".equals(phase) && ++authRequiredStreak[0] < 2) {
+                                status.setText("正在确认登录状态…");
+                                if (generation == automationGeneration) {
+                                    automationHandler.postDelayed(this, 1000);
+                                }
+                                return;
+                            }
+                            authRequiredStreak[0] = 0;
                             requireInteractiveLoginForCollection(target, status);
                             return;
                         }
+                        authRequiredStreak[0] = 0;
                         if ("credentials_required".equals(phase) || "credentials_error".equals(phase)) {
                             boolean rejected = AuthenticationPolicy.isExplicitCredentialError(phase);
                             store.edit().putBoolean("credentials_verified", false).apply();
@@ -4720,8 +4779,17 @@ public class MainActivity extends ComponentActivity {
 
     private void dismissPortal() {
         if ("bootstrap".equals(automationTarget)) {
-            // Dismiss only the pending prompt. The account remains unverified until a real login.
-            store.edit().remove(INTERACTIVE_AUTH_REQUIRED).remove(INTERACTIVE_AUTH_TARGET).apply();
+            // Dismiss only the pending prompt; restore verified flag if the user was already
+            // signed in before this re-auth check triggered so account state does not flip to logged out.
+            SharedPreferences.Editor editor = store.edit()
+                    .remove(INTERACTIVE_AUTH_REQUIRED)
+                    .remove(INTERACTIVE_AUTH_TARGET);
+            if (bootstrapPreservedVerifiedSession && store.getBoolean("web_session_verified", false)) {
+                editor.putBoolean("credentials_verified", true);
+            }
+            editor.apply();
+            bootstrapPreservedVerifiedSession = false;
+            refreshAccountPageIfVisible();
         }
         cancelInitialSync();
         cancelAutomation();

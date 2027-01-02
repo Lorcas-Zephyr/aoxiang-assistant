@@ -175,8 +175,8 @@
 
   // The card platform has its own password form. Always choose the university
   // SSO entry before allowing the shared credentials to be filled.
-  if (mode === "electricity" && host === "yktapp.nwpu.edu.cn" && allowNavigation) {
-    if (location.pathname.startsWith("/plat") && location.pathname !== "/plat/login" &&
+  if ((mode === "electricity" || mode === "bootstrap") && host === "yktapp.nwpu.edu.cn" && allowNavigation) {
+    if (mode === "electricity" && location.pathname.startsWith("/plat") && location.pathname !== "/plat/login" &&
         /账户余额/.test(body) && !/(?:^|\s)请登录(?:\s|$)/.test(body)) {
       const auth = new URL(location.href).searchParams.get("synjones-auth");
       if (auth) {
@@ -203,13 +203,22 @@
     !/\/(?:sso-?login|login|logout|error|unauthorized|forbidden)(?:\/|$)/i.test(location.pathname) &&
     !loginDocument && body.length > 0 &&
     !/(?:请先登录|登录信息已失效|会话.{0,8}(?:失效|过期)|身份认证已过期)/.test(body);
+  const protectedElectricityPage = mode === "bootstrap" && host === "yktapp.nwpu.edu.cn" &&
+    !loginDocument && !sessionError &&
+    (location.pathname.startsWith("/jfdt/") ||
+      (location.pathname.startsWith("/plat") && location.pathname !== "/plat/login" &&
+        /账户余额|剩余电费|电费余额/.test(body) && !/(?:^|\s)请登录(?:\s|$)/.test(body)));
+  const protectedBusPage = mode === "bootstrap" && host === "hq-bus.nwpu.edu.cn" &&
+    location.pathname.startsWith("/h5") && !!document.querySelector("#app") &&
+    !loginDocument && !sessionError;
 
-  if ((mode === "validate" || mode === "bootstrap") && protectedStudentPage) {
+  if ((mode === "validate" || mode === "bootstrap") &&
+      (protectedStudentPage || protectedElectricityPage || protectedBusPage)) {
     clearAuthGuard();
     return JSON.stringify({ phase: "credentials_valid", rows: [] });
   }
 
-  if (loginDocument && !(mode === "electricity" && host === "yktapp.nwpu.edu.cn")) {
+  if (loginDocument && !((mode === "electricity" || mode === "bootstrap") && host === "yktapp.nwpu.edu.cn")) {
     const loginBody = text(loginDocument.body ? loginDocument.body.innerText : "");
     const feedback = text([...loginDocument.querySelectorAll(
       '[role="alert"], [aria-live], .error, .error-message, .el-message__content, .ant-message-notice-content, [class*="error" i]'

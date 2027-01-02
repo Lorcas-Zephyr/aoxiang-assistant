@@ -321,6 +321,7 @@ public class BackgroundSyncService extends Service {
         final long[] navigationCooldownUntil = {0L};
         final long[] credentialsSubmittedAt = {0L};
         final boolean[] credentialsSubmitted = {false};
+        final int[] authRequiredStreak = {0};
         final JSONArray[] collectedGradeRows = {null};
         final Object[] collectedRankResponse = {null};
         final long busApiReadyAt = "bus".equals(target)
@@ -378,9 +379,15 @@ public class BackgroundSyncService extends Service {
                             phase = "credentials_required";
                         }
                         if (AuthenticationPolicy.requiresInteractiveCollectionLogin(target, phase)) {
+                            if ("credentials_required".equals(phase) && ++authRequiredStreak[0] < 2) {
+                                if (running) handler.postDelayed(this, 1000L);
+                                return;
+                            }
+                            authRequiredStreak[0] = 0;
                             requireInteractiveLogin();
                             return;
                         }
+                        authRequiredStreak[0] = 0;
                         if ("credentials_submitting".equals(phase)) {
                             credentialsSubmitted[0] = true;
                             credentialsSubmittedAt[0] = System.currentTimeMillis();
@@ -911,6 +918,12 @@ public class BackgroundSyncService extends Service {
     }
 
     private void requireInteractiveLogin() {
+        if (!AuthenticationPolicy.shouldInvalidateGlobalSession(
+                target, store.getBoolean("web_session_verified", false))) {
+            Log.w(TAG, "Auxiliary target " + target + " needs CAS auth in background; keeping primary session");
+            finishAttempt(false);
+            return;
+        }
         store.edit()
                 .putBoolean("credentials_verified", false)
                 .putBoolean(INTERACTIVE_AUTH_REQUIRED, true)
